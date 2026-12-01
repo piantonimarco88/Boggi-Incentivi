@@ -45,7 +45,7 @@ function rDist(){
   h+='<div style="font-size:11px;color:#6b6560;line-height:1.5;margin-bottom:10px">Genera le email con la lettera PDF allegata. Usa il bottone &#128231; per riga nel tab Calcolo Premi per inviarne una alla volta, oppure qui sotto per tutte insieme.</div>';
   var _nUsaMail=(PRIZE_MODE==='fcvm'?Object.values(FC_EMP):E).filter(function(e){return e.ps!=="SI"&&isUSA(e.si,e);}).length;
   h+='<button class="exp-btn" onclick="sendMailEmployees()" style="width:100%">&#128231; Invia mail ai dipendenti (escluso USA)</button>';
-  h+='<button class="exp-btn" onclick="sendMailEmployees(\'usa\')" style="width:100%;margin-top:6px">&#127482;&#127480; Invia mail ai dipendenti USA'+(_nUsaMail?' ('+_nUsaMail+')':'')+'</button>';
+  if(_nUsaMail>0)h+='<button class="exp-btn" onclick="sendMailEmployees(\'usa\')" style="width:100%;margin-top:6px">&#127482;&#127480; Invia mail ai dipendenti USA ('+_nUsaMail+')</button>';
   h+='</div>';}
   if(PRIZE_MODE!=='fcvm'){
     var fcBlobKeys=Object.keys(_fcZipBlobs);

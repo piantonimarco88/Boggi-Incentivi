@@ -1550,12 +1550,13 @@ function paramsMigrate(p){
 initTC();
 var SICK_50=1,SICK_0=2;
 // Month/Year config (1-12)
-var APP_VERSION='9.131'; // Auto-update: il wrapper .exe legge questa riga per confrontare versioni
+var APP_VERSION='9.132'; // Auto-update: il wrapper .exe legge questa riga per confrontare versioni
 // Changelog breve mostrato IN-APP (banner a comparsa quando la versione cambia rispetto
 // all'ultima vista su questo PC — vedi _showChangelogBanner più sotto). Si aggiorna da solo
 // col resto di app.html, nessun rebuild/reinstall del wrapper .exe necessario.
 // Aggiungere UNA riga in cima ad ogni bump di APP_VERSION; tenere solo le ultime ~8 per restare corti.
 var APP_CHANGELOG=[
+  "9.132: Distribuzione — il bottone «Invia mail ai dipendenti USA» compare solo se ci sono dipendenti USA",
   "9.131: Distribuzione — invio mail ai dipendenti diviso in due bottoni: «escluso USA» e «dipendenti USA» (così le lettere USA partono solo dopo l'ok); il resto invariato",
   "9.130: Import Inventari + Accuracy — legge il file di novembre 2026: completamento negozi dalla colonna «% DCC Executed» (la colonna «corretta» non c'è più: i WIC valgono Completati/Inviati, come scritto nel file), «% DCC SENT CORRETTO» per i FC; i FC con due aree (stesso nome, colonna Area) prendono la riga della propria area, non più per ordine",
   "9.129: Anagrafica Workday estero — riconosce il nuovo export di novembre 2026: intestazioni alla riga 2 (riga 1 = banner «Salary Plan Assignments») e centro di costo diviso in «Cost Center - ID» + «Cost Center - Name» (il formato di ottobre con «Cost Center» unico funziona ancora)",
@@ -11153,7 +11154,7 @@ function rDist(){
   h+='<div style="font-size:11px;color:#6b6560;line-height:1.5;margin-bottom:10px">Genera le email con la lettera PDF allegata. Usa il bottone &#128231; per riga nel tab Calcolo Premi per inviarne una alla volta, oppure qui sotto per tutte insieme.</div>';
   var _nUsaMail=(PRIZE_MODE==='fcvm'?Object.values(FC_EMP):E).filter(function(e){return e.ps!=="SI"&&isUSA(e.si,e);}).length;
   h+='<button class="exp-btn" onclick="sendMailEmployees()" style="width:100%">&#128231; Invia mail ai dipendenti (escluso USA)</button>';
-  h+='<button class="exp-btn" onclick="sendMailEmployees(\'usa\')" style="width:100%;margin-top:6px">&#127482;&#127480; Invia mail ai dipendenti USA'+(_nUsaMail?' ('+_nUsaMail+')':'')+'</button>';
+  if(_nUsaMail>0)h+='<button class="exp-btn" onclick="sendMailEmployees(\'usa\')" style="width:100%;margin-top:6px">&#127482;&#127480; Invia mail ai dipendenti USA ('+_nUsaMail+')</button>';
   h+='</div>';}
   if(PRIZE_MODE!=='fcvm'){
     var fcBlobKeys=Object.keys(_fcZipBlobs);
