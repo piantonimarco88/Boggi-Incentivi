@@ -130,3 +130,39 @@ test("colonne obbligatorie mancanti → errore esplicito", () => {
   const r = run(c, { negozi: [["Foo", "Bar"], [1, 2]] });
   assert.ok(r.error);
 });
+
+test("formato novembre 2026: colonna «% DCC Executed» (senza «corretta») e «% DCC SENT CORRETTO»", () => {
+  const c = ctx();
+  const hn = ["Store Id", "Store Description", "CycleCountType", "Accuracy ", "% DCC Executed"];
+  const hf = ["Field Coach", "Area", "% DCC Executed", "% DCC SENT CORRETTO"];
+  const r = run(c, {
+    negozi: [hn, [1, "A", "WIC", 0.99, 1], [2, "B", "DCC", "-", 0.5]],
+    fc: [hf, ["MARIO ROSSI", "-", 0.95, 0.97]],
+  });
+  assert.ok(!r.error);
+  assert.strictEqual(r.nStore, 1); // il negozio 2 ha Accuracy «-» → nessuna riduzione
+  assert.strictEqual(get(c, "DEMOLT_RESULT_STORE")["1"].compl, 1); // WIC: valore del file, nessun denominatore 4
+  assert.strictEqual(r.nFc, 1);
+  assert.strictEqual(get(c, "DEMOLT_RESULT_FC")["M1"].invio, 0.97);
+});
+
+test("FC con due aree (stesso nome): la riga si sceglie dalla colonna Area, non dall'ordine", () => {
+  const mk = (rowsOrder) => {
+    const c = vm.createContext({
+      CFG_YEAR: 2026, CFG_MONTH: 11, MODE: "consuntivo",
+      FC_EMP: { Z: { m: "Z", n: "Gianni", c: "Zanella", j: "FC" }, Z2: { m: "Z2", n: "Gianni", c: "Zanella_2", j: "FC" } },
+      FC_MAP: { "1": { fc: "Z" }, "2": { fc: "Z2" } }, isUSA: () => false,
+    });
+    vm.runInContext(SRC, c);
+    const hn = ["Store Id", "Area", "CycleCountType", "Accuracy ", "% DCC Executed"];
+    const hf = ["Field Coach", "Area", "% DCC Executed", "% DCC SENT CORRETTO"];
+    const fr = { UK: ["GIANNI ZANELLA", "UK", 0.95, 1], FR: ["GIANNI ZANELLA", "FR", 0.875, 1] };
+    run(c, { negozi: [hn, [1, "UK", "DCC", 0.99, 1], [2, "FR", "DCC", 0.99, 1]], fc: [hf].concat(rowsOrder.map((k) => fr[k])) });
+    return get(c, "DEMOLT_RESULT_FC");
+  };
+  for (const order of [["UK", "FR"], ["FR", "UK"]]) {
+    const res = mk(order);
+    assert.strictEqual(res["Z"].compl, 0.95);   // area UK
+    assert.strictEqual(res["Z2"].compl, 0.875); // area FR
+  }
+});
