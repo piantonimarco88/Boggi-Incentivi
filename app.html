@@ -1550,12 +1550,13 @@ function paramsMigrate(p){
 initTC();
 var SICK_50=1,SICK_0=2;
 // Month/Year config (1-12)
-var APP_VERSION='9.130'; // Auto-update: il wrapper .exe legge questa riga per confrontare versioni
+var APP_VERSION='9.131'; // Auto-update: il wrapper .exe legge questa riga per confrontare versioni
 // Changelog breve mostrato IN-APP (banner a comparsa quando la versione cambia rispetto
 // all'ultima vista su questo PC — vedi _showChangelogBanner più sotto). Si aggiorna da solo
 // col resto di app.html, nessun rebuild/reinstall del wrapper .exe necessario.
 // Aggiungere UNA riga in cima ad ogni bump di APP_VERSION; tenere solo le ultime ~8 per restare corti.
 var APP_CHANGELOG=[
+  "9.131: Distribuzione — invio mail ai dipendenti diviso in due bottoni: «escluso USA» e «dipendenti USA» (così le lettere USA partono solo dopo l'ok); il resto invariato",
   "9.130: Import Inventari + Accuracy — legge il file di novembre 2026: completamento negozi dalla colonna «% DCC Executed» (la colonna «corretta» non c'è più: i WIC valgono Completati/Inviati, come scritto nel file), «% DCC SENT CORRETTO» per i FC; i FC con due aree (stesso nome, colonna Area) prendono la riga della propria area, non più per ordine",
   "9.129: Anagrafica Workday estero — riconosce il nuovo export di novembre 2026: intestazioni alla riga 2 (riga 1 = banner «Salary Plan Assignments») e centro di costo diviso in «Cost Center - ID» + «Cost Center - Name» (il formato di ottobre con «Cost Center» unico funziona ancora)",
   "9.128: Nuova logica premi MENSILI da gennaio 2027 (Italia e Internazionale) — Digital, SY e Privilege non sono più premi a sé. Catena: BDG (fatturato + SAS) → paracadute 60% → NUOVA matrice Subscription (risultato÷target del negozio → coefficiente sul solo BDG; fasce 99,5/95/90% → 100/80/60/40%, modificabili in Configurazione) → altri premi (DCC, Visual, Articoli, QTY) → Coefficiente Inventari su tutte le voci → malattia. Lettera riscritta passo per passo (5 lingue), con il box Malattia sempre presente e, in preventivo, Articoli e Visual con il massimo previsto. Tab Calcolo con colonna «Sub.»; Excel con nuove colonne solo in coda; tracciato senza cod. 244/226/227; Dept, USA, FC+VM e Seasonal invariati. Fino a dicembre 2026 tutto resta come prima",
@@ -11150,7 +11151,9 @@ function rDist(){
   h+='</div>';
   if(REGION!=="italia"){h+='<div class="wg" style="margin:0"><div class="wg-title">&#128231; Email Dipendenti</div>';
   h+='<div style="font-size:11px;color:#6b6560;line-height:1.5;margin-bottom:10px">Genera le email con la lettera PDF allegata. Usa il bottone &#128231; per riga nel tab Calcolo Premi per inviarne una alla volta, oppure qui sotto per tutte insieme.</div>';
-  h+='<button class="exp-btn" onclick="sendMailEmployees()" style="width:100%">&#128231; Invia mail ai dipendenti</button>';
+  var _nUsaMail=(PRIZE_MODE==='fcvm'?Object.values(FC_EMP):E).filter(function(e){return e.ps!=="SI"&&isUSA(e.si,e);}).length;
+  h+='<button class="exp-btn" onclick="sendMailEmployees()" style="width:100%">&#128231; Invia mail ai dipendenti (escluso USA)</button>';
+  h+='<button class="exp-btn" onclick="sendMailEmployees(\'usa\')" style="width:100%;margin-top:6px">&#127482;&#127480; Invia mail ai dipendenti USA'+(_nUsaMail?' ('+_nUsaMail+')':'')+'</button>';
   h+='</div>';}
   if(PRIZE_MODE!=='fcvm'){
     var fcBlobKeys=Object.keys(_fcZipBlobs);
@@ -12327,22 +12330,24 @@ function _empOverlay(innerHtml,minW){
 var _EMP_BTN='padding:8px 22px;border-radius:6px;border:1px solid #6b6560;background:transparent;color:#e0dbd4;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit';
 var _EMP_BTN_GOLD='padding:8px 22px;border-radius:6px;border:1px solid #c9a96e;background:transparent;color:#c9a96e;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit';
 
-function sendMailEmployees(){
+// scope: "usa" = solo dipendenti USA (invio separato, richiede un ok prima); altrimenti tutti gli altri (non USA)
+function sendMailEmployees(scope){
+  var usaOnly=scope==="usa";
   var miss=canProduceLetter();
   if(miss.length>0){alert("Dati mancanti:\n• "+miss.join("\n• "));return;}
   var isSeasonal=PRIZE_MODE==="seasonal";
   var isFcvm=PRIZE_MODE==="fcvm";
   var pool=isSeasonal?E.filter(function(e){return isSMVSM(e);}):isFcvm?Object.values(FC_EMP):E;
-  pool=pool.filter(function(e){return e.ps!=="SI";});
+  pool=pool.filter(function(e){return e.ps!=="SI"&&(isUSA(e.si,e)===usaOnly);});
   var targets=pool.filter(function(e){return e.mp&&e.mp.indexOf("@")>0;});
   var noEmail=pool.filter(function(e){return !(e.mp&&e.mp.indexOf("@")>0);});
-  if(!targets.length){alert("Nessun dipendente con email trovato.");return;}
+  if(!targets.length){alert(usaOnly?"Nessun dipendente USA con email trovato.":"Nessun dipendente (escluso USA) con email trovato.");return;}
   if(!(window.chrome&&window.chrome.webview)){_empMailBrowser(targets,isSeasonal,isFcvm);return;}
   // Priorità: 1) CFG_PDF_PATH configurato, 2) path memorizzato da "Salva Tutti i PDF", 3) picker
   var baseF=CFG_PDF_PATH?CFG_PDF_PATH.replace(/[\/\\]$/,""):(_pdfSaveBaseFolder||null);
   var pdfSub=MODE==="preventivo"?getPdfSubfolder().prev:getPdfSubfolder().cons;
   if(baseF){
-    _empPreflight(baseF+"\\"+pdfSub.replace(/\//g,"\\"),targets,noEmail);
+    _empPreflight(baseF+"\\"+pdfSub.replace(/\//g,"\\"),targets,noEmail,usaOnly);
   }else{
     var h=null;
     h=function(ev){
@@ -12352,7 +12357,7 @@ function sendMailEmployees(){
           var sel=ev.data.slice('folderSelected:'.length);
           var sub=pdfSub.replace(/\//g,"\\");
           _pdfSaveBaseFolder=sel.endsWith("\\"+sub)?sel.slice(0,sel.length-sub.length-1):sel;
-          _empPreflight(sel,targets,noEmail);
+          _empPreflight(sel,targets,noEmail,usaOnly);
         } else if(ev.data==='folderCancelled'){
           window.chrome.webview.removeEventListener('message',h);
         }
@@ -12364,7 +12369,7 @@ function sendMailEmployees(){
 }
 
 // Chiede al C# quali PDF esistono nella cartella prima di iniziare
-function _empPreflight(folder,targets,noEmail){
+function _empPreflight(folder,targets,noEmail,usaOnly){
   var names=targets.map(function(e){return getEmpPdfFilename(e);});
   var h=null;
   h=function(ev){
@@ -12373,7 +12378,7 @@ function _empPreflight(folder,targets,noEmail){
       var res;
       try{res=JSON.parse(ev.data.slice('pdfCheckResult:'.length));}
       catch(err){res={folderExists:false,existing:0,missing:names};}
-      _empShowPreflight(folder,targets,noEmail,res);
+      _empShowPreflight(folder,targets,noEmail,res,usaOnly);
     }
   };
   window.chrome.webview.addEventListener('message',h);
@@ -12381,7 +12386,7 @@ function _empPreflight(folder,targets,noEmail){
 }
 
 // Pannello di verifica: tutto visibile PRIMA che parta qualsiasi invio
-function _empShowPreflight(folder,targets,noEmail,res){
+function _empShowPreflight(folder,targets,noEmail,res,usaOnly){
   var missingSet={};(res.missing||[]).forEach(function(n){missingSet[n]=1;});
   var sendable=targets.filter(function(e){return !missingSet[getEmpPdfFilename(e)];});
   var skippedPdf=targets.filter(function(e){return missingSet[getEmpPdfFilename(e)];});
@@ -12393,7 +12398,7 @@ function _empShowPreflight(folder,targets,noEmail,res){
       '<span style="color:#e0dbd4;flex:1;word-break:break-all">'+value+'</span></div>';
   }
   var h='';
-  h+='<div style="font-size:20px;font-weight:800;color:#fff;margin-bottom:2px">Invia mail ai dipendenti</div>';
+  h+='<div style="font-size:20px;font-weight:800;color:#fff;margin-bottom:2px">'+(usaOnly?'Invia mail ai dipendenti USA':'Invia mail ai dipendenti (escluso USA)')+'</div>';
   h+='<div style="font-size:11px;color:#a09a92;margin-bottom:14px">Verifica prima dell\'invio</div>';
   h+=row(res.folderExists?OK:ERR,res.folderExists?'#5bb98c':'#cf5b5b','Cartella PDF',esc(folder)+(res.folderExists?'':' — NON TROVATA'));
   h+=row(skippedPdf.length===0?OK:WARN,skippedPdf.length===0?'#5bb98c':'#e8b34b','PDF presenti',

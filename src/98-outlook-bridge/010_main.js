@@ -196,22 +196,24 @@ function _empOverlay(innerHtml,minW){
 var _EMP_BTN='padding:8px 22px;border-radius:6px;border:1px solid #6b6560;background:transparent;color:#e0dbd4;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit';
 var _EMP_BTN_GOLD='padding:8px 22px;border-radius:6px;border:1px solid #c9a96e;background:transparent;color:#c9a96e;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit';
 
-function sendMailEmployees(){
+// scope: "usa" = solo dipendenti USA (invio separato, richiede un ok prima); altrimenti tutti gli altri (non USA)
+function sendMailEmployees(scope){
+  var usaOnly=scope==="usa";
   var miss=canProduceLetter();
   if(miss.length>0){alert("Dati mancanti:\n• "+miss.join("\n• "));return;}
   var isSeasonal=PRIZE_MODE==="seasonal";
   var isFcvm=PRIZE_MODE==="fcvm";
   var pool=isSeasonal?E.filter(function(e){return isSMVSM(e);}):isFcvm?Object.values(FC_EMP):E;
-  pool=pool.filter(function(e){return e.ps!=="SI";});
+  pool=pool.filter(function(e){return e.ps!=="SI"&&(isUSA(e.si,e)===usaOnly);});
   var targets=pool.filter(function(e){return e.mp&&e.mp.indexOf("@")>0;});
   var noEmail=pool.filter(function(e){return !(e.mp&&e.mp.indexOf("@")>0);});
-  if(!targets.length){alert("Nessun dipendente con email trovato.");return;}
+  if(!targets.length){alert(usaOnly?"Nessun dipendente USA con email trovato.":"Nessun dipendente (escluso USA) con email trovato.");return;}
   if(!(window.chrome&&window.chrome.webview)){_empMailBrowser(targets,isSeasonal,isFcvm);return;}
   // Priorità: 1) CFG_PDF_PATH configurato, 2) path memorizzato da "Salva Tutti i PDF", 3) picker
   var baseF=CFG_PDF_PATH?CFG_PDF_PATH.replace(/[\/\\]$/,""):(_pdfSaveBaseFolder||null);
   var pdfSub=MODE==="preventivo"?getPdfSubfolder().prev:getPdfSubfolder().cons;
   if(baseF){
-    _empPreflight(baseF+"\\"+pdfSub.replace(/\//g,"\\"),targets,noEmail);
+    _empPreflight(baseF+"\\"+pdfSub.replace(/\//g,"\\"),targets,noEmail,usaOnly);
   }else{
     var h=null;
     h=function(ev){
@@ -221,7 +223,7 @@ function sendMailEmployees(){
           var sel=ev.data.slice('folderSelected:'.length);
           var sub=pdfSub.replace(/\//g,"\\");
           _pdfSaveBaseFolder=sel.endsWith("\\"+sub)?sel.slice(0,sel.length-sub.length-1):sel;
-          _empPreflight(sel,targets,noEmail);
+          _empPreflight(sel,targets,noEmail,usaOnly);
         } else if(ev.data==='folderCancelled'){
           window.chrome.webview.removeEventListener('message',h);
         }
@@ -233,7 +235,7 @@ function sendMailEmployees(){
 }
 
 // Chiede al C# quali PDF esistono nella cartella prima di iniziare
-function _empPreflight(folder,targets,noEmail){
+function _empPreflight(folder,targets,noEmail,usaOnly){
   var names=targets.map(function(e){return getEmpPdfFilename(e);});
   var h=null;
   h=function(ev){
@@ -242,7 +244,7 @@ function _empPreflight(folder,targets,noEmail){
       var res;
       try{res=JSON.parse(ev.data.slice('pdfCheckResult:'.length));}
       catch(err){res={folderExists:false,existing:0,missing:names};}
-      _empShowPreflight(folder,targets,noEmail,res);
+      _empShowPreflight(folder,targets,noEmail,res,usaOnly);
     }
   };
   window.chrome.webview.addEventListener('message',h);
@@ -250,7 +252,7 @@ function _empPreflight(folder,targets,noEmail){
 }
 
 // Pannello di verifica: tutto visibile PRIMA che parta qualsiasi invio
-function _empShowPreflight(folder,targets,noEmail,res){
+function _empShowPreflight(folder,targets,noEmail,res,usaOnly){
   var missingSet={};(res.missing||[]).forEach(function(n){missingSet[n]=1;});
   var sendable=targets.filter(function(e){return !missingSet[getEmpPdfFilename(e)];});
   var skippedPdf=targets.filter(function(e){return missingSet[getEmpPdfFilename(e)];});
@@ -262,7 +264,7 @@ function _empShowPreflight(folder,targets,noEmail,res){
       '<span style="color:#e0dbd4;flex:1;word-break:break-all">'+value+'</span></div>';
   }
   var h='';
-  h+='<div style="font-size:20px;font-weight:800;color:#fff;margin-bottom:2px">Invia mail ai dipendenti</div>';
+  h+='<div style="font-size:20px;font-weight:800;color:#fff;margin-bottom:2px">'+(usaOnly?'Invia mail ai dipendenti USA':'Invia mail ai dipendenti (escluso USA)')+'</div>';
   h+='<div style="font-size:11px;color:#a09a92;margin-bottom:14px">Verifica prima dell\'invio</div>';
   h+=row(res.folderExists?OK:ERR,res.folderExists?'#5bb98c':'#cf5b5b','Cartella PDF',esc(folder)+(res.folderExists?'':' — NON TROVATA'));
   h+=row(skippedPdf.length===0?OK:WARN,skippedPdf.length===0?'#5bb98c':'#e8b34b','PDF presenti',
