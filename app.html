@@ -1550,12 +1550,13 @@ function paramsMigrate(p){
 initTC();
 var SICK_50=1,SICK_0=2;
 // Month/Year config (1-12)
-var APP_VERSION='9.132'; // Auto-update: il wrapper .exe legge questa riga per confrontare versioni
+var APP_VERSION='9.133'; // Auto-update: il wrapper .exe legge questa riga per confrontare versioni
 // Changelog breve mostrato IN-APP (banner a comparsa quando la versione cambia rispetto
 // all'ultima vista su questo PC — vedi _showChangelogBanner più sotto). Si aggiorna da solo
 // col resto di app.html, nessun rebuild/reinstall del wrapper .exe necessario.
 // Aggiungere UNA riga in cima ad ogni bump di APP_VERSION; tenere solo le ultime ~8 per restare corti.
 var APP_CHANGELOG=[
+  "9.133: ZIP e mail ai Field Coach — i dipendenti USA senza anagrafica USA caricata restano fuori (le loro lettere sarebbero sbagliate); con l'anagrafica USA importata entrano come prima",
   "9.132: Distribuzione — il bottone «Invia mail ai dipendenti USA» compare solo se ci sono dipendenti USA",
   "9.131: Distribuzione — invio mail ai dipendenti diviso in due bottoni: «escluso USA» e «dipendenti USA» (così le lettere USA partono solo dopo l'ok); il resto invariato",
   "9.130: Import Inventari + Accuracy — legge il file di novembre 2026: completamento negozi dalla colonna «% DCC Executed» (la colonna «corretta» non c'è più: i WIC valgono Completati/Inviati, come scritto nel file), «% DCC SENT CORRETTO» per i FC; i FC con due aree (stesso nome, colonna Area) prendono la riga della propria area, non più per ordine",
@@ -11243,6 +11244,10 @@ function updateDistStats(){
   if(el)el.innerHTML=distPool.length+' dipendenti \u00b7 <span style="color:#2d7a3a">'+withMail+' con email personale</span> \u00b7 '+withFC+' con email FC \u00b7 <span style="color:#cf5b5b">'+(distPool.length-withMail)+" senza email</span>";
 }
 
+// Dipendente USA senza anagrafica USA caricata (nessun record con la commissione in D.usa): la sua lettera
+// sarebbe sbagliata, quindi resta fuori dagli ZIP e dalle mail ai Field Coach finché non si importa l'anagrafica USA.
+function _fcZipExcluded(e){return isUSA(e.si,e)&&!(D.usa&&D.usa[e.m]);}
+
 // ZIP separato per ciascun Field Coach
 function saveZipPerFC(){
   if(typeof JSZip==="undefined"){alert("Libreria JSZip non caricata.");return}
@@ -11252,7 +11257,7 @@ function saveZipPerFC(){
   var folderName=MODE==="preventivo"?"preventivo":"consuntivo";
   var mm=String(CFG_MONTH).padStart(2,"0");
   var psf=getPdfSubfolder();
-  var pool=isSeasonal?E.filter(function(e){return isSMVSM(e);}):E;
+  var pool=(isSeasonal?E.filter(function(e){return isSMVSM(e);}):E).filter(function(e){return !_fcZipExcluded(e);});
 
   // Raggruppa per FC → un JSZip per ciascuno
   var fcGroups={};
@@ -11763,6 +11768,7 @@ function _buildFcPsContent(basePath){
   var typeLabel=isP?"FORECAST":"FINAL";
   var fcMap={};
   E.forEach(function(e){
+    if(_fcZipExcluded(e))return;
     if(!e.mf||e.mf.indexOf("@")<0)return;
     var fcKey=e.mf.split("@")[0];
     if(!fcMap[fcKey])fcMap[fcKey]={email:e.mf,key:fcKey};
@@ -11907,7 +11913,7 @@ function sendFcZipEmails(){
   var folderName=MODE==="preventivo"?"preventivo":"consuntivo";
   var psf=getPdfSubfolder();
   var isSeasonal=PRIZE_MODE==="seasonal";
-  var pool=isSeasonal?E.filter(function(e){return isSMVSM(e);}):E;
+  var pool=(isSeasonal?E.filter(function(e){return isSMVSM(e);}):E).filter(function(e){return !_fcZipExcluded(e);});
   // Costruisce lista FC unici con email e nome file ZIP atteso
   var fcMap={};
   pool.forEach(function(e){

@@ -216,12 +216,13 @@ td{padding:4px 5px;border-bottom:1px solid #eae7e1}
 /*BUNDLE_INSERT:60-fcvm-state*/
 /*BUNDLE_INSERT:70-fcvm-calc*//*BUNDLE_INSERT:80-roles-config*/var SICK_50=1,SICK_0=2;
 // Month/Year config (1-12)
-var APP_VERSION='9.132'; // Auto-update: il wrapper .exe legge questa riga per confrontare versioni
+var APP_VERSION='9.133'; // Auto-update: il wrapper .exe legge questa riga per confrontare versioni
 // Changelog breve mostrato IN-APP (banner a comparsa quando la versione cambia rispetto
 // all'ultima vista su questo PC — vedi _showChangelogBanner più sotto). Si aggiorna da solo
 // col resto di app.html, nessun rebuild/reinstall del wrapper .exe necessario.
 // Aggiungere UNA riga in cima ad ogni bump di APP_VERSION; tenere solo le ultime ~8 per restare corti.
 var APP_CHANGELOG=[
+  "9.133: ZIP e mail ai Field Coach — i dipendenti USA senza anagrafica USA caricata restano fuori (le loro lettere sarebbero sbagliate); con l'anagrafica USA importata entrano come prima",
   "9.132: Distribuzione — il bottone «Invia mail ai dipendenti USA» compare solo se ci sono dipendenti USA",
   "9.131: Distribuzione — invio mail ai dipendenti diviso in due bottoni: «escluso USA» e «dipendenti USA» (così le lettere USA partono solo dopo l'ok); il resto invariato",
   "9.130: Import Inventari + Accuracy — legge il file di novembre 2026: completamento negozi dalla colonna «% DCC Executed» (la colonna «corretta» non c'è più: i WIC valgono Completati/Inviati, come scritto nel file), «% DCC SENT CORRETTO» per i FC; i FC con due aree (stesso nome, colonna Area) prendono la riga della propria area, non più per ordine",

@@ -134,6 +134,10 @@ function updateDistStats(){
   if(el)el.innerHTML=distPool.length+' dipendenti \u00b7 <span style="color:#2d7a3a">'+withMail+' con email personale</span> \u00b7 '+withFC+' con email FC \u00b7 <span style="color:#cf5b5b">'+(distPool.length-withMail)+" senza email</span>";
 }
 
+// Dipendente USA senza anagrafica USA caricata (nessun record con la commissione in D.usa): la sua lettera
+// sarebbe sbagliata, quindi resta fuori dagli ZIP e dalle mail ai Field Coach finché non si importa l'anagrafica USA.
+function _fcZipExcluded(e){return isUSA(e.si,e)&&!(D.usa&&D.usa[e.m]);}
+
 // ZIP separato per ciascun Field Coach
 function saveZipPerFC(){
   if(typeof JSZip==="undefined"){alert("Libreria JSZip non caricata.");return}
@@ -143,7 +147,7 @@ function saveZipPerFC(){
   var folderName=MODE==="preventivo"?"preventivo":"consuntivo";
   var mm=String(CFG_MONTH).padStart(2,"0");
   var psf=getPdfSubfolder();
-  var pool=isSeasonal?E.filter(function(e){return isSMVSM(e);}):E;
+  var pool=(isSeasonal?E.filter(function(e){return isSMVSM(e);}):E).filter(function(e){return !_fcZipExcluded(e);});
 
   // Raggruppa per FC → un JSZip per ciascuno
   var fcGroups={};
@@ -654,6 +658,7 @@ function _buildFcPsContent(basePath){
   var typeLabel=isP?"FORECAST":"FINAL";
   var fcMap={};
   E.forEach(function(e){
+    if(_fcZipExcluded(e))return;
     if(!e.mf||e.mf.indexOf("@")<0)return;
     var fcKey=e.mf.split("@")[0];
     if(!fcMap[fcKey])fcMap[fcKey]={email:e.mf,key:fcKey};
@@ -798,7 +803,7 @@ function sendFcZipEmails(){
   var folderName=MODE==="preventivo"?"preventivo":"consuntivo";
   var psf=getPdfSubfolder();
   var isSeasonal=PRIZE_MODE==="seasonal";
-  var pool=isSeasonal?E.filter(function(e){return isSMVSM(e);}):E;
+  var pool=(isSeasonal?E.filter(function(e){return isSMVSM(e);}):E).filter(function(e){return !_fcZipExcluded(e);});
   // Costruisce lista FC unici con email e nome file ZIP atteso
   var fcMap={};
   pool.forEach(function(e){
