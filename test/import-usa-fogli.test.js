@@ -58,3 +58,30 @@ test("anagrafica USA: percentuale scritta come testo («0.30%») vale 0.003, non
   assert.strictEqual(p(null), 0);
   assert.strictEqual(p("abc"), 0);
 });
+
+test("vendite personali USA: un dipendente in piu' righe (New York + Florida) ha le vendite SOMMATE, non l'ultima riga", () => {
+  const app = loadBundle({ manualTimers: true });
+  const dir = path.join(__dirname, "..", "src", "vendor-xlsx");
+  app.run(fs.readFileSync(path.join(dir, fs.readdirSync(dir).filter(f => /^010_/.test(f))[0]), "utf8"));
+  const aoa = [
+    ["Country Id", "Country Description", "Field Coach", "Employee Last Name", "Employee First Name", "Employee ID", "Gross Sales After Returns in LC 2026"],
+    [244, "Boggi USA New York", "X", "BARTOW", "KYRA", "2500022", 37517.49],
+    [244, "Boggi USA New York", "X", "DUPUY", "GUY", "2500009", 44380.75],
+    [246, "Boggi USA Florida", "X", "BARTOW", "KYRA", "2500022", -318.87],
+  ];
+  app.run(`PRIZE_MODE="mensile";MODE="consuntivo";CFG_YEAR=2026;CFG_MONTH=11;REGION="international";
+    E=[{m:"US1323_BARTOW_KYRA",c:"BARTOW",n:"KYRA",si:1323,cu:"USD"},{m:"US1322_DUPUY_GUY",c:"DUPUY",n:"GUY",si:1322,cu:"USD"}];
+    D.usa={"US1323_BARTOW_KYRA":{cm:0.012,ps:-318.87},"US1322_DUPUY_GUY":{cm:0.02,ps:0}};
+    var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(${JSON.stringify(aoa)}),"Sheet1");
+    var __buf=XLSX.write(wb,{type:"array",bookType:"xlsx"});window.alert=function(m){window.__msg=m};`);
+  app.nextFileText = app.run("__buf");
+  app.run("loadResultsExcel({name:'VENDITE PERSONALI USA.xlsx'})");
+  app.flushTimers();
+  assert.strictEqual(app.run(`D.usa["US1323_BARTOW_KYRA"].ps`), 37198.62);   // 37517.49 - 318.87
+  assert.strictEqual(app.run(`D.usa["US1322_DUPUY_GUY"].ps`), 44380.75);
+  // reimportare lo stesso file non raddoppia: ogni import riparte dal valore del file
+  app.nextFileText = app.run("__buf");
+  app.run("loadResultsExcel({name:'VENDITE PERSONALI USA.xlsx'})");
+  app.flushTimers();
+  assert.strictEqual(app.run(`D.usa["US1323_BARTOW_KYRA"].ps`), 37198.62);
+});

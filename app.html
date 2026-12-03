@@ -1552,12 +1552,13 @@ function paramsMigrate(p){
 initTC();
 var SICK_50=1,SICK_0=2;
 // Month/Year config (1-12)
-var APP_VERSION='9.137'; // Auto-update: il wrapper .exe legge questa riga per confrontare versioni
+var APP_VERSION='9.138'; // Auto-update: il wrapper .exe legge questa riga per confrontare versioni
 // Changelog breve mostrato IN-APP (banner a comparsa quando la versione cambia rispetto
 // all'ultima vista su questo PC — vedi _showChangelogBanner più sotto). Si aggiorna da solo
 // col resto di app.html, nessun rebuild/reinstall del wrapper .exe necessario.
 // Aggiungere UNA riga in cima ad ogni bump di APP_VERSION; tenere solo le ultime ~8 per restare corti.
 var APP_CHANGELOG=[
+  "9.138: Vendite personali USA — un dipendente presente in più righe del file (es. New York + Florida) ha le vendite SOMMATE; prima l'ultima riga sovrascriveva le altre (Bartow: 37.517 a New York e -319 in Florida restava -319). Il messaggio di import indica le righe sommate",
   "9.137: Import anagrafica USA — con più fogli dello stesso formato (un foglio per mese) importa quello del mese in corso, poi del mese precedente, poi l'ultimo (prima il primo: dipendenti nel negozio del foglio vecchio, es. SHEM in 1321 invece che 3129); il report mostra il foglio usato. Bonus/trimestrale scritti come testo «0.30%» letti come 0,3% e non 30%",
   "9.136: ZIP e mail ai Field Coach — se i PDF di un FC superano 15 MB (allegato troppo grande) si dividono in più ZIP «parte 1/N», una mail per ogni parte con l'oggetto «part 1 of N»; gli FC sotto il limite restano con un solo ZIP e una sola mail",
   "9.135: Calcolo premi — la % part-time nella colonna Occ. è mostrata arrotondata all'intero (es. «PT 39%»); il valore esatto resta nel tooltip e negli export Excel",
@@ -10264,7 +10265,7 @@ function loadResultsExcel(file){
           (usaLookupCogn[cNorm]=usaLookupCogn[cNorm]||[]).push(emp); // tutti i dipendenti con quel cognome
           usaById[String(emp.m).trim()]=emp.m;
         });
-        var matched=0,notFound=0,skippedRows=0,ambiguous=0;
+        var matched=0,notFound=0,skippedRows=0,ambiguous=0,summed=0,psSeen={};
         var notFoundList=[],ambiguousList=[];
         if(!D.usa)D.usa={};
         for(var ri=dataStart;ri<json.length;ri++){
@@ -10289,8 +10290,10 @@ function loadResultsExcel(file){
           }
           if(matr){
             if(!D.usa[matr])D.usa[matr]={cm:0,ps:0,st:0,sb:0,tp:0};
-            D.usa[matr].ps=Math.round(salesVal*100)/100;
-            matched++;
+            // Lo stesso dipendente può avere più righe (es. New York + Florida): le vendite si SOMMANO.
+            // Prima l'ultima riga sovrascriveva le altre (Bartow: 37.517 a New York, -319 in Florida -> restava -319).
+            if(psSeen[matr]){D.usa[matr].ps=Math.round((D.usa[matr].ps+salesVal)*100)/100;summed++;}
+            else{D.usa[matr].ps=Math.round(salesVal*100)/100;psSeen[matr]=1;matched++;}
           } else {
             notFound++;
             if(notFoundList.length<10)notFoundList.push(cogn+(nome?" "+nome:""));
@@ -10299,7 +10302,7 @@ function loadResultsExcel(file){
         }
         var notFoundMsg=notFound>0?("\n\u26a0 "+notFound+" righe non abbinate (cognome non trovato in anagrafica):\n  "+notFoundList.join(", ")+(notFound>10?" ...":"")):"";
         if(ambiguous>0)notFoundMsg+="\n\u26a0 "+ambiguous+" righe NON abbinate perch\u00e9 ambigue (nome diverso dall'anagrafica e cognome non unico): inserisci a mano le vendite di\n  "+ambiguousList.join(", ")+(ambiguous>10?" ...":"");
-        report="\u2705 Vendite Personali USA: "+matched+" dipendenti aggiornati su "+(matched+notFound)+" righe."+notFoundMsg+(skippedRows>0?"\n("+skippedRows+" righe totale/vuote ignorate)":"");
+        report="\u2705 Vendite Personali USA: "+matched+" dipendenti aggiornati su "+(matched+summed+notFound)+" righe."+(summed>0?"\n"+summed+" righe di dipendenti presenti pi\u00f9 volte (es. due negozi) sommate alle precedenti.":"")+notFoundMsg+(skippedRows>0?"\n("+skippedRows+" righe totale/vuote ignorate)":"");
       }
 
       alert(importDone("cons_"+type,"Consuntivo ("+type+")",(file&&file.name),report));

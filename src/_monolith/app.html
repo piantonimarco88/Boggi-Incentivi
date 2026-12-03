@@ -216,12 +216,13 @@ td{padding:4px 5px;border-bottom:1px solid #eae7e1}
 /*BUNDLE_INSERT:60-fcvm-state*/
 /*BUNDLE_INSERT:70-fcvm-calc*//*BUNDLE_INSERT:80-roles-config*/var SICK_50=1,SICK_0=2;
 // Month/Year config (1-12)
-var APP_VERSION='9.137'; // Auto-update: il wrapper .exe legge questa riga per confrontare versioni
+var APP_VERSION='9.138'; // Auto-update: il wrapper .exe legge questa riga per confrontare versioni
 // Changelog breve mostrato IN-APP (banner a comparsa quando la versione cambia rispetto
 // all'ultima vista su questo PC — vedi _showChangelogBanner più sotto). Si aggiorna da solo
 // col resto di app.html, nessun rebuild/reinstall del wrapper .exe necessario.
 // Aggiungere UNA riga in cima ad ogni bump di APP_VERSION; tenere solo le ultime ~8 per restare corti.
 var APP_CHANGELOG=[
+  "9.138: Vendite personali USA — un dipendente presente in più righe del file (es. New York + Florida) ha le vendite SOMMATE; prima l'ultima riga sovrascriveva le altre (Bartow: 37.517 a New York e -319 in Florida restava -319). Il messaggio di import indica le righe sommate",
   "9.137: Import anagrafica USA — con più fogli dello stesso formato (un foglio per mese) importa quello del mese in corso, poi del mese precedente, poi l'ultimo (prima il primo: dipendenti nel negozio del foglio vecchio, es. SHEM in 1321 invece che 3129); il report mostra il foglio usato. Bonus/trimestrale scritti come testo «0.30%» letti come 0,3% e non 30%",
   "9.136: ZIP e mail ai Field Coach — se i PDF di un FC superano 15 MB (allegato troppo grande) si dividono in più ZIP «parte 1/N», una mail per ogni parte con l'oggetto «part 1 of N»; gli FC sotto il limite restano con un solo ZIP e una sola mail",
   "9.135: Calcolo premi — la % part-time nella colonna Occ. è mostrata arrotondata all'intero (es. «PT 39%»); il valore esatto resta nel tooltip e negli export Excel",

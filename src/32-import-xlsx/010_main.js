@@ -2152,7 +2152,7 @@ function loadResultsExcel(file){
           (usaLookupCogn[cNorm]=usaLookupCogn[cNorm]||[]).push(emp); // tutti i dipendenti con quel cognome
           usaById[String(emp.m).trim()]=emp.m;
         });
-        var matched=0,notFound=0,skippedRows=0,ambiguous=0;
+        var matched=0,notFound=0,skippedRows=0,ambiguous=0,summed=0,psSeen={};
         var notFoundList=[],ambiguousList=[];
         if(!D.usa)D.usa={};
         for(var ri=dataStart;ri<json.length;ri++){
@@ -2177,8 +2177,10 @@ function loadResultsExcel(file){
           }
           if(matr){
             if(!D.usa[matr])D.usa[matr]={cm:0,ps:0,st:0,sb:0,tp:0};
-            D.usa[matr].ps=Math.round(salesVal*100)/100;
-            matched++;
+            // Lo stesso dipendente può avere più righe (es. New York + Florida): le vendite si SOMMANO.
+            // Prima l'ultima riga sovrascriveva le altre (Bartow: 37.517 a New York, -319 in Florida -> restava -319).
+            if(psSeen[matr]){D.usa[matr].ps=Math.round((D.usa[matr].ps+salesVal)*100)/100;summed++;}
+            else{D.usa[matr].ps=Math.round(salesVal*100)/100;psSeen[matr]=1;matched++;}
           } else {
             notFound++;
             if(notFoundList.length<10)notFoundList.push(cogn+(nome?" "+nome:""));
@@ -2187,7 +2189,7 @@ function loadResultsExcel(file){
         }
         var notFoundMsg=notFound>0?("\n\u26a0 "+notFound+" righe non abbinate (cognome non trovato in anagrafica):\n  "+notFoundList.join(", ")+(notFound>10?" ...":"")):"";
         if(ambiguous>0)notFoundMsg+="\n\u26a0 "+ambiguous+" righe NON abbinate perch\u00e9 ambigue (nome diverso dall'anagrafica e cognome non unico): inserisci a mano le vendite di\n  "+ambiguousList.join(", ")+(ambiguous>10?" ...":"");
-        report="\u2705 Vendite Personali USA: "+matched+" dipendenti aggiornati su "+(matched+notFound)+" righe."+notFoundMsg+(skippedRows>0?"\n("+skippedRows+" righe totale/vuote ignorate)":"");
+        report="\u2705 Vendite Personali USA: "+matched+" dipendenti aggiornati su "+(matched+summed+notFound)+" righe."+(summed>0?"\n"+summed+" righe di dipendenti presenti pi\u00f9 volte (es. due negozi) sommate alle precedenti.":"")+notFoundMsg+(skippedRows>0?"\n("+skippedRows+" righe totale/vuote ignorate)":"");
       }
 
       alert(importDone("cons_"+type,"Consuntivo ("+type+")",(file&&file.name),report));
