@@ -170,3 +170,46 @@ test("ZIP ai Field Coach: se sono gia` stati salvati in questa sessione si invia
   assert.strictEqual(p[0].type, "sendOutlookMailDirect");
   assert.strictEqual(p[0].pdfFolder, "D:\\FC");
 });
+
+test("ZIP Field Coach: i PDF si dividono in gruppi sotto il limite (15 MB), ordine invariato", () => {
+  const app = loadBundle();
+  assert.strictEqual(app.run("FC_ZIP_MAX_BYTES"), 15 * 1024 * 1024);
+  const split = (sizes, max) => JSON.parse(app.run(`JSON.stringify(_fcSplitFiles(${JSON.stringify(sizes.map((s, i) => ({ name: "f" + i, size: s })))},${max}).map(function(g){return g.map(function(f){return f.name})}))`));
+  assert.deepStrictEqual(split([100, 100, 100], 1000), [["f0", "f1", "f2"]]);      // sotto il limite: un solo ZIP
+  assert.deepStrictEqual(split([300, 300, 300, 300], 1000), [["f0", "f1"], ["f2", "f3"]]);
+  assert.deepStrictEqual(split([5000, 100], 1000), [["f0"], ["f1"]]);              // un PDF oltre il limite sta da solo
+  assert.deepStrictEqual(split([], 1000), [[]]);                                   // mai zero gruppi
+  assert.strictEqual(app.run(`_fcUnitKey("fc.uno",1,1)`), "fc.uno");
+  assert.strictEqual(app.run(`_fcUnitKey("fc.uno",2,3)`), "fc.uno#p02");
+  assert.strictEqual(app.run(`_fcUnitFile("fc.uno",2,3,"consuntivo","11_2026")`), "fc.uno_consuntivo_11_2026_part2of3.zip");
+  assert.strictEqual(app.run(`_fcUnitFile("fc.uno",1,1,"consuntivo","11_2026")`), "fc.uno_consuntivo_11_2026.zip");
+});
+
+test("ZIP ai Field Coach: un FC con ZIP diviso riceve una mail per ogni parte", () => {
+  const app = mailApp();
+  app.run(`E=[{m:"A1",mf:"fc.uno@example.com",si:1201,ps:"NO"},{m:"A3",mf:"fc.due@example.com",si:1202,ps:"NO"}];
+    _fcZipBlobs={"fc.uno#p01":{},"fc.uno#p02":{},"fc.due":{}};
+    _fcZipMetas={"fc.uno#p01":{email:"fc.uno@example.com",fileName:"fc.uno_consuntivo_X_part1of2.zip",fc:"fc.uno",part:1,parts:2,n:40},
+                 "fc.uno#p02":{email:"fc.uno@example.com",fileName:"fc.uno_consuntivo_X_part2of2.zip",fc:"fc.uno",part:2,parts:2,n:25}};
+    _fcZipParts={"fc.uno":["fc.uno#p01","fc.uno#p02"]};_fcZipLastFolder="D:\\FC";
+    sendFcZipEmails();`);
+  const pre = app.run("__ov[__ov.length-1]");
+  assert.match(pre, /fc\.uno \u2014 parte 1\/2/);
+  assert.match(pre, /fc\.uno \u2014 parte 2\/2/);
+  assert.match(pre, /part1of2\.zip/);
+  assert.match(pre, /Confermo e invio 3 email/);
+  assert.match(pre, /ZIP divisi/);
+  app.run("document.getElementById('fcPfSend').onclick()");
+  const posted = () => JSON.parse(app.run("JSON.stringify(__posted)"));
+  // ordine: fc.due (ZIP unico), poi le due parti di fc.uno
+  assert.strictEqual(posted().length, 1);
+  assert.strictEqual(posted()[0].pdfName.indexOf("fc.due_"), 0);
+  assert.doesNotMatch(posted()[0].subject, /part/);   // FC sotto il limite: mail invariata
+  app.run(`__send("mailResult:ok");__send("mailDone");`);
+  assert.match(posted()[1].pdfName, /part1of2\.zip$/);
+  assert.match(posted()[1].subject, / - part 1 of 2$/);
+  assert.match(posted()[1].body, /Part 1 of 2/);
+  app.run(`__send("mailResult:ok");__send("mailDone");`);
+  assert.match(posted()[2].pdfName, /part2of2\.zip$/);
+  assert.match(posted()[2].subject, / - part 2 of 2$/);
+});

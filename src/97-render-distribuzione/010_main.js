@@ -59,7 +59,7 @@ function rDist(){
       fcBlobKeys.sort().forEach(function(k){
         var m=_fcZipMetas[k]||{};
         h+='<div style="display:flex;align-items:center;gap:6px;margin-bottom:5px">';
-        h+='<span style="flex:1;font-size:10px;color:#e0dbd4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(k)+'</span>';
+        h+='<span style="flex:1;font-size:10px;color:#e0dbd4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(_fcUnitLabel(k,m))+'</span>';
         h+='<button class="exp-btn" onclick="openFcZipEmail(\''+k+'\')" style="font-size:10px;padding:3px 10px;white-space:nowrap">&#128140; Apri email</button>';
         h+='</div>';
       });
@@ -138,7 +138,24 @@ function updateDistStats(){
 // sarebbe sbagliata, quindi resta fuori dagli ZIP e dalle mail ai Field Coach finché non si importa l'anagrafica USA.
 function _fcZipExcluded(e){return isUSA(e.si,e)&&!(D.usa&&D.usa[e.m]);}
 
-// ZIP separato per ciascun Field Coach
+// Divide i PDF di un FC in gruppi che stanno sotto maxBytes (ordine invariato). I PDF si comprimono poco e lo ZIP
+// è salvato senza compressione: la somma delle dimensioni (+ intestazioni) è la dimensione dello ZIP.
+// Un solo PDF più grande del limite resta da solo. Restituisce sempre almeno un gruppo.
+function _fcSplitFiles(files,maxBytes){
+  var parts=[],cur=[],sz=0;
+  (files||[]).forEach(function(f){
+    var s=(f.size||0)+200;
+    if(cur.length&&sz+s>maxBytes){parts.push(cur);cur=[];sz=0;}
+    cur.push(f);sz+=s;
+  });
+  if(cur.length)parts.push(cur);
+  return parts.length?parts:[[]];
+}
+function _fcUnitKey(fcKey,part,parts){return parts>1?fcKey+"#p"+String(part).padStart(2,"0"):fcKey;}
+function _fcUnitFile(fcKey,part,parts,folderName,fileBase){return fcKey+"_"+folderName+"_"+fileBase+(parts>1?"_part"+part+"of"+parts:"")+".zip";}
+function _fcUnitLabel(k,m){return m&&m.parts>1?m.fc+" — parte "+m.part+"/"+m.parts:k;}
+
+// ZIP separato per ciascun Field Coach (più ZIP, uno per mail, se superano FC_ZIP_MAX_BYTES)
 function saveZipPerFC(){
   if(typeof JSZip==="undefined"){alert("Libreria JSZip non caricata.");return}
   var miss=canProduceLetter();
@@ -159,9 +176,9 @@ function saveZipPerFC(){
   var fcKeys=Object.keys(fcGroups).sort();
   if(!fcKeys.length){alert("Nessun dipendente trovato.");return}
 
-  // Crea un JSZip per ogni FC
-  var fcZips={};
-  fcKeys.forEach(function(k){fcZips[k]=new JSZip();});
+  // PDF generati per ogni FC: gli ZIP si compongono dopo, dividendoli se superano FC_ZIP_MAX_BYTES
+  var fcFiles={};
+  fcKeys.forEach(function(k){fcFiles[k]=[];});
 
   // Lista piatta di task (fc + emp)
   var tasks=[];
@@ -239,30 +256,51 @@ function saveZipPerFC(){
     var _period=getPeriodLabelEn();
     var _typeLabel=MODE==="preventivo"?"FORECAST":"FINAL";
 
+    // Un «ZIP» da salvare = un FC, oppure una parte di un FC i cui PDF superano FC_ZIP_MAX_BYTES (una mail per parte)
+    var units=null;
+    function _buildUnits(){
+      units=[];
+      fcKeys.forEach(function(fcKey){
+        // elimina gli ZIP di questo FC generati in precedenza (potevano avere un numero di parti diverso)
+        Object.keys(_fcZipBlobs).forEach(function(k){var mt=_fcZipMetas[k];if(k===fcKey||(mt&&mt.fc===fcKey)){delete _fcZipBlobs[k];delete _fcZipMetas[k];}});
+        var groups=_fcSplitFiles(fcFiles[fcKey],FC_ZIP_MAX_BYTES),keys=[];
+        groups.forEach(function(files,pi){
+          var key=_fcUnitKey(fcKey,pi+1,groups.length);keys.push(key);
+          units.push({fc:fcKey,key:key,part:pi+1,parts:groups.length,files:files,fileName:_fcUnitFile(fcKey,pi+1,groups.length,folderName,psf.fileBase)});
+        });
+        _fcZipParts[fcKey]=keys;
+      });
+    }
     function saveFcZips(fcIdx){
-      if(fcIdx>=fcKeys.length){
+      if(!units)_buildUnits();
+      if(fcIdx>=units.length){
         document.body.removeChild(wrap);
         document.body.removeChild(ov);
         // Aggiorna UI distribuzione per mostrare i bottoni email
         rA();
-        if(_dirHandle==='__csharp__')alert('✅ '+fcKeys.length+' ZIP salvati in:\n📁 '+_zipSaveFolderPath+'\n\nTorna al tab Distribuzione e clicca "📧 Apri email" per ogni FC.');
-        else if(_dirHandle)alert('✅ '+fcKeys.length+' ZIP salvati in:\n📁 '+_dirHandle.name+'\n\nTorna al tab Distribuzione e clicca "📧 Apri email" per ogni FC.');
-        else alert('✅ '+fcKeys.length+' ZIP scaricati.\n\nTorna al tab Distribuzione e clicca "📧 Apri email" per ogni FC.');
+        var _nSplit=units.length-fcKeys.length;
+        var _splitNote=_nSplit>0?'\n\nAlcuni Field Coach superano '+Math.round(FC_ZIP_MAX_BYTES/1048576)+' MB: i loro PDF sono divisi in più ZIP (uno per mail, «parte 1/N»).':'';
+        if(_dirHandle==='__csharp__')alert('✅ '+units.length+' ZIP salvati in:\n📁 '+_zipSaveFolderPath+_splitNote+'\n\nTorna al tab Distribuzione e clicca "📧 Apri email" per ogni FC.');
+        else if(_dirHandle)alert('✅ '+units.length+' ZIP salvati in:\n📁 '+_dirHandle.name+_splitNote+'\n\nTorna al tab Distribuzione e clicca "📧 Apri email" per ogni FC.');
+        else alert('✅ '+units.length+' ZIP scaricati.'+_splitNote+'\n\nTorna al tab Distribuzione e clicca "📧 Apri email" per ogni FC.');
         return;
       }
-      var fcKey=fcKeys[fcIdx];
-      var fileName=fcKey+"_"+folderName+"_"+psf.fileBase+".zip";
-      document.getElementById("zipFcCount").textContent="Salvataggio "+(fcIdx+1)+"/"+fcKeys.length+"...";
+      var u=units[fcIdx],fcKey=u.key,fileName=u.fileName;
+      document.getElementById("zipFcCount").textContent="Salvataggio "+(fcIdx+1)+"/"+units.length+"...";
       document.getElementById("zipFcLabel").textContent=fileName;
-      fcZips[fcKey].generateAsync({type:"blob"}).then(function(blob){
+      var _zip=new JSZip();
+      u.files.forEach(function(f){_zip.file(f.name,f.data);});
+      _zip.generateAsync({type:"blob"}).then(function(blob){
         // Salva blob in memoria per generazione EML
         _fcZipBlobs[fcKey]=blob;
         _fcZipMetas[fcKey]={
-          email:(fcGroups[fcKey][0]&&fcGroups[fcKey][0].mf)||"",
+          email:(fcGroups[u.fc][0]&&fcGroups[u.fc][0].mf)||"",
           fileName:fileName,
           period:_period,
-          typeLabel:_typeLabel
+          typeLabel:_typeLabel,
+          fc:u.fc,part:u.part,parts:u.parts,n:u.files.length
         };
+        u.files=null; // libera la memoria dei PDF già compressi nello ZIP
         if(_dirHandle==='__csharp__'&&window.chrome&&window.chrome.webview){
           // WebView2: scrivi file su disco via C# (evita showDirectoryPicker su file://)
           var _saveH=null;
@@ -333,7 +371,8 @@ function saveZipPerFC(){
               sc.getContext("2d").drawImage(canvas,0,srcY,canvas.width,sliceH,0,0,canvas.width,sliceH);
               pdf.addImage(sc.toDataURL("image/jpeg",0.92),"JPEG",MARGIN_MM,MARGIN_MM,CONT_W_MM,sliceH/PX_PER_MM);
             }
-            fcZips[fcKey].file(pdfName,pdf.output("arraybuffer"));
+            var _pdfAb=pdf.output("arraybuffer");
+            fcFiles[fcKey].push({name:pdfName,data:_pdfAb,size:_pdfAb.byteLength});
             done++;
             document.getElementById("zipFcBar").style.width=Math.round(done/total*100)+"%";
             document.getElementById("zipFcCount").textContent=done+" / "+total;
@@ -746,8 +785,9 @@ function openFcZipEmail(fcKey){
   reader.onload=function(ev){
     var b64=ev.target.result.split(",")[1];
     var boundary="boggi_"+Date.now();
-    var body="Dear Field Coach,\r\n\r\nPlease find attached the "+meta.typeLabel.toLowerCase()+" incentive letters for your area for "+meta.period+".\r\nKindly distribute them to your team members.\r\n\r\nBest regards";
-    var subj="BOGGI INCENTIVE PROGRAM - "+meta.period+" - "+meta.typeLabel+" - Area Letters";
+    var _multi=meta.parts>1;
+    var body="Dear Field Coach,\r\n\r\nPlease find attached the "+meta.typeLabel.toLowerCase()+" incentive letters for your area for "+meta.period+".\r\nKindly distribute them to your team members."+(_multi?"\r\n\r\n(Part "+meta.part+" of "+meta.parts+": the letters of your area are split across "+meta.parts+" emails because of the attachment size.)":"")+"\r\n\r\nBest regards";
+    var subj="BOGGI INCENTIVE PROGRAM - "+meta.period+" - "+meta.typeLabel+" - Area Letters"+(_multi?" - part "+meta.part+" of "+meta.parts:"");
     var eml="To: "+meta.email+"\r\n";
     eml+="Subject: "+subj+"\r\n";
     eml+="MIME-Version: 1.0\r\n";
@@ -805,11 +845,19 @@ function sendFcZipEmails(){
   var isSeasonal=PRIZE_MODE==="seasonal";
   var pool=(isSeasonal?E.filter(function(e){return isSMVSM(e);}):E).filter(function(e){return !_fcZipExcluded(e);});
   // Costruisce lista FC unici con email e nome file ZIP atteso
-  var fcMap={};
+  var fcBase={};
   pool.forEach(function(e){
     if(!e.mf||e.mf.indexOf('@')<0)return;
     var fcKey=e.mf.split('@')[0];
-    if(!fcMap[fcKey])fcMap[fcKey]={email:e.mf,fileName:fcKey+"_"+folderName+"_"+psf.fileBase+".zip"};
+    if(!fcBase[fcKey])fcBase[fcKey]={email:e.mf,fileName:fcKey+"_"+folderName+"_"+psf.fileBase+".zip"};
+  });
+  // Un elemento per ogni ZIP da spedire: un FC con più ZIP (superano FC_ZIP_MAX_BYTES) riceve una mail per ogni parte
+  var fcMap={};
+  Object.keys(fcBase).forEach(function(fcKey){
+    var uk=_fcZipParts[fcKey];
+    if(uk&&uk.length>1&&uk.every(function(u){return _fcZipMetas[u]&&_fcZipBlobs[u];})){
+      uk.forEach(function(u){var mt=_fcZipMetas[u];fcMap[u]={email:fcBase[fcKey].email,fileName:mt.fileName,fc:fcKey,part:mt.part,parts:mt.parts,n:mt.n};});
+    }else fcMap[fcKey]={email:fcBase[fcKey].email,fileName:fcBase[fcKey].fileName,fc:fcKey,part:1,parts:1};
   });
   var fcKeys=Object.keys(fcMap).sort();
   if(!fcKeys.length){alert("Nessun Field Coach trovato nell'anagrafica.");return;}
@@ -817,7 +865,10 @@ function sendFcZipEmails(){
   var typeLabel=MODE==="preventivo"?"FORECAST":"FINAL";
   var subj="BOGGI INCENTIVE PROGRAM - "+period+" - "+typeLabel+" - Area Letters";
   var bodyTxt="Dear Field Coach,\n\nPlease find attached the "+typeLabel.toLowerCase()+" incentive letters for your area for "+period+".\n\nBest regards";
+  function _subjOf(m){return subj+(m.parts>1?' - part '+m.part+' of '+m.parts:'');}
+  function _bodyOf(m){return m.parts>1?bodyTxt.replace('\n\nBest regards','\n\n(Part '+m.part+' of '+m.parts+': the letters of your area are split across '+m.parts+' emails because of the attachment size.)\n\nBest regards'):bodyTxt;}
   var total=fcKeys.length,done=0,errors=0;
+  var nSplitFc=Object.keys(fcBase).filter(function(k){return fcKeys.some(function(u){return fcMap[u].fc===k&&fcMap[u].parts>1;});}).length;
   // === Verifica prima dell'invio (v9.112): elenco FC -> email -> ZIP da confermare ===
   if(!_fcZipConfirmed){
     var nLet={};pool.forEach(function(e){if(e.mf&&e.mf.indexOf('@')>0){var k=e.mf.split('@')[0];nLet[k]=(nLet[k]||0)+1;}});
@@ -826,8 +877,9 @@ function sendFcZipEmails(){
       '<div style="font-size:11px;color:#a09a92;margin-bottom:10px">Verifica prima dell\'invio: ogni Field Coach riceve le lettere di tutti i dipendenti del suo elenco</div>'+
       '<div style="font-size:11px;color:#e0dbd4;text-align:left;margin-bottom:4px"><b>Oggetto:</b> '+esc(subj)+'</div>'+
       '<div style="font-size:11px;color:#e0dbd4;text-align:left;margin-bottom:4px"><b>ZIP:</b> '+(inMem===total?'tutti in memoria (generati in questa sessione)':(inMem+' in memoria, gli altri da una cartella che sceglierai'))+'</div>'+
+      (nSplitFc?'<div style="font-size:11px;color:#e0dbd4;text-align:left;margin-bottom:4px"><b>ZIP divisi:</b> '+nSplitFc+' Field Coach superano '+Math.round(FC_ZIP_MAX_BYTES/1048576)+' MB e ricevono una mail per ogni parte ('+total+' email in tutto)</div>':'')+
       '<div style="font-size:11px;color:#e8b34b;text-align:left">'+esc(typeof _pdfAgeNote==='function'?_pdfAgeNote():'')+'</div>'+
-      _sendListTable(['Field Coach','Email','ZIP','Lettere'],fcKeys.map(function(k){return [k,fcMap[k].email,fcMap[k].fileName+(_fcZipBlobs[k]?'':' (da disco)'),String(nLet[k]||0)];}))+
+      _sendListTable(['Field Coach','Email','ZIP','Lettere'],fcKeys.map(function(k){var m=fcMap[k];return [_fcUnitLabel(k,m),m.email,m.fileName+(_fcZipBlobs[k]?'':' (da disco)'),String(m.n!=null?m.n:(nLet[m.fc]||0))];}))+
       '<div style="display:flex;gap:8px;justify-content:center;margin-top:6px">'+
       '<button id="fcPfCancel" style="'+_EMP_BTN+'">Annulla</button>'+
       '<button id="fcPfSend" style="'+_EMP_BTN_GOLD+'">&#128231; Confermo e invio '+total+' email</button></div>';
@@ -911,7 +963,7 @@ function sendFcZipEmails(){
     reader.onload=function(ev2){
       var b64=ev2.target.result.split(',')[1];
       _fcLast=null;
-      window.chrome.webview.postMessage({type:'sendOutlookMailBase64',to:m.email,subject:subj,body:bodyTxt,pdfBase64:b64,pdfName:m.fileName});
+      window.chrome.webview.postMessage({type:'sendOutlookMailBase64',to:m.email,subject:_subjOf(m),body:_bodyOf(m),pdfBase64:b64,pdfName:m.fileName});
     };
     reader.readAsDataURL(blob);
   }
@@ -931,7 +983,7 @@ function sendFcZipEmails(){
       sendNext(i+1,zipFolder);
     };
     _fcLast=null;
-    window.chrome.webview.postMessage({type:'sendOutlookMailDirect',to:m.email,subject:subj,body:bodyTxt,pdfFolder:zipFolder,pdfName:m.fileName});
+    window.chrome.webview.postMessage({type:'sendOutlookMailDirect',to:m.email,subject:_subjOf(m),body:_bodyOf(m),pdfFolder:zipFolder,pdfName:m.fileName});
   }
   // v9.116: si invia SEMPRE da file su disco (sendOutlookMailDirect), perché è il percorso per cui
   // l'exe installato comunica l'esito di ogni email. Prima, con gli ZIP in memoria, si usava
