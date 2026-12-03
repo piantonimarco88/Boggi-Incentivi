@@ -1011,6 +1011,27 @@ function _usaPct(v){
   if(typeof v==="string"&&v.indexOf("%")>=0){var x=parseFloat(v.replace(",",".").replace("%",""));return isNaN(x)?0:x/100;}
   return parseFloat(v)||0;
 }
+// Parole di nome+cognome (maiuscole, senza spazi/apostrofi/trattini): «SMITH» + «ALISON CHRISTOVIC» -> [SMITH, ALISON, CHRISTOVIC]
+function _usaNameTokens(c,n){
+  return (String(c||"")+" "+String(n||"")).toUpperCase().split(/[\s'\-\.]+/).filter(function(t){return t.length>0;});
+}
+// Due nomi combaciano se ogni parola del più corto ha una parola corrispondente nell'altro (anche solo l'inizio:
+// «CHRISTOVIC» troncato = «CHRISTOVICH»; «BASIT JAMEEL» dentro «ABDOUL BASIT JAMEEL») e il più corto ha almeno
+// 2 parole (il solo cognome non basta). Il chiamante accetta l'abbinamento solo se è unico.
+function _usaTokensMatch(a,b){
+  if(a.length<2||b.length<2)return false;
+  var near=function(x,y){return x===y||(Math.min(x.length,y.length)>=4&&(x.indexOf(y)===0||y.indexOf(x)===0));};
+  var s=a.length<=b.length?a:b,l=a.length<=b.length?b:a;
+  return s.every(function(x){return l.some(function(y){return near(x,y);});});
+}
+// Chiave di un nome: parole ordinate ("SERRANO"+"HERIBERTO" = "HERIBERTO SERRANO"), così non conta l'ordine nome/cognome.
+function _usaNameKey(c,n){return _usaNameTokens(c,n).sort().join(" ");}
+// Persone che nel file delle vendite hanno un nome diverso dall'anagrafica USA (soprannome, refuso): confermate
+// a mano da Marco il 03/12/2026. Chiave = nome nel file delle vendite, valore = nome in anagrafica (entrambi come _usaNameKey).
+var USA_NAME_ALIASES={
+  "HERIBERTO SERRANO":"EDDIE SERRANO",          // Heriberto «Eddie» Serrano
+  "ANNE CHAI HEAKYUNG":"ANNE HATCHEAKUNG"       // Anne Heakyung Chai / Hatcheakung
+};
 function loadAnagraficaUSA(file){
   var reader=new FileReader();
   reader.onload=function(ev){
@@ -2153,7 +2174,8 @@ function loadResultsExcel(file){
           usaById[String(emp.m).trim()]=emp.m;
         });
         var matched=0,notFound=0,skippedRows=0,ambiguous=0,summed=0,psSeen={};
-        var notFoundList=[],ambiguousList=[];
+        var notFoundList=[],ambiguousList=[],fuzzyList=[];
+        var usaEmps=E.filter(function(emp){return emp.cu==="USD";});
         if(!D.usa)D.usa={};
         for(var ri=dataStart;ri<json.length;ri++){
           var row=json[ri];if(!row)continue;
@@ -2175,6 +2197,21 @@ function loadResultsExcel(file){
             if(cands.length===1)matr=cands[0].m;
             else if(cands.length>1){ambiguous++;if(ambiguousList.length<10)ambiguousList.push(cogn+(nome?" "+nome:"")+" ("+cands.length+" con lo stesso cognome"+(isNaN(rowSid)?"":" nel negozio "+rowSid)+")");continue;}
           }
+          // 3) nome + cognome uniti: cognome spostato/spezzato tra le colonne o troncato (es. file «SMITH» /
+          //    «ALISON CHRISTOVIC» contro anagrafica «Christovich-Smith» / «Alison»). Vale solo se un unico dipendente combacia.
+          // 2b) nomi confermati a mano (USA_NAME_ALIASES): soprannome / refuso tra file vendite e anagrafica
+          if(!matr){
+            var aliasTo=USA_NAME_ALIASES[_usaNameKey(cogn,nome)];
+            if(aliasTo){
+              var al=usaEmps.filter(function(emp){return _usaNameKey(emp.c,emp.n)===aliasTo;});
+              if(al.length===1){matr=al[0].m;fuzzyList.push(cogn+" "+nome+" → "+al[0].c+" "+al[0].n+" (nome confermato)");}
+            }
+          }
+          if(!matr){
+            var rowTok=_usaNameTokens(cogn,nome),fz=[];
+            usaEmps.forEach(function(emp){if(_usaTokensMatch(rowTok,_usaNameTokens(emp.c,emp.n)))fz.push(emp);});
+            if(fz.length===1){matr=fz[0].m;fuzzyList.push(cogn+" "+nome+" → "+fz[0].c+" "+fz[0].n);}
+          }
           if(matr){
             if(!D.usa[matr])D.usa[matr]={cm:0,ps:0,st:0,sb:0,tp:0};
             // Lo stesso dipendente può avere più righe (es. New York + Florida): le vendite si SOMMANO.
@@ -2188,6 +2225,7 @@ function loadResultsExcel(file){
           imported++;
         }
         var notFoundMsg=notFound>0?("\n\u26a0 "+notFound+" righe non abbinate (cognome non trovato in anagrafica):\n  "+notFoundList.join(", ")+(notFound>10?" ...":"")):"";
+        if(fuzzyList.length)notFoundMsg+="\nℹ "+fuzzyList.length+" righe abbinate unendo nome e cognome (controlla):\n  "+fuzzyList.join(", ");
         if(ambiguous>0)notFoundMsg+="\n\u26a0 "+ambiguous+" righe NON abbinate perch\u00e9 ambigue (nome diverso dall'anagrafica e cognome non unico): inserisci a mano le vendite di\n  "+ambiguousList.join(", ")+(ambiguous>10?" ...":"");
         report="\u2705 Vendite Personali USA: "+matched+" dipendenti aggiornati su "+(matched+summed+notFound)+" righe."+(summed>0?"\n"+summed+" righe di dipendenti presenti pi\u00f9 volte (es. due negozi) sommate alle precedenti.":"")+notFoundMsg+(skippedRows>0?"\n("+skippedRows+" righe totale/vuote ignorate)":"");
       }

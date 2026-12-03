@@ -85,3 +85,37 @@ test("vendite personali USA: un dipendente in piu' righe (New York + Florida) ha
   app.flushTimers();
   assert.strictEqual(app.run(`D.usa["US1323_BARTOW_KYRA"].ps`), 37198.62);
 });
+
+test("vendite personali USA: nome e cognome uniti (cognome spezzato/troncato) abbinano se l'abbinamento e' unico", () => {
+  const app = loadBundle({ manualTimers: true });
+  const dir = path.join(__dirname, "..", "src", "vendor-xlsx");
+  app.run(fs.readFileSync(path.join(dir, fs.readdirSync(dir).filter(f => /^010_/.test(f))[0]), "utf8"));
+  const m = (a, b) => app.run(`_usaTokensMatch(_usaNameTokens(${JSON.stringify(a[0])},${JSON.stringify(a[1])}),_usaNameTokens(${JSON.stringify(b[0])},${JSON.stringify(b[1])}))`);
+  assert.strictEqual(m(["SMITH", "ALISON CHRISTOVIC"], ["Christovich-Smith", "Alison"]), true);   // troncato + cognome composto
+  assert.strictEqual(m(["BASIT", "JAMEEL"], ["ABDOUL BASIT", "JAMEEL"]), true);                  // cognome spezzato
+  assert.strictEqual(m(["SMITH", ""], ["Christovich-Smith", "Alison"]), false);                  // solo cognome: non basta
+  assert.strictEqual(m(["SERRANO", "HERIBERTO"], ["EDDIE", "SERRANO"]), false);                  // senza alias non combaciano
+  const aoa = [
+    ["Country Id", "Country Description", "Field Coach", "Employee Last Name", "Employee First Name", "Employee ID", "Gross Sales After Returns in LC 2026"],
+    [244, "NY", "X", "SMITH", "ALISON CHRISTOVIC", "100189", 37812.8],
+    [244, "NY", "X", "SERRANO", "HERIBERTO", "2500069", 2454.07],
+    [245, "ECOMM", "X", "HEAKYUNG CHAI", "ANNE", "72082966", 9843.79],
+    [245, "ECOMM", "X", "OMARJE", "DAVID", "72126096", 21261.0],
+  ];
+  app.run(`PRIZE_MODE="mensile";MODE="consuntivo";CFG_YEAR=2026;CFG_MONTH=11;REGION="international";
+    E=[{m:"US1323_Christ_Alis",c:"Christovich-Smith",n:"Alison",si:1323,cu:"USD"},{m:"US1321_EDDIE_SERR",c:"EDDIE",n:"SERRANO",si:1321,cu:"USD"},{m:"US1334_HATCHE_ANNE",c:"HATCHEAKUNG",n:"ANNE",si:1334,cu:"USD"}];
+    D.usa={"US1323_Christ_Alis":{cm:0.02,ps:0},"US1321_EDDIE_SERR":{cm:0.01,ps:0},"US1334_HATCHE_ANNE":{cm:0.01,ps:0}};
+    var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(${JSON.stringify(aoa)}),"Sheet1");
+    var __buf=XLSX.write(wb,{type:"array",bookType:"xlsx"});window.alert=function(x){window.__msg=x};`);
+  app.nextFileText = app.run("__buf");
+  app.run("loadResultsExcel({name:'v.xlsx'})");
+  app.flushTimers();
+  assert.strictEqual(app.run(`D.usa["US1323_Christ_Alis"].ps`), 37812.8);
+  // nomi confermati a mano (soprannome / refuso): abbinati e segnalati
+  assert.strictEqual(app.run(`D.usa["US1321_EDDIE_SERR"].ps`), 2454.07);   // SERRANO HERIBERTO = EDDIE SERRANO
+  assert.strictEqual(app.run(`D.usa["US1334_HATCHE_ANNE"].ps`), 9843.79);  // HEAKYUNG CHAI ANNE = HATCHEAKUNG ANNE
+  const msg = app.run("window.__msg");
+  assert.match(msg, /abbinate unendo nome e cognome/);
+  assert.match(msg, /nome confermato/);
+  assert.match(msg, /OMARJE DAVID/);                                       // non in anagrafica: resta non abbinato
+});
