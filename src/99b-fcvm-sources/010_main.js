@@ -330,6 +330,13 @@ function loadFcVmAnagrafica(file){
 function showFcVmImportReport(importedList, errors, filename, nFC, nVM, nStores){
   var h='<div class="wg" style="margin-top:16px"><div class="wg-title">&#128202; Report Importazione Anagrafica FC+VM</div>';
   h+='<div style="font-size:10px;color:#8a8680;margin-bottom:8px">File: <b>'+esc(filename)+'</b></div>';
+  // Bottoni in cima (come nell'anagrafica standard)
+  if(importedList.length>0){
+    h+='<div style="display:flex;gap:8px;margin-bottom:10px">';
+    h+='<button class="exp-btn primary" onclick="applyFcVmAnagrafica()">&#10004; Applica '+importedList.length+' dipendenti</button>';
+    h+='<button class="exp-btn" onclick="downloadFcVmImportLog()" style="margin-left:auto">&#128190; Scarica Report</button>';
+    h+='</div>';
+  }
   h+='<div style="display:flex;gap:16px;margin-bottom:12px">';
   h+='<div style="background:#f0faf2;border:1px solid #d4edda;border-radius:6px;padding:10px 16px;flex:1;text-align:center"><div style="font-size:24px;font-weight:800;color:#2d7a3a">'+importedList.length+'</div><div style="font-size:10px;color:#6b6560">Importabili ('+nFC+' FC, '+nVM+' VM)</div></div>';
   h+='<div style="background:'+(errors.length?'#fef6f0':'#f0faf2')+';border:1px solid '+(errors.length?'#f8d7da':'#d4edda')+';border-radius:6px;padding:10px 16px;flex:1;text-align:center"><div style="font-size:24px;font-weight:800;color:'+(errors.length?'#cf5b5b':'#2d7a3a')+'">'+errors.length+'</div><div style="font-size:10px;color:#6b6560">Righe escluse</div></div>';
@@ -363,10 +370,6 @@ function showFcVmImportReport(importedList, errors, filename, nFC, nVM, nStores)
     });
     if(importedList.length>20)h+='<tr><td colspan="'+nCols+'" style="padding:4px;text-align:center;color:#8a8680;font-style:italic">... e altri '+(importedList.length-20)+' dipendenti</td></tr>';
     h+='</tbody></table></div></div>';
-    h+='<div style="display:flex;gap:8px;margin-bottom:8px">';
-    h+='<button class="exp-btn primary" onclick="applyFcVmAnagrafica()">&#10004; Applica '+importedList.length+' dipendenti</button>';
-    h+='<button class="exp-btn" onclick="downloadFcVmImportLog()">&#128190; Scarica Report</button>';
-    h+='</div>';
   }
   h+='</div>';
   var el=document.getElementById('scanResults');

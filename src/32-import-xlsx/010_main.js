@@ -1166,6 +1166,9 @@ function loadAnagraficaUSA(file){
       // Mostra report nel div scanResults (come anagrafica standard)
       var storeList=Object.keys(newStores).map(function(si){return si+" "+newStores[si];}).join(", ");
       var repH='<div class="wg" style="margin-top:16px"><div class="wg-title">&#127482;&#127480; Report Importazione Anagrafica USA</div>';
+      // Bottoni in cima (come nell'anagrafica standard)
+      repH+='<div style="display:flex;gap:8px;margin-bottom:10px"><button class="exp-btn primary" onclick="applyImportedUSAAnagrafica()">✓ Applica '+added+' dipendenti USA</button>';
+      repH+='<button class="exp-btn" onclick="downloadUSAImportLog()" style="margin-left:auto">⬇ Scarica Log</button></div>';
       repH+='<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px">';
       repH+='<span style="background:#d4edda;color:#155724;padding:4px 10px;border-radius:5px;font-size:11px;font-weight:700">✓ '+added+' dipendenti importati</span>';
       if(isNewFmt)repH+='<span style="background:#e8f0fe;color:#1a3c7a;padding:4px 10px;border-radius:5px;font-size:11px;font-weight:700">Nuova logica 40/60: '+nNoRule+' NO ('+nQuarterly+' con trimestrale) · '+(added-nNoRule)+' YES (logica precedente)</span>';
@@ -1177,9 +1180,7 @@ function loadAnagraficaUSA(file){
         var ud=D.usa&&D.usa[emp.m]||{};
         repH+='<tr style="background:'+(i%2?'#faf9f7':'#fff')+'"><td style="padding:3px 8px;font-family:monospace">'+esc(emp.m)+'</td><td style="padding:3px 8px">'+esc(emp.n)+' '+esc(emp.c)+'</td><td style="padding:3px 8px">'+esc(emp.s)+'</td><td style="padding:3px 8px">'+esc(emp.f)+'</td><td style="padding:3px 8px;text-align:right">'+((ud.cm||0)*100).toFixed(2)+'%</td><td style="padding:3px 8px;text-align:center">'+(ud.isDept?'✓':'—')+'</td></tr>';
       });
-      repH+='</tbody></table>';
-      repH+='<div style="display:flex;gap:8px"><button class="exp-btn primary" onclick="applyImportedUSAAnagrafica()">✓ Applica '+added+' dipendenti USA</button>';
-      repH+='<button class="exp-btn" onclick="downloadUSAImportLog()">⬇ Scarica Log</button></div></div>';
+      repH+='</tbody></table></div>';
       rSources(); // Ricostruisce il tab (incluso scanResults vuoto)
       var el=document.getElementById("scanResults");
       if(el)el.innerHTML=repH; // Ora mostra il report nel div appena ricreato
