@@ -8,7 +8,7 @@ function occCell(e){
   if(p==null)return '<td style="text-align:center;color:#d5d0c8" title="Occupazione non presente nell\'anagrafica importata">—</td>';
   if(p>=99.995)return '<td style="text-align:center;font-size:10px;color:#8a8680" title="Full-time">FT</td>';
   var tip="Part-time "+occFmt(p)+"%"+(e.pt?" ("+e.pt+")":"");
-  return '<td style="text-align:center;white-space:nowrap" title="'+esc(tip)+'"><span style="background:#fdf1d6;color:#a07d2c;border:1px solid #e3c98a;border-radius:3px;padding:1px 5px;font-size:10px;font-weight:700">PT '+occFmt(p)+'%</span></td>';
+  return '<td style="text-align:center;white-space:nowrap" title="'+esc(tip)+'"><span style="background:#fdf1d6;color:#a07d2c;border:1px solid #e3c98a;border-radius:3px;padding:1px 5px;font-size:10px;font-weight:700">PT '+Math.min(99,Math.round(p))+'%</span></td>';
 }
 // Valore per gli export Excel: % numerica (100 = full-time), cella vuota se non disponibile
 function occExport(e){var p=occPct(e);return p==null?"":p;}

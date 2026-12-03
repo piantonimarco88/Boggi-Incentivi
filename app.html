@@ -1550,12 +1550,13 @@ function paramsMigrate(p){
 initTC();
 var SICK_50=1,SICK_0=2;
 // Month/Year config (1-12)
-var APP_VERSION='9.134'; // Auto-update: il wrapper .exe legge questa riga per confrontare versioni
+var APP_VERSION='9.135'; // Auto-update: il wrapper .exe legge questa riga per confrontare versioni
 // Changelog breve mostrato IN-APP (banner a comparsa quando la versione cambia rispetto
 // all'ultima vista su questo PC — vedi _showChangelogBanner più sotto). Si aggiorna da solo
 // col resto di app.html, nessun rebuild/reinstall del wrapper .exe necessario.
 // Aggiungere UNA riga in cima ad ogni bump di APP_VERSION; tenere solo le ultime ~8 per restare corti.
 var APP_CHANGELOG=[
+  "9.135: Calcolo premi — la % part-time nella colonna Occ. è mostrata arrotondata all'intero (es. «PT 39%»); il valore esatto resta nel tooltip e negli export Excel",
   "9.134: Report importazione anagrafica — il bottone «Applica … dipendenti» è sempre in cima (prima in fondo alla tabella per l'anagrafica USA e per FC+VM)",
   "9.133: ZIP e mail ai Field Coach — i dipendenti USA senza anagrafica USA caricata restano fuori (le loro lettere sarebbero sbagliate); con l'anagrafica USA importata entrano come prima",
   "9.132: Distribuzione — il bottone «Invia mail ai dipendenti USA» compare solo se ci sono dipendenti USA",
@@ -3024,7 +3025,7 @@ function occCell(e){
   if(p==null)return '<td style="text-align:center;color:#d5d0c8" title="Occupazione non presente nell\'anagrafica importata">—</td>';
   if(p>=99.995)return '<td style="text-align:center;font-size:10px;color:#8a8680" title="Full-time">FT</td>';
   var tip="Part-time "+occFmt(p)+"%"+(e.pt?" ("+e.pt+")":"");
-  return '<td style="text-align:center;white-space:nowrap" title="'+esc(tip)+'"><span style="background:#fdf1d6;color:#a07d2c;border:1px solid #e3c98a;border-radius:3px;padding:1px 5px;font-size:10px;font-weight:700">PT '+occFmt(p)+'%</span></td>';
+  return '<td style="text-align:center;white-space:nowrap" title="'+esc(tip)+'"><span style="background:#fdf1d6;color:#a07d2c;border:1px solid #e3c98a;border-radius:3px;padding:1px 5px;font-size:10px;font-weight:700">PT '+Math.min(99,Math.round(p))+'%</span></td>';
 }
 // Valore per gli export Excel: % numerica (100 = full-time), cella vuota se non disponibile
 function occExport(e){var p=occPct(e);return p==null?"":p;}

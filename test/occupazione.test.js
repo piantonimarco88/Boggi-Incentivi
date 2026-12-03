@@ -71,7 +71,9 @@ test("tab Calcolo premi ed export Excel: colonna occupazione (FT / PT con la %)"
   assert.match(app.run("occCell(E[0])"), />FT</);
   assert.match(app.run("occCell(E[1])"), /PT 60%/);
   assert.match(app.run("occCell(E[1])"), /Verticale/);
-  assert.match(app.run("occCell(E[2])"), /PT 84,21%/);
+  // badge arrotondato all'intero, valore esatto nel tooltip
+  assert.match(app.run("occCell(E[2])"), />PT 84%</);
+  assert.match(app.run("occCell(E[2])"), /Part-time 84,21%/);
   assert.match(app.run("occCell(E[3])"), /—/);
   // export Excel: ultima colonna = % numerica (vuota se sconosciuta), sia Consuntivo IT sia export generale
   app.run(`var __rows=null;XLSX={utils:{aoa_to_sheet:function(r){__rows=r;return {}},book_new:function(){return {}},book_append_sheet:function(){}},writeFile:function(){}};`);
