@@ -1005,6 +1005,12 @@ function loadFcMappingForMensile(file){
 }
 
 // ── IMPORT ANAGRAFICA USA (formato Estrazione_Piantoni) ─────────────────────
+// Percentuale come frazione: 0.003 -> 0.003; testo «0.30%» (cella scritta come testo) -> 0.003, non 0.3
+// (parseFloat("0.30%") darebbe 0.3 = 30%: caso reale in USA_Commissions di novembre 2026).
+function _usaPct(v){
+  if(typeof v==="string"&&v.indexOf("%")>=0){var x=parseFloat(v.replace(",",".").replace("%",""));return isNaN(x)?0:x/100;}
+  return parseFloat(v)||0;
+}
 function loadAnagraficaUSA(file){
   var reader=new FileReader();
   reader.onload=function(ev){
@@ -1013,16 +1019,30 @@ function loadAnagraficaUSA(file){
       // Il file può avere più fogli (es. mesi diversi accumulati, tipo "APRIL"/"JUNE COMMISSION").
       // Sceglie il foglio anagrafica valido (col. A = Store ID) con più colonne, così se un mese
       // più recente aggiunge campi (es. Email) viene preferito rispetto a un foglio più vecchio/incompleto.
-      var ws=null,rows=null,wsBestScore=-1;
+      // A parità di colonne (di solito: tutti i mesi hanno lo stesso formato) vale il foglio del mese in corso,
+      // poi quello del mese precedente, poi l'ULTIMO foglio (i mesi si aggiungono a destra). Prima si prendeva
+      // il primo: con «USA Commissions» / «…_October26» / «…_November» si importava il foglio vecchio
+      // (es. SHEM nel negozio 1321 invece che nel 3129).
+      var ws=null,rows=null,wsBestScore=-1,wsName="";
+      var _cand=[];
       wb.SheetNames.forEach(function(sn){
         var wsC=wb.Sheets[sn];
         var rowsC=XLSX.utils.sheet_to_json(wsC,{header:1,defval:null});
         if(!rowsC||rowsC.length<2||!rowsC[0])return;
         if(String(rowsC[0][0]||"").toLowerCase().indexOf("store")<0)return;
         var score=rowsC[0].length;
-        if(score>wsBestScore){wsBestScore=score;ws=wsC;rows=rowsC;}
+        _cand.push({sn:sn,ws:wsC,rows:rowsC,score:score});
+        if(score>wsBestScore)wsBestScore=score;
       });
-      if(!ws){ws=wb.Sheets[wb.SheetNames[0]];rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:null});}
+      if(_cand.length){
+        var _tied=_cand.filter(function(c){return c.score===wsBestScore;});
+        var _tn=_tied.map(function(c){return c.sn;});
+        var _pm=CFG_MONTH>1?CFG_MONTH-1:12;
+        var _pick=sheetForMonth(_tn,CFG_MONTH)||sheetForMonth(_tn,_pm)||_tn[_tn.length-1];
+        var _c=_tied.filter(function(c){return c.sn===_pick;})[0]||_tied[_tied.length-1];
+        ws=_c.ws;rows=_c.rows;wsName=_c.sn;
+      }
+      if(!ws){wsName=wb.SheetNames[0];ws=wb.Sheets[wsName];rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:null});}
       if(!rows||rows.length<2){alert("File USA vuoto o non leggibile.");return;}
 
       var imported=[],skipped=0,added=0;
@@ -1061,14 +1081,14 @@ function loadAnagraficaUSA(file){
         var newBn=0,newQb=0,newNw=0,newTy="";
         if(isNewFmt){
           nome=String(r[cFirstN]||"").trim();cognome=String(r[cLastN]||"").trim();jt=String(r[cRoleN]||"").trim();
-          cm=parseFloat(r[cRateN])||0;
+          cm=_usaPct(r[cRateN]);
           // TYPE: "Store Sales" (Dept store) / "Personal Sales" -> base del premio per riga (ud.ty S/P)
           newTy=(cTypeN>=0&&String(r[cTypeN]||"").toLowerCase().indexOf("store")>=0)?"S":(cTypeN>=0&&String(r[cTypeN]||"").trim()?"P":"");
           storeType=(newTy==="S")?"dept":"";
           storeName=((cStoreN>=0&&r[cStoreN]?String(r[cStoreN]).trim():"")||(D.t[si]&&D.t[si].nm)||(storeNameBySi[si]||"").replace(/^\s*\d+\s*/,""));  // nome negozio: colonna STORE DESCRIPTION del file, poi file target (D.t[sid].nm), poi anagrafica già caricata
           newNw=String(r[c4060N]||"").trim().toUpperCase()==="NO"?1:0;
-          newBn=cBonN>=0?(parseFloat(r[cBonN])||0):0;
-          newQb=cQuaN>=0?(parseFloat(r[cQuaN])||0):0;
+          newBn=cBonN>=0?_usaPct(r[cBonN]):0;
+          newQb=cQuaN>=0?_usaPct(r[cQuaN]):0;
         }
 
         // Escludi righe con commissione 0
@@ -1169,6 +1189,7 @@ function loadAnagraficaUSA(file){
       // Bottoni in cima (come nell'anagrafica standard)
       repH+='<div style="display:flex;gap:8px;margin-bottom:10px"><button class="exp-btn primary" onclick="applyImportedUSAAnagrafica()">✓ Applica '+added+' dipendenti USA</button>';
       repH+='<button class="exp-btn" onclick="downloadUSAImportLog()" style="margin-left:auto">⬇ Scarica Log</button></div>';
+      repH+='<div style="font-size:10px;color:#8a8680;margin-bottom:6px">File: <b>'+esc(file.name)+'</b> — Foglio: <b>'+esc(wsName)+'</b>'+(wb.SheetNames.length>1?' (su '+wb.SheetNames.length+' fogli: '+esc(wb.SheetNames.join(' · '))+')':'')+'</div>';
       repH+='<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px">';
       repH+='<span style="background:#d4edda;color:#155724;padding:4px 10px;border-radius:5px;font-size:11px;font-weight:700">✓ '+added+' dipendenti importati</span>';
       if(isNewFmt)repH+='<span style="background:#e8f0fe;color:#1a3c7a;padding:4px 10px;border-radius:5px;font-size:11px;font-weight:700">Nuova logica 40/60: '+nNoRule+' NO ('+nQuarterly+' con trimestrale) · '+(added-nNoRule)+' YES (logica precedente)</span>';
