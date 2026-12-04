@@ -1595,12 +1595,13 @@ function paramsMigrate(p){
 initTC();
 var SICK_50=1,SICK_0=2;
 // Month/Year config (1-12)
-var APP_VERSION='9.141'; // Auto-update: il wrapper .exe legge questa riga per confrontare versioni
+var APP_VERSION='9.142'; // Auto-update: il wrapper .exe legge questa riga per confrontare versioni
 // Changelog breve mostrato IN-APP (banner a comparsa quando la versione cambia rispetto
 // all'ultima vista su questo PC — vedi _showChangelogBanner più sotto). Si aggiorna da solo
 // col resto di app.html, nessun rebuild/reinstall del wrapper .exe necessario.
 // Aggiungere UNA riga in cima ad ogni bump di APP_VERSION; tenere solo le ultime ~8 per restare corti.
 var APP_CHANGELOG=[
+  "9.142: Seasonal Mid-Season — il file SAS mensile caricato da «Carica Excel Results» non dà più «Formato file consuntivo seasonal non riconosciuto»: viene importato come mese singolo del SAS → Fatturato (fuori dal mid-season avvisa di usare il riquadro dedicato)",
   "9.141: Seasonal consuntivo — due caricamenti SAS separati: «SAS Risultati KPI» (ore medie, solo KPI) e «SAS → Fatturato». Nel Mid-Season (da FW26) il SAS → Fatturato si carica con un unico bottone «Carica valore SAS mesi singoli» (anche più file mensili insieme, gli stessi dei premi mensili): il mese è letto dal file, matrice di riconoscimento per mese, somma al fatturato dello sbarramento senza cap né riserva; ricaricare un mese lo sostituisce",
   "9.140: Vendite personali USA — nomi confermati a mano che differiscono tra file vendite e anagrafica: «SERRANO HERIBERTO» = EDDIE SERRANO e «HEAKYUNG CHAI / ANNE» = HATCHEAKUNG ANNE (tabella USA_NAME_ALIASES in 32-import-xlsx)",
   "9.139: Vendite personali USA — le righe non abbinate per cognome si riprovano unendo nome e cognome (es. «SMITH» / «ALISON CHRISTOVIC» = Christovich-Smith Alison; «BASIT» / «JAMEEL» = Abdoul Basit Jameel), solo se l'abbinamento è unico; il messaggio elenca le righe abbinate così da controllarle",
@@ -9986,6 +9987,21 @@ function loadResultsExcel(file){
         else if(cQtySales>=0)            seasConsType="seas_qty_dept";  // QTY dept stores
 
         if(seasConsType==="unknown"){
+          // File SAS mensile (store id, % accettati, % entro 4h, valore SAS LC): non è un consuntivo
+          // seasonal generico. Nel Mid-Season (da FW26) lo importo come mese singolo del SAS → Fatturato
+          // (stessa logica del bottone dedicato); altrove rimando al riquadro giusto.
+          var sasMC=_seasSasFindCols(headers);
+          if(sasMC.sid>=0&&sasMC.acc>=0&&sasMC.vel>=0&&sasMC.valLc>=0){
+            if(SEASON_PERIOD==="mid"&&seasSasMidActive()){
+              var sasRr=_seasSasParseMonthlyFile(ev.target.result,"File \""+file.name+"\"");
+              if(sasRr.error){alert(sasRr.error);return;}
+              sasRr.name=file.name;sasRr.key=_seasSasMonthKey(sasRr,file.name);
+              _seasSasApplyMid([sasRr]);
+              return;
+            }
+            alert("Questo è un file SAS mensile (% accettati / % entro 4h / valore SAS), non un consuntivo seasonal.\nCaricalo dal riquadro «SAS → Fatturato» in Fonti Dati (disponibile in consuntivo, mid-season da FW26).");
+            return;
+          }
           alert("Formato file consuntivo seasonal non riconosciuto.\nColonne trovate: "+headers.filter(function(h){return h;}).slice(0,15).join(", "));
           return;
         }

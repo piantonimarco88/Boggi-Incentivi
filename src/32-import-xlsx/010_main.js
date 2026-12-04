@@ -1710,6 +1710,21 @@ function loadResultsExcel(file){
         else if(cQtySales>=0)            seasConsType="seas_qty_dept";  // QTY dept stores
 
         if(seasConsType==="unknown"){
+          // File SAS mensile (store id, % accettati, % entro 4h, valore SAS LC): non è un consuntivo
+          // seasonal generico. Nel Mid-Season (da FW26) lo importo come mese singolo del SAS → Fatturato
+          // (stessa logica del bottone dedicato); altrove rimando al riquadro giusto.
+          var sasMC=_seasSasFindCols(headers);
+          if(sasMC.sid>=0&&sasMC.acc>=0&&sasMC.vel>=0&&sasMC.valLc>=0){
+            if(SEASON_PERIOD==="mid"&&seasSasMidActive()){
+              var sasRr=_seasSasParseMonthlyFile(ev.target.result,"File \""+file.name+"\"");
+              if(sasRr.error){alert(sasRr.error);return;}
+              sasRr.name=file.name;sasRr.key=_seasSasMonthKey(sasRr,file.name);
+              _seasSasApplyMid([sasRr]);
+              return;
+            }
+            alert("Questo è un file SAS mensile (% accettati / % entro 4h / valore SAS), non un consuntivo seasonal.\nCaricalo dal riquadro «SAS → Fatturato» in Fonti Dati (disponibile in consuntivo, mid-season da FW26).");
+            return;
+          }
           alert("Formato file consuntivo seasonal non riconosciuto.\nColonne trovate: "+headers.filter(function(h){return h;}).slice(0,15).join(", "));
           return;
         }

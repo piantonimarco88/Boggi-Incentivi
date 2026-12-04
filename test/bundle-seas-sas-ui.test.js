@@ -175,3 +175,26 @@ test("import SAS risultati KPI con il file SAS mensile: avviso che va nel botton
   assert.match(lastAlert(app), /SAS mensile.*SAS → Fatturato/s);
   assert.strictEqual(app.run(`D.cs["1201"].s4`), 2); // invariato
 });
+
+// === File SAS mensile caricato per sbaglio da «Carica Excel Results» ========
+// Bug segnalato 04/12/2026: «Formato file consuntivo seasonal non riconosciuto» sul file SAS mensile reale.
+test("Carica Excel Results con il file SAS mensile (mid FW26): lo importa come mese singolo del SAS -> Fatturato", () => {
+  const app = loadBundle({ manualTimers: true });
+  app.run(BASE("mid", "FW", 2026));
+  const rows = [HDR, [1201, 2026, 10, SER(2026, 10), 0.95, 0.95, 1000]];
+  stubFiles(app, [rows, rows]); // 1a lettura: ricerca intestazione; 2a: parsing SAS
+  app.run(`loadResultsExcel({name:"SAS STORE OTTOBRE 2026.xlsx"})`); app.flushTimers();
+  assert.deepStrictEqual(JSON.parse(app.run(`JSON.stringify(Object.keys(D.cs["1201"].sasMid))`)), ["2026-10"]);
+  assert.ok(app.run(`seasSasAddon("1201")`) > 0);
+  assert.doesNotMatch(lastAlert(app), /non riconosciuto/);
+});
+
+test("Carica Excel Results con il file SAS mensile fuori dal mid: avviso che indirizza al riquadro SAS -> Fatturato", () => {
+  const app = loadBundle({ manualTimers: true });
+  app.run(BASE("semestrale", "FW", 2026));
+  const rows = [HDR, [1201, 2026, 10, SER(2026, 10), 0.95, 0.95, 1000]];
+  stubFiles(app, [rows, rows]);
+  app.run(`loadResultsExcel({name:"SAS STORE OTTOBRE 2026.xlsx"})`); app.flushTimers();
+  assert.match(lastAlert(app), /file SAS mensile.*SAS \u2192 Fatturato/s);
+  assert.strictEqual(app.run(`D.cs["1201"].sasMid`), undefined);
+});
