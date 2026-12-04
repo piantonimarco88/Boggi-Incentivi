@@ -77,7 +77,11 @@ function rSources(){try{
         checks.push({l:"Consuntivo CR (sbarramento)",ok:hasCR,v:hasCR?"OK":"⚠ Richiesto per sbarramento"});
         checks.push({l:"Consuntivo SY",ok:hasSY,v:hasSY?"OK":"Da caricare"});
         checks.push({l:"Consuntivo Subscription Rate",ok:hasNF,v:hasNF?"OK":"Da caricare"});
-        checks.push({l:"Consuntivo SAS",ok:hasSAS,v:hasSAS?"OK":"Da caricare"});
+        checks.push({l:"SAS risultati KPI (ore)",ok:hasSAS,v:hasSAS?"OK":"Da caricare"});
+        if(seasSasMidActive()){
+          var hasMidSasTurn=cKeys.some(function(k){return seasSasHasData(D.cs[k]);});
+          checks.push({l:"SAS → Fatturato",ok:hasMidSasTurn,v:hasMidSasTurn?"OK":"Da caricare (se nessun negozio gestisce SAS, opzionale)"});
+        }
         checks.push({l:"Consuntivo Accuracy",ok:hasAV,v:hasAV?"OK":"Da caricare"});
         if(hasBBSeas){var hasUP0=bbSids.some(function(s){return D.cs[s]&&(D.cs[s].up||0)>0;});checks.push({l:"Consuntivo UPT (Brian & Barry)",ok:hasUP0,v:hasUP0?"OK":"Da caricare"});}
         // Inventario NON richiesto in mid-season
@@ -111,8 +115,8 @@ function rSources(){try{
         if(hasBBSeas){var hasUP=bbSids.some(function(s){return D.cs[s]&&(D.cs[s].up||0)>0;});checks.push({l:"Consuntivo UPT (Brian & Barry)",ok:hasUP,v:hasUP?"OK":"Da caricare"});}
         checks.push({l:"Consuntivo Accuracy",ok:hasAV,v:hasAV?"OK":"Da caricare"});
         checks.push({l:"Risultato Inventariale",ok:hasIV||hasES,v:(hasIV||hasES)?"OK":"Da caricare"});
-        checks.push({l:"SAS",ok:hasSAS,v:hasSAS?"OK":"Da caricare"});
-        var hasSeasSasTurn=hasCons&&cKeys.some(function(k){return seasSasFullFileActive()?((D.cs[k].sasSeasFull||0)>0):(((D.cs[k].sasSeasJulRec||0)>0)||((D.cs[k].sasSeasAugRec||0)>0));});
+        checks.push({l:"SAS risultati KPI (ore)",ok:hasSAS,v:hasSAS?"OK":"Da caricare"});
+        var hasSeasSasTurn=hasCons&&cKeys.some(function(k){return seasSasHasData(D.cs[k]);});
         checks.push({l:"SAS → Fatturato",ok:hasSeasSasTurn,v:hasSeasSasTurn?"OK":"Da caricare (se nessun negozio gestisce SAS, opzionale)"});
         if(hasDeptInt) checks.push({l:"Consuntivo QTY Dept",ok:hasQC,v:hasQC?cKeys.filter(function(k){return(D.cs[k].qc||0)>0}).length+" neg.":"Da caricare"});
       }
@@ -206,21 +210,42 @@ function rSources(){try{
     sh+='</div></div>';
   }
 
-  // === SEASONAL: import SAS \u2192 Fatturato (solo semestrale, consuntivo, da SS26) ===
-  if(isSeasonal&&!isMid&&!isP&&seasSasPeriodActive()){
-    var sasSeasCount=Object.keys(D.cs||{}).filter(function(k){
-      return seasSasFullFileActive()?((D.cs[k].sasSeasFull||0)>0):(((D.cs[k].sasSeasJulRec||0)>0)||((D.cs[k].sasSeasAugRec||0)>0));
-    }).length;
-    sh+='<div class="wg" style="margin-bottom:20px"><div class="wg-title">\ud83d\udcb0 SAS \u2192 Fatturato (stagionale)</div>';
-    if(seasSasFullFileActive()){
+  // === SEASONAL (consuntivo, mid e semestrale): SAS risultati KPI \u2014 box separato dal SAS \u2192 Fatturato ===
+  if(isSeasonal&&!isP){
+    var sasKpiCount=Object.keys(D.cs||{}).filter(function(k){return (D.cs[k].s4||0)>0;}).length;
+    sh+='<div class="wg" style="margin-bottom:20px"><div class="wg-title">\u23f1\ufe0f SAS \u2014 Risultati KPI (ore medie)</div>';
+    sh+='<div style="font-size:10px;color:#8a8680;margin-bottom:10px">Importa il file con le <b>ore medie di gestione SAS</b> per negozio (colonna \u201core medie\u201d / \u201cavg hours\u201d). Serve solo al KPI SAS (raggiunto se le ore sono sotto il target); <b>non</b> aggiunge nulla al fatturato.</div>';
+    sh+='<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">';
+    sh+='<label class="exp-btn btn-purple" style="cursor:pointer;display:inline-flex;align-items:center;gap:4px">\ud83d\udcc2 Carica SAS Risultati KPI (.xlsx)<input type="file" accept=".xlsx,.xls,.csv" onchange="loadSeasonalSasKpiExcel(this)" style="display:none"></label>';
+    if(sasKpiCount>0)sh+='<span style="font-size:10px;color:#2d7a3a;font-weight:600">\u2705 '+sasKpiCount+' negozi con ore SAS caricate</span>';
+    else sh+='<span style="font-size:10px;color:#a09a92">Nessun dato caricato</span>';
+    sh+='</div></div>';
+  }
+
+  // === SEASONAL: import SAS \u2192 Fatturato (consuntivo; mid da FW26, semestrale da SS26) ===
+  if(isSeasonal&&!isP&&(isMid?seasSasMidActive():seasSasPeriodActive())){
+    var sasSeasCount=Object.keys(D.cs||{}).filter(function(k){return seasSasHasData(D.cs[k]);}).length;
+    sh+='<div class="wg" style="margin-bottom:20px"><div class="wg-title">\ud83d\udcb0 SAS \u2192 Fatturato ('+(isMid?'mid-season':'stagionale')+')</div>';
+    var lbl='cursor:pointer;display:inline-flex;align-items:center;gap:4px';
+    if(isMid){
+      sh+='<div style="font-size:10px;color:#8a8680;margin-bottom:10px">Importa i <b>file SAS mensili</b> (gli stessi dei premi mensili: store id, % accettati, % gestiti entro 4h, valore SAS LC), uno per ciascun mese del mid-season, anche tutti insieme (selezione multipla). Il mese si legge dal file; ricaricare lo stesso mese lo sostituisce. L\'app applica la matrice di riconoscimento a ogni mese e somma i valori riconosciuti al fatturato dello sbarramento, senza cap n\u00e9 riserva. Vale solo per SM/VSM nei negozi dove il KPI SAS \u00e8 attivo (Dept Store esclusi).</div>';
+      sh+='<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">';
+      sh+='<label class="exp-btn btn-amber" style="'+lbl+'">\ud83d\udcc2 Carica valore SAS mesi singoli (.xlsx)<input type="file" multiple accept=".xlsx,.xls,.csv" onchange="loadSeasonalSasMidExcel(this)" style="display:none"></label>';
+      var midSum=seasSasMidSummary();
+      midSum.forEach(function(ms){
+        sh+='<span style="font-size:10px;font-weight:600;color:#2d7a3a">\u2705 '+esc(seasSasMidKeyLabel(ms.key))+' \u00b7 '+ms.n+' neg.</span>';
+      });
+      if(midSum.length>3)sh+='<span style="font-size:10px;font-weight:700;color:#cf5b5b">\u26a0 '+midSum.length+' mesi caricati (il mid-season ne ha 3)</span>';
+      if(midSum.length)sh+='<button class="exp-btn btn-red" style="font-size:10px;padding:3px 10px" onclick="clearSeasonalSasMid()">Azzera mesi SAS</button>';
+    } else if(seasSasFullFileActive()){
       sh+='<div style="font-size:10px;color:#8a8680;margin-bottom:10px">Importa il file con il valore SAS <b>gi\u00e0 calcolato</b> dal tool esterno per l\'intero periodo. Si somma direttamente al fatturato verso il target, senza cap n\u00e9 riserva. Vale solo per SM/VSM nei negozi dove il KPI SAS \u00e8 attivo (Dept Store esclusi).</div>';
       sh+='<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">';
-      sh+='<label class="exp-btn btn-amber" style="cursor:pointer;display:inline-flex;align-items:center;gap:4px">\ud83d\udcc2 Carica SAS Stagione (.xlsx)<input type="file" accept=".xlsx,.xls,.csv" onchange="loadSeasonalSasFullExcel(this)" style="display:none"></label>';
+      sh+='<label class="exp-btn btn-amber" style="'+lbl+'">\ud83d\udcc2 Carica SAS Stagione (.xlsx)<input type="file" accept=".xlsx,.xls,.csv" onchange="loadSeasonalSasFullExcel(this)" style="display:none"></label>';
     } else {
       sh+='<div style="font-size:10px;color:#8a8680;margin-bottom:10px">Importa i due file mensili di coda stagione (stesso formato dell\'import SAS mensile: store id, % accettati, % gestiti entro 4h, valore SAS). L\'app applica la matrice di riconoscimento e somma i due valori riconosciuti al fatturato verso il target, senza cap n\u00e9 riserva. Vale solo per SM/VSM nei negozi dove il KPI SAS \u00e8 attivo (Dept Store esclusi).</div>';
       sh+='<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">';
-      sh+='<label class="exp-btn btn-amber" style="cursor:pointer;display:inline-flex;align-items:center;gap:4px">\ud83d\udcc2 Carica SAS Luglio (.xlsx)<input type="file" accept=".xlsx,.xls,.csv" onchange="loadSeasonalSasJulExcel(this)" style="display:none"></label>';
-      sh+='<label class="exp-btn btn-amber" style="cursor:pointer;display:inline-flex;align-items:center;gap:4px">\ud83d\udcc2 Carica SAS Agosto (.xlsx)<input type="file" accept=".xlsx,.xls,.csv" onchange="loadSeasonalSasAugExcel(this)" style="display:none"></label>';
+      sh+='<label class="exp-btn btn-amber" style="'+lbl+'">\ud83d\udcc2 Carica SAS Luglio (.xlsx)<input type="file" accept=".xlsx,.xls,.csv" onchange="loadSeasonalSasJulExcel(this)" style="display:none"></label>';
+      sh+='<label class="exp-btn btn-amber" style="'+lbl+'">\ud83d\udcc2 Carica SAS Agosto (.xlsx)<input type="file" accept=".xlsx,.xls,.csv" onchange="loadSeasonalSasAugExcel(this)" style="display:none"></label>';
     }
     if(sasSeasCount>0)sh+='<span style="font-size:10px;color:#2d7a3a;font-weight:600">\u2705 '+sasSeasCount+' negozi con valore SAS caricato</span>';
     else sh+='<span style="font-size:10px;color:#a09a92">Nessun dato caricato</span>';

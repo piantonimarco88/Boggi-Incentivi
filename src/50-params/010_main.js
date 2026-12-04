@@ -192,8 +192,51 @@ function itSeasStoreAllowed(n){
 function isBBSeasEmp(e){
   return REGION==="italia"&&seasBBPeriodActive()&&isBBStoreId(e.si)&&!isD(e.si);
 }
+// MID-SEASON (da FW26): il SAS riconosciuto si somma al fatturato dello sbarramento
+// con i file SAS MENSILI (gli stessi dei premi mensili: store id, % accettati, % entro
+// 4h, valore SAS LC), uno per mese, caricati con un unico bottone (anche più file
+// insieme). Il mese si legge dal file (month_start_date / retail_month; se manca, vale
+// il nome del file) e ricaricare lo stesso mese sostituisce il precedente. La matrice di
+// riconoscimento si applica per mese all'import: D.cs[sid].sasMid[chiaveMese]={acc,vel,val,rec};
+// poi si sommano senza cap né riserva. Campo separato da quelli di stagione intera
+// (sasSeasFull / sasSeasJulRec / sasSeasAugRec): D.cs è condiviso tra i due periodi.
+function seasSasMidActive(){return seasSasFullFileActive();} // prima di FW26 la nuova policy SAS non esisteva
+function _isSeasMid(){return typeof SEASON_PERIOD!=="undefined"&&SEASON_PERIOD==="mid";}
+function _seasSasMidSum(cs){
+  var m=(cs&&cs.sasMid)||{},t=0;
+  Object.keys(m).forEach(function(k){t+=(m[k]&&m[k].rec)||0;});
+  return t;
+}
+// Mesi SAS caricati nel mid-season: [{key,n}] ordinati, n = negozi con dato per quel mese
+function seasSasMidSummary(){
+  var cnt={};
+  Object.keys(D.cs||{}).forEach(function(sid){
+    var m=D.cs[sid].sasMid;if(!m)return;
+    Object.keys(m).forEach(function(k){cnt[k]=(cnt[k]||0)+1;});
+  });
+  return Object.keys(cnt).sort().map(function(k){return {key:k,n:cnt[k]};});
+}
+// Etichetta leggibile della chiave mese ("2026-10" -> "Ottobre 2026"; "file:x.xlsx" -> "x.xlsx")
+function seasSasMidKeyLabel(key){
+  var m=/^(\d{4})-(\d{2})$/.exec(key);
+  if(m){
+    var nm=(typeof MONTH_NAMES!=="undefined"&&MONTH_NAMES.IT&&MONTH_NAMES.IT[parseInt(m[2],10)])||m[2];
+    return nm.charAt(0)+nm.slice(1).toLowerCase()+" "+m[1];
+  }
+  return String(key).replace(/^file:/,"");
+}
+// Vero se per il negozio c'è almeno un dato SAS→fatturato del periodo corrente (mid o semestrale)
+function seasSasHasData(cs){
+  cs=cs||{};
+  if(_isSeasMid())return _seasSasMidSum(cs)>0;
+  return seasSasFullFileActive()?((cs.sasSeasFull||0)>0):(((cs.sasSeasJulRec||0)>0)||((cs.sasSeasAugRec||0)>0));
+}
 // Contributo SAS da aggiungere al fatturato stagionale verso il target. In LC.
 function seasSasAddon(sid){
+  if(_isSeasMid()){
+    if(!seasSasMidActive()||!seasSasEligible(sid))return 0;
+    return _seasSasMidSum((D.cs&&D.cs[sid])||{});
+  }
   if(!seasSasPeriodActive()||!seasSasEligible(sid))return 0;
   var cs=(D.cs&&D.cs[sid])||{};
   if(seasSasFullFileActive())return cs.sasSeasFull||0;

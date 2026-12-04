@@ -729,40 +729,116 @@ function _seasSasFindHeaderRow(json){
   return null;
 }
 function loadSeasonalSasPeriodExcel(input,period){
-  var f=input.files[0];if(!f)return;input.value="";
   var label=period==="jul"?"Luglio":"Agosto";
+  var f=input.files[0];if(!f)return;input.value="";
   var reader=new FileReader();reader.onload=function(ev){try{
-    var data=new Uint8Array(ev.target.result);
-    var wb=XLSX.read(data,{type:"array",raw:true});
-    var ws=wb.Sheets[wb.SheetNames[0]];
-    var json=XLSX.utils.sheet_to_json(ws,{header:1,defval:null,raw:true});
-    if(json.length<2){alert("File SAS "+label+" vuoto.");return;}
-    var hr=_seasSasFindHeaderRow(json);
-    if(!hr){alert("Formato file non riconosciuto: nessuna colonna Store ID trovata nelle prime 5 righe.");return;}
-    var headers=hr.headers;
-    var c=_seasSasFindCols(headers);
-    if(c.sid<0){alert("Colonna Store ID non trovata.\n\nColonne rilevate:\n"+headers.join(", "));return;}
-    var recField=period==="jul"?"sasSeasJulRec":"sasSeasAugRec";
-    var accField=period==="jul"?"sasSeasJulAcc":"sasSeasAugAcc";
-    var velField=period==="jul"?"sasSeasJulVel":"sasSeasAugVel";
-    var valField=period==="jul"?"sasSeasJulVal":"sasSeasAugVal";
-    var imported=0;
-    for(var ri2=hr.idx+1;ri2<json.length;ri2++){
-      var row=json[ri2];if(!row)continue;
-      var sid=row[c.sid];if(!sid)continue;
-      sid=String(parseInt(sid));if(sid==="NaN")continue;
-      if(!D.cs[sid])D.cs[sid]={sc:0,es:0,sy:0,nf:0,s4:0,iv:null,av:null,qc:0,cr:null};
-      var acc=null,vel=null,val=null;
-      if(c.acc>=0){var av=parseRatio(row[c.acc]);if(!isNaN(av)){if(av>1)av=av/100;if(av<0)av=0;if(av>1)av=1;acc=av;}}
-      if(c.vel>=0){var vv=parseRatio(row[c.vel]);if(!isNaN(vv)){if(vv>1)vv=vv/100;if(vv<0)vv=0;if(vv>1)vv=1;vel=vv;}}
-      if(c.valLc>=0){var sv=parseNum(row[c.valLc]);if(!isNaN(sv))val=sv;}
-      D.cs[sid][accField]=acc;D.cs[sid][velField]=vel;D.cs[sid][valField]=val;
-      D.cs[sid][recField]=sasRecognizedValue(acc,vel,val);
-      imported++;
-    }
-    alert("SAS "+label+" importato: "+imported+" negozi.");
+    var r=_seasSasParseMonthlyFile(ev.target.result,"SAS "+label);
+    if(r.error){alert(r.error);return;}
+    var rec=period==="jul"?"sasSeasJulRec":"sasSeasAugRec",acc=period==="jul"?"sasSeasJulAcc":"sasSeasAugAcc",
+        vel=period==="jul"?"sasSeasJulVel":"sasSeasAugVel",val=period==="jul"?"sasSeasJulVal":"sasSeasAugVal";
+    r.rows.forEach(function(x){
+      var cs=_seasCsEntry(x.sid);
+      cs[acc]=x.acc;cs[vel]=x.vel;cs[val]=x.val;cs[rec]=x.rec;
+    });
+    alert("SAS "+label+" importato: "+r.rows.length+" negozi.");
     autoSave();rSources();rC();
   }catch(ex){alert("Errore lettura SAS "+label+": "+ex.message);}};reader.readAsArrayBuffer(f);
+}
+function _seasCsEntry(sid){
+  if(!D.cs[sid])D.cs[sid]={sc:0,es:0,sy:0,nf:0,s4:0,iv:null,av:null,qc:0,cr:null};
+  return D.cs[sid];
+}
+// Legge un file SAS mensile (formato dei premi mensili): negozio -> % accettati, % entro
+// 4h, valore SAS LC e riconosciuto (matrice). Ritorna {rows,monthRaw,retailM,retailY} o {error}.
+function _seasSasParseMonthlyFile(buf,label){
+  var wb=XLSX.read(new Uint8Array(buf),{type:"array",raw:true});
+  var json=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:null,raw:true});
+  if(json.length<2)return {error:"File "+label+" vuoto."};
+  var hr=_seasSasFindHeaderRow(json);
+  if(!hr)return {error:label+": formato non riconosciuto (nessuna colonna Store ID nelle prime 5 righe)."};
+  var headers=hr.headers,c=_seasSasFindCols(headers);
+  if(c.sid<0)return {error:label+": colonna Store ID non trovata.\n\nColonne rilevate:\n"+headers.join(", ")};
+  // Senza % accettati, % entro 4h e valore SAS il riconosciuto verrebbe 0 per tutti: meglio fermarsi
+  if(c.acc<0||c.vel<0||c.valLc<0)return {error:label+" non importato: servono le colonne % accettati, % gestiti entro 4h e valore SAS (LC).\n\nMancano: "+[c.acc<0?"% accettati":"",c.vel<0?"% entro 4h":"",c.valLc<0?"valore SAS LC":""].filter(Boolean).join(", ")+"\n\nColonne rilevate:\n"+headers.join(", ")};
+  function colOf(p){for(var i=0;i<headers.length;i++){if(headers[i]&&headers[i].indexOf(p)>=0)return i;}return-1;}
+  var cMS=colOf("month_start"),cRM=colOf("retail_month"),cRY=colOf("retail_year");
+  var rows=[],monthRaw=null,retailM=null,retailY=null;
+  for(var ri=hr.idx+1;ri<json.length;ri++){
+    var row=json[ri];if(!row)continue;
+    var sid=row[c.sid];if(!sid)continue;
+    sid=String(parseInt(sid));if(sid==="NaN")continue;
+    var acc=null,vel=null,val=null;
+    var av=parseRatio(row[c.acc]);if(!isNaN(av)){if(av>1)av=av/100;if(av<0)av=0;if(av>1)av=1;acc=av;}
+    var vv=parseRatio(row[c.vel]);if(!isNaN(vv)){if(vv>1)vv=vv/100;if(vv<0)vv=0;if(vv>1)vv=1;vel=vv;}
+    var sv=parseNum(row[c.valLc]);if(!isNaN(sv))val=sv;
+    rows.push({sid:sid,acc:acc,vel:vel,val:val,rec:sasRecognizedValue(acc,vel,val)});
+    if(monthRaw==null&&cMS>=0&&row[cMS]!=null&&row[cMS]!=="")monthRaw=row[cMS];
+    if(retailM==null&&cRM>=0&&row[cRM]!=null&&row[cRM]!=="")retailM=row[cRM];
+    if(retailY==null&&cRY>=0&&row[cRY]!=null&&row[cRY]!=="")retailY=row[cRY];
+  }
+  return {rows:rows,monthRaw:monthRaw,retailM:retailM,retailY:retailY};
+}
+// Chiave mese del file ("AAAA-MM"): month_start_date (data Excel, Date o testo ISO), poi
+// retail_month/retail_year; se il file non dice il mese, vale il nome del file ("file:nome").
+function _seasSasMonthKey(r,fileName){
+  var raw=r.monthRaw,y=null,m=null;
+  if(raw!=null){
+    var d=null;
+    if(typeof raw==="number"&&raw>20000&&raw<80000)d=new Date(Math.round((raw-25569)*86400000));
+    else if(Object.prototype.toString.call(raw)==="[object Date]")d=raw;
+    if(d&&!isNaN(d.getTime())){y=d.getUTCFullYear();m=d.getUTCMonth()+1;}
+    else{var mt=/(\d{4})[-\/.](\d{1,2})/.exec(String(raw));if(mt){y=parseInt(mt[1],10);m=parseInt(mt[2],10);}}
+  }
+  if(y==null&&r.retailM!=null){
+    var rm=parseInt(r.retailM,10),ry=parseInt(r.retailY,10);
+    if(rm>=1&&rm<=12&&ry>=2000){y=ry;m=rm;}
+  }
+  if(y!=null&&m>=1&&m<=12)return y+"-"+("0"+m).slice(-2);
+  return "file:"+fileName;
+}
+// Mid-season (da FW26): un solo bottone, uno o più file SAS mensili insieme. Ogni file e' un
+// mese (letto dal file); ricaricare lo stesso mese sostituisce il precedente.
+function loadSeasonalSasMidExcel(input){
+  var files=[].slice.call(input.files||[]);if(!files.length)return;input.value="";
+  var results=[],pending=files.length;
+  files.forEach(function(f,i){
+    var reader=new FileReader();
+    reader.onload=function(ev){
+      try{
+        var r=_seasSasParseMonthlyFile(ev.target.result,"File \""+f.name+"\"");
+        if(!r.error){r.name=f.name;r.key=_seasSasMonthKey(r,f.name);}
+        results[i]=r;
+      }catch(ex){results[i]={error:"Errore lettura \""+f.name+"\": "+ex.message};}
+      if(--pending===0)_seasSasApplyMid(results);
+    };
+    reader.readAsArrayBuffer(f);
+  });
+}
+function _seasSasApplyMid(results){
+  var msgs=[],seen={},okN=0;
+  results.forEach(function(r){
+    if(!r)return;
+    if(r.error){msgs.push("✗ "+r.error.split("\n")[0]);return;}
+    if(seen[r.key]){msgs.push("✗ \""+r.name+"\": stesso mese di \""+seen[r.key]+"\" ("+seasSasMidKeyLabel(r.key)+") — ignorato");return;}
+    seen[r.key]=r.name;
+    // il mese ricaricato sostituisce quello precedente (anche per i negozi non piu' presenti)
+    Object.keys(D.cs).forEach(function(k){if(D.cs[k].sasMid)delete D.cs[k].sasMid[r.key];});
+    r.rows.forEach(function(x){
+      var cs=_seasCsEntry(x.sid);
+      if(!cs.sasMid)cs.sasMid={};
+      cs.sasMid[r.key]={acc:x.acc,vel:x.vel,val:x.val,rec:x.rec};
+    });
+    msgs.push("✓ "+seasSasMidKeyLabel(r.key)+": "+r.rows.length+" negozi (\""+r.name+"\")");okN++;
+  });
+  var tot=seasSasMidSummary().length;
+  if(tot>3)msgs.push("\n⚠ Ci sono "+tot+" mesi caricati: il mid-season ne ha 3. Controlla l'elenco e, se serve, azzera e ricarica.");
+  alert("SAS mesi singoli: "+okN+" file importati.\n\n"+msgs.join("\n"));
+  autoSave();rSources();rC();
+}
+function clearSeasonalSasMid(){
+  if(!confirm("Azzerare tutti i valori SAS mensili caricati per il mid-season?"))return;
+  Object.keys(D.cs||{}).forEach(function(k){delete D.cs[k].sasMid;});
+  autoSave();rSources();rC();
 }
 function loadSeasonalSasJulExcel(input){loadSeasonalSasPeriodExcel(input,"jul");}
 function loadSeasonalSasAugExcel(input){loadSeasonalSasPeriodExcel(input,"aug");}
@@ -796,4 +872,45 @@ function loadSeasonalSasFullExcel(input){
     alert("SAS Stagione importato: "+imported+" negozi.");
     autoSave();rSources();rC();
   }catch(ex){alert("Errore lettura SAS Stagione: "+ex.message);}};reader.readAsArrayBuffer(f);
+}
+
+// === IMPORT: SAS risultati KPI (SEASONAL, mid-season e semestrale) =========
+// File con le ORE MEDIE di gestione SAS per negozio (colonna "ore medie" / "avg hours"
+// / "sas hours"...) -> D.cs[sid].s4, usato dal KPI SAS (raggiunto se ore < target ore).
+// Stesso dato che l'import generico "Carica Excel Results" riconosce come tipo
+// "seas_sas": qui ha il suo bottone dedicato, distinto dal SAS -> Fatturato.
+function loadSeasonalSasKpiExcel(input){
+  var f=input.files[0];if(!f)return;input.value="";
+  var reader=new FileReader();reader.onload=function(ev){try{
+    var wb=XLSX.read(new Uint8Array(ev.target.result),{type:"array",raw:true});
+    var json=null,hr=null,cSid=-1,cH=-1,lastHeaders=[];
+    function fH(headers){var pats=[].slice.call(arguments,1);for(var ci=0;ci<headers.length;ci++){if(!headers[ci])continue;for(var i=0;i<pats.length;i++){if(headers[ci].indexOf(pats[i])>=0)return ci;}}return-1;}
+    for(var si=0;si<wb.SheetNames.length&&cH<0;si++){
+      var js=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[si]],{header:1,defval:null,raw:true});
+      var h0=_seasSasFindHeaderRow(js);if(!h0)continue;
+      lastHeaders=h0.headers;
+      var s=fH(h0.headers,"store id","store_id"),hh=fH(h0.headers,"ore medie","avg hours","sas hours","media ore","average hours","avg h");
+      if(s>=0&&hh>=0){json=js;hr=h0;cSid=s;cH=hh;}
+    }
+    if(cH<0){
+      var looksMonthly=lastHeaders.some(function(h){return h&&(h.indexOf("accepted")>=0||h.indexOf("speed")>=0||h.indexOf("sas_value")>=0||h.indexOf("valore sas")>=0);});
+      alert("Colonna delle ore medie SAS non trovata (es. \"ore medie\", \"avg hours\", \"sas hours\")."+(looksMonthly?"\n\nQuesto sembra il file SAS mensile (% accettati / % entro 4h / valore SAS): va caricato con i bottoni \"SAS → Fatturato\", non qui.":"")+"\n\nColonne rilevate:\n"+lastHeaders.filter(function(h){return h;}).join(", "));
+      return;
+    }
+    var imported=0;
+    for(var ri=hr.idx+1;ri<json.length;ri++){
+      var row=json[ri];if(!row)continue;
+      var sid=row[cSid];if(!sid)continue;
+      sid=String(parseInt(sid));if(sid==="NaN"||sid==="0")continue;
+      if(parseInt(sid)>99999)continue; // canali digitali, ecc. (come l'import generico)
+      var raw=row[cH];
+      if(raw===null||raw===undefined||String(raw).trim()==="-")continue;
+      var v=parseRatio(raw);
+      if(isNaN(v)||v<0)continue;
+      if(!D.cs[sid])D.cs[sid]={sc:0,es:0,sy:0,nf:0,s4:0,iv:null,av:null,qc:0,cr:null,up:null};
+      D.cs[sid].s4=v;imported++;
+    }
+    alert("SAS risultati KPI importato: "+imported+" negozi (ore medie).");
+    autoSave();rSources();rC();
+  }catch(ex){alert("Errore lettura SAS KPI: "+ex.message);}};reader.readAsArrayBuffer(f);
 }

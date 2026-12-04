@@ -1,0 +1,177 @@
+// Test sul BUNDLE COMPILATO: Fonti Dati seasonal consuntivo — due caricamenti SAS
+// separati (risultati KPI vs SAS -> Fatturato) e, nel Mid-Season, un unico bottone
+// "valore SAS mesi singoli" (uno o piu' file mensili, mese letto dal file).
+// Dati inventati.
+//
+// Esecuzione:  node build/build.js && node --test test/
+
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert");
+const { loadBundle } = require("../build/bundle-harness");
+
+const BASE = (period, season, year) => `PRIZE_MODE="seasonal";REGION="italia";MODE="consuntivo";
+  SEASON_PERIOD="${period}";CFG_SEASON="${season}";CFG_YEAR=${year};
+  STORE_FLAGS={};initStoreFlags();
+  E=[{m:"A1",c:"ROSSI",n:"MARIO",f:"SM",j:"SM",si:1201,s:"1201 T",ib:2000,rl:2000,en:210,cu:"EUR",ex:1,ml:0,ps:"NO",mp:"a@example.com"}];
+  D.cs={"1201":{sc:100000,sy:0.3,nf:0.4,s4:2,cr:0.1}};SEAS_TARGETS={"1201":{to:100000,sy:0.3,pr:0.4,cr:0.1}};
+  IMPORT_STAMPS={};MAIL_LOG=[];rSources();`;
+const html = app => app.run(`document.getElementById("p4").innerHTML`);
+const J = x => JSON.stringify(x);
+const lastAlert = app => app.alerts[app.alerts.length - 1];
+
+test("mid FW26: box KPI separato dal box SAS -> Fatturato, con UN bottone generico 'mesi singoli' a selezione multipla", () => {
+  const app = loadBundle();
+  app.run(BASE("mid", "FW", 2026));
+  const h = html(app);
+  assert.match(h, /SAS — Risultati KPI/);
+  assert.match(h, /loadSeasonalSasKpiExcel/);
+  assert.match(h, /SAS → Fatturato \(mid-season\)/);
+  assert.match(h, /Carica valore SAS mesi singoli/);
+  assert.match(h, /multiple[^>]*loadSeasonalSasMidExcel\(this\)/);
+  assert.strictEqual((h.match(/loadSeasonalSasMidExcel/g) || []).length, 1);
+  assert.doesNotMatch(h, /Carica SAS (Settembre|Ottobre|Novembre|Marzo|Aprile|Maggio)/); // nessun nome di mese sui bottoni
+  assert.doesNotMatch(h, /loadSeasonalSasFullExcel/);
+});
+
+test("mid SS26: nessun box SAS -> Fatturato (la nuova policy parte da FW26), resta il box KPI", () => {
+  const app = loadBundle();
+  app.run(BASE("mid", "SS", 2026));
+  const h = html(app);
+  assert.match(h, /loadSeasonalSasKpiExcel/);
+  assert.doesNotMatch(h, /SAS → Fatturato \(/);
+});
+
+test("semestrale FW26: box KPI + box SAS Stagione (file singolo), nessun bottone mid", () => {
+  const app = loadBundle();
+  app.run(BASE("semestrale", "FW", 2026));
+  const h = html(app);
+  assert.match(h, /loadSeasonalSasKpiExcel/);
+  assert.match(h, /loadSeasonalSasFullExcel/);
+  assert.doesNotMatch(h, /loadSeasonalSasMidExcel/);
+});
+
+test("preventivo: nessun caricamento SAS", () => {
+  const app = loadBundle();
+  app.run(BASE("mid", "FW", 2026).replace('MODE="consuntivo"', 'MODE="preventivo"'));
+  const h = html(app);
+  assert.doesNotMatch(h, /loadSeasonalSasKpiExcel/);
+  assert.doesNotMatch(h, /loadSeasonalSasMidExcel/);
+});
+
+test("mid: il SAS riconosciuto dei mesi caricati entra nello scostamento fatturato dello sbarramento", () => {
+  const app = loadBundle();
+  app.run(BASE("mid", "FW", 2026));
+  app.run(`D.cs["1201"].sc=95000;`); // -5%: sbarramento non superato
+  assert.ok(app.run(`seasAutoData(E[0]).scost`) < 0);
+  app.run(`D.cs["1201"].sasMid={"2026-09":{rec:2000},"2026-10":{rec:2000},"2026-11":{rec:2000}};`);
+  assert.strictEqual(app.run(`seasAutoData(E[0]).sasAddon`), 6000);
+  assert.ok(app.run(`seasAutoData(E[0]).scost`) > 0, "95.000 + 6.000 SAS >= target 100.000");
+  app.run(`rSources();`);
+  assert.match(app.run(`JSON.stringify(window.SRC_CHECKS.checks.filter(function(c){return c.l==="SAS → Fatturato"}))`), /"ok":true/);
+  const h = html(app);
+  assert.match(h, /Settembre 2026 · 1 neg\./);
+  assert.match(h, /Azzera mesi SAS/);
+});
+
+// === Import (XLSX finto con righe inventate) ===============================
+// rowsByCall: una lista di righe per ogni file letto (in ordine)
+const stubFiles = (app, rowsByCall) => app.run(`var __n=0,__r=${J(rowsByCall)};XLSX={read:function(){return {SheetNames:["S"],Sheets:{S:{}}}},utils:{sheet_to_json:function(){return __r[__n++]}}};`);
+const input = names => `({files:${J(names.map(n => ({ name: n })))},value:"x"})`;
+const HDR = ["store_id", "retail_year", "retail_month", "month_start_date", "pct_accepted", "pct_speed", "store_sas_value_lc"];
+const SER = (y, m) => Math.round((Date.UTC(y, m - 1, 1) - Date.UTC(1899, 11, 30)) / 86400000); // data seriale Excel
+
+test("un solo caricamento con 3 file: il mese e' letto da month_start_date, matrice applicata, sommati", () => {
+  const app = loadBundle();
+  app.run(BASE("mid", "FW", 2026));
+  stubFiles(app, [
+    [HDR, [1201, 2026, 9, SER(2026, 9), 0.95, 0.95, 1000], [1202, 2026, 9, SER(2026, 9), 0.5, 0.5, 1000]],
+    [HDR, [1201, 2026, 10, SER(2026, 10), 0.95, 0.95, 1000]],
+    [HDR, [1201, 2026, 11, SER(2026, 11), 0.95, 0.95, 1000]],
+  ]);
+  app.run(`loadSeasonalSasMidExcel(${input(["sas set.xlsx", "sas ott.xlsx", "sas nov.xlsx"])})`);
+  const exp = app.run(`sasRecognizedValue(0.95,0.95,1000)`);
+  assert.ok(exp > 0);
+  assert.deepStrictEqual(JSON.parse(app.run(`JSON.stringify(Object.keys(D.cs["1201"].sasMid))`)), ["2026-09", "2026-10", "2026-11"]);
+  assert.strictEqual(app.run(`D.cs["1201"].sasMid["2026-10"].rec`), exp);
+  assert.strictEqual(app.run(`D.cs["1201"].sasMid["2026-10"].acc`), 0.95);
+  assert.strictEqual(app.run(`seasSasAddon("1201")`), exp * 3);
+  assert.strictEqual(app.run(`D.cs["1201"].sasSeasFull`), undefined);
+  assert.match(lastAlert(app), /3 file importati/);
+  assert.match(html(app), /Ottobre 2026 · 1 neg\./);
+});
+
+test("ricaricare lo stesso mese lo SOSTITUISCE (anche per i negozi non piu' nel file), nessun doppio conteggio", () => {
+  const app = loadBundle();
+  app.run(BASE("mid", "FW", 2026));
+  stubFiles(app, [[HDR, [1201, 2026, 9, SER(2026, 9), 0.95, 0.95, 1000], [1202, 2026, 9, SER(2026, 9), 0.95, 0.95, 500]]]);
+  app.run(`loadSeasonalSasMidExcel(${input(["a.xlsx"])})`);
+  const exp = app.run(`sasRecognizedValue(0.95,0.95,1000)`);
+  stubFiles(app, [[HDR, [1201, 2026, 9, SER(2026, 9), 0.95, 0.95, 1000]]]);
+  app.run(`loadSeasonalSasMidExcel(${input(["a corretto.xlsx"])})`);
+  assert.strictEqual(app.run(`seasSasAddon("1201")`), exp);
+  assert.strictEqual(app.run(`D.cs["1202"].sasMid["2026-09"]`), undefined);
+});
+
+test("due file dello stesso mese nello stesso caricamento: il secondo e' ignorato con avviso", () => {
+  const app = loadBundle();
+  app.run(BASE("mid", "FW", 2026));
+  const rows = [HDR, [1201, 2026, 9, SER(2026, 9), 0.95, 0.95, 1000]];
+  stubFiles(app, [rows, rows]);
+  app.run(`loadSeasonalSasMidExcel(${input(["uno.xlsx", "due.xlsx"])})`);
+  assert.match(lastAlert(app), /1 file importati/);
+  assert.match(lastAlert(app), /stesso mese/);
+});
+
+test("file senza data del mese: vale il nome del file come chiave", () => {
+  const app = loadBundle();
+  app.run(BASE("mid", "FW", 2026));
+  stubFiles(app, [[["store id", "% accepted", "% processed within 4h", "value lc"], [1201, 0.95, 0.95, 1000]]]);
+  app.run(`loadSeasonalSasMidExcel(${input(["SAS OTTOBRE.xlsx"])})`);
+  assert.deepStrictEqual(JSON.parse(app.run(`JSON.stringify(Object.keys(D.cs["1201"].sasMid))`)), ["file:SAS OTTOBRE.xlsx"]);
+  assert.match(html(app), /SAS OTTOBRE\.xlsx · 1 neg\./);
+});
+
+test("file senza le colonne di accettazione/velocita'/valore: avviso, nessun dato scritto", () => {
+  const app = loadBundle();
+  app.run(BASE("mid", "FW", 2026));
+  stubFiles(app, [[["store_id", "qualcosa"], [1201, 5]]]);
+  app.run(`loadSeasonalSasMidExcel(${input(["x.xlsx"])})`);
+  assert.match(lastAlert(app), /0 file importati/);
+  assert.strictEqual(app.run(`D.cs["1201"].sasMid`), undefined);
+});
+
+test("piu' di 3 mesi caricati: avviso nel pannello; 'Azzera' li toglie", () => {
+  const app = loadBundle();
+  app.run(BASE("mid", "FW", 2026));
+  const f = m => [HDR, [1201, 2026, m, SER(2026, m), 0.95, 0.95, 100]];
+  stubFiles(app, [f(8), f(9), f(10), f(11)]);
+  app.run(`loadSeasonalSasMidExcel(${input(["a", "b", "c", "d"])})`);
+  assert.match(html(app), /4 mesi caricati/);
+  app.run(`clearSeasonalSasMid()`);
+  assert.strictEqual(app.run(`seasSasAddon("1201")`), 0);
+  assert.doesNotMatch(html(app), /Azzera mesi SAS/);
+});
+
+test("import SAS risultati KPI: ore medie -> s4; '-' ignorati; non tocca fatturato ne' SAS -> Fatturato", () => {
+  const app = loadBundle();
+  app.run(BASE("mid", "FW", 2026));
+  stubFiles(app, [[["Store Id", "Ore medie"], [1201, 3.5], [1202, "-"], [1203, 6]]]);
+  app.run(`loadSeasonalSasKpiExcel({files:[{name:"x"}],value:"x"})`);
+  assert.strictEqual(app.run(`D.cs["1201"].s4`), 3.5);
+  assert.strictEqual(app.run(`D.cs["1203"].s4`), 6);
+  assert.strictEqual(app.run(`D.cs["1202"]`), undefined);
+  assert.strictEqual(app.run(`D.cs["1201"].sc`), 100000);
+  assert.strictEqual(app.run(`seasSasAddon("1201")`), 0);
+  assert.match(lastAlert(app), /importato: 2 negozi/);
+});
+
+test("import SAS risultati KPI con il file SAS mensile: avviso che va nel bottone SAS -> Fatturato", () => {
+  const app = loadBundle();
+  app.run(BASE("mid", "FW", 2026));
+  stubFiles(app, [[["store_id", "pct_accepted", "pct_speed", "store_sas_value_lc"], [1201, 0.9, 0.9, 100]]]);
+  app.run(`loadSeasonalSasKpiExcel({files:[{name:"x"}],value:"x"})`);
+  assert.match(lastAlert(app), /SAS mensile.*SAS → Fatturato/s);
+  assert.strictEqual(app.run(`D.cs["1201"].s4`), 2); // invariato
+});
