@@ -1677,7 +1677,9 @@ function loadResultsExcel(file){
         // facendo apparire il Dept Store sempre a target anche con un consuntivo reale
         // diverso (bug segnalato 25/08/2026, es. reale store 1318: target/fcst ~538k,
         // vero consuntivo 592k, mostrato sempre come 538k=target raggiunto).
-        function fHP(){return hdrFind(headers,[].slice.call(arguments),{skip:["fcst","forecast"]});}
+        // "orders"/"ordini" esclusi: la colonna "Orders Sales After Returns" (numero ordini, per l'UPT)
+        // contiene "sales after return" e verrebbe scambiata per il fatturato.
+        function fHP(){return hdrFind(headers,[].slice.call(arguments),{skip:["fcst","forecast","orders","ordini"]});}
 
         // Identifica tipo file dal contenuto delle colonne
         var cSid=fHP("store id","store_id");
@@ -1701,9 +1703,14 @@ function loadResultsExcel(file){
         // QTY dept consuntivo: "qty sales","qty_sales","pezzi venduti"
         var cQtySales=fHP("qty sales","qty_sales","pezzi venduti","qty merch","qty after return");
 
+        // UPT calcolato = quantità / ordini (file senza colonna UPT già pronta, es. "Qty Sales Merch After
+        // Returns 2026" + "Orders Sales After Returns 2026", store Brian & Barry / Double B)
+        var cOrd=hdrFind(headers,["orders","ordini"],{skip:["fcst","forecast"]});
+        var uptFromQO=(cUpt<0&&cOrd>=0&&cQtySales>=0);
+
         var seasConsType="unknown";
         if(cSales>=0&&(cSY>=0||cSub>=0)) seasConsType="seas_main";     // fatturato + SY + subscription (+ UPT)
-        else if(cUpt>=0&&cInvPct<0&&cAccVal<0&&cSasH<0) seasConsType="seas_upt"; // file dedicato UPT (Brian & Barry)
+        else if((cUpt>=0||uptFromQO)&&cInvPct<0&&cAccVal<0&&cSasH<0) seasConsType="seas_upt"; // file dedicato UPT (Brian & Barry)
         else if(cInvPct>=0||cAccVal>=0)  seasConsType="seas_inv_acc";  // inventario % + accuracy (stesso file)
         else if(cSasH>=0)                seasConsType="seas_sas";       // SAS ore medie
         else if(cEsub>=0)                seasConsType="seas_inv_abs";   // esubero assoluto
@@ -1741,8 +1748,10 @@ function loadResultsExcel(file){
           if(!D.cs[sid]) D.cs[sid]={sc:0,es:0,sy:0,nf:0,s4:0,iv:null,av:null,qc:0,cr:null,up:null};
 
           if(seasConsType==="seas_upt"){
-            var vu=parseRatio(row[cUpt]);if(!isNaN(vu)&&vu>0)D.cs[sid].up=vu;
+            if(uptFromQO){var uq=parseNum(row[cQtySales]),uo=parseNum(row[cOrd]);if(!isNaN(uq)&&!isNaN(uo)&&uq>0&&uo>0)D.cs[sid].up=uq/uo;}
+            else{var vu=parseRatio(row[cUpt]);if(!isNaN(vu)&&vu>0)D.cs[sid].up=vu;}
           } else if(seasConsType==="seas_main"){
+            if(uptFromQO){var uq2=parseNum(row[cQtySales]),uo2=parseNum(row[cOrd]);if(!isNaN(uq2)&&!isNaN(uo2)&&uq2>0&&uo2>0)D.cs[sid].up=uq2/uo2;}
             if(cSales>=0){var v=parseNum(row[cSales]);if(!isNaN(v)&&v>0)D.cs[sid].sc=Math.round(v);}
             if(cSY>=0){var v=parseNum(row[cSY]);if(!isNaN(v)&&v>0)D.cs[sid].sy=v;}
             if(cSub>=0){var v=parseNum(row[cSub]);if(!isNaN(v)&&v>0)D.cs[sid].nf=v;}
@@ -1775,7 +1784,7 @@ function loadResultsExcel(file){
           imported++;
         }
 
-        var seasLabels={"seas_main":"Fatturato + SY + Subscription Rate"+(cUpt>=0?" + UPT":""),"seas_upt":"UPT (Brian & Barry)","seas_inv_acc":"Inventario (% su COGS) + Accuracy","seas_sas":"SAS (ore medie)","seas_inv_abs":"Inventario/Esubero (valore assoluto)","seas_qty_dept":"QTY Dept Store"};
+        var seasLabels={"seas_main":"Fatturato + SY + Subscription Rate"+(cUpt>=0?" + UPT":""),"seas_upt":"UPT (Brian & Barry)"+(uptFromQO?" — calcolato Qty / Orders":""),"seas_inv_acc":"Inventario (% su COGS) + Accuracy","seas_sas":"SAS (ore medie)","seas_inv_abs":"Inventario/Esubero (valore assoluto)","seas_qty_dept":"QTY Dept Store"};
         alert(importDone("cons_seas_"+seasConsType,"Consuntivo seasonal ("+seasLabels[seasConsType]+")",(file&&file.name),"Consuntivo Seasonal: "+seasLabels[seasConsType]+"\n\nNegozi aggiornati in D.c: "+imported));
         rC();rA();rSources();autoSave();
         return;

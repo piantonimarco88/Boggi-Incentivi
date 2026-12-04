@@ -233,3 +233,39 @@ test("mid: Accuracy con peso > 0 ma negozio con flag 'No Accuracy' (nessuno ce l
   app.run(`STORE_FLAGS["1201"].noAcc=false;rSources();`);
   assert.ok(checkLabels(app).includes("Consuntivo Accuracy"));
 });
+
+// === UPT Brian & Barry / Double B: file "Store Id / Qty Sales Merch / Orders Sales" -> UPT = Qty / Orders ===
+const UPT_HDR = ["Store Id", "Qty Sales Merch After Returns 2026", "Orders Sales After Returns 2026"];
+const UPT_ROWS = [UPT_HDR, [5002, 2172, 1001], [5004, 2281, 912], [6001, 4818, 1663], [5019, 0, 543], [6005, 100, 0]];
+
+test("Carica Excel Results con Qty + Orders: UPT = Qty / Orders (non scambia Orders per il fatturato)", () => {
+  const app = loadBundle({ manualTimers: true });
+  app.run(BASE("mid", "FW", 2026));
+  stubFiles(app, [UPT_ROWS]);
+  app.run(`loadResultsExcel({name:"Senza titolo.xlsx"})`); app.flushTimers();
+  assert.ok(Math.abs(app.run(`D.cs["5002"].up`) - 2172 / 1001) < 1e-12);
+  assert.ok(Math.abs(app.run(`D.cs["6001"].up`) - 4818 / 1663) < 1e-12);
+  assert.strictEqual(app.run(`D.cs["5002"].sc`), 0);              // niente fatturato dalla colonna Orders
+  assert.notStrictEqual(app.run(`D.cs["5019"].up`), 0);            // qty 0 -> UPT non scritto (resta null)
+  assert.strictEqual(app.run(`D.cs["5019"].up`), null);
+  assert.strictEqual(app.run(`D.cs["6005"].up`), null);            // orders 0 -> nessuna divisione per zero
+  assert.match(lastAlert(app), /UPT \(Brian & Barry\) — calcolato Qty \/ Orders/);
+});
+
+test("UPT da Qty/Orders: arriva al KPI UPT di un SM Brian & Barry (risultato e % su target)", () => {
+  const app = loadBundle({ manualTimers: true });
+  app.run(BASE("mid", "FW", 2026));
+  app.run(`E=[{m:"B1",c:"VERDI",n:"LUCA",f:"SM",j:"SM",si:5002,s:"5002 BB",ib:2000,rl:2000,en:210,cu:"EUR",ex:1,ml:0,ps:"NO",mp:"b@example.com"}];SEAS_TARGETS["5002"]={to:100000,sy:0.3,pr:0.4,cr:0.1,up:2};`);
+  stubFiles(app, [UPT_ROWS]);
+  app.run(`loadResultsExcel({name:"Senza titolo.xlsx"})`); app.flushTimers();
+  const auto = JSON.parse(app.run(`JSON.stringify(seasAutoData(E[0]))`));
+  assert.ok(Math.abs(auto.upt_pct - (2172 / 1001 / 2) * 100) < 1e-9);
+});
+
+test("un file con la colonna UPT gia' pronta continua a funzionare (nessuna regressione)", () => {
+  const app = loadBundle({ manualTimers: true });
+  app.run(BASE("mid", "FW", 2026));
+  stubFiles(app, [[["Store Id", "UPT"], [5002, 2.4]]]);
+  app.run(`loadResultsExcel({name:"upt.xlsx"})`); app.flushTimers();
+  assert.strictEqual(app.run(`D.cs["5002"].up`), 2.4);
+});
