@@ -116,7 +116,11 @@ function rSources(){try{
           var hasMidSasTurn=cKeys.some(function(k){return seasSasHasData(D.cs[k]);});
           checks.push({l:"SAS → Fatturato",ok:hasMidSasTurn,v:hasMidSasTurn?"OK":"Da caricare (se nessun negozio gestisce SAS, opzionale)"});
         }
-        checks.push({l:"Consuntivo Accuracy",ok:hasAV,v:hasAV?"OK":"Da caricare"});
+        // Accuracy nel mid-season ha peso 0% di default (non è un parametro del premio): il controllo compare
+        // solo se almeno un SM/VSM (non Dept) ha il KPI davvero attivo, cioè peso > 0 nel suo set KPI
+        // (Configurazione) e negozio senza flag "No Accuracy".
+        var accWeighted=E.some(function(e){return isSMVSM(e)&&!isD(e.si)&&seasKpiActive("acc",e)&&(seasKpiDef("acc",e).weight||0)>0;});
+        if(accWeighted)checks.push({l:"Consuntivo Accuracy",ok:hasAV,v:hasAV?"OK":"Da caricare"});
         if(hasBBSeas){var hasUP0=bbSids.some(function(s){return D.cs[s]&&(D.cs[s].up||0)>0;});checks.push({l:"Consuntivo UPT (Brian & Barry)",ok:hasUP0,v:hasUP0?"OK":"Da caricare"});}
         // Inventario NON richiesto in mid-season
         checks.push({l:"Inventario",ok:true,v:"Non richiesto (mid-season)"});

@@ -205,3 +205,31 @@ test("Carica Excel Results con il file SAS mensile fuori dal mid: avviso che ind
   assert.match(lastAlert(app), /file SAS mensile.*SAS \u2192 Fatturato/s);
   assert.strictEqual(app.run(`D.cs["1201"].sasMid`), undefined);
 });
+
+// === Mid-season: Accuracy non e' un parametro (peso 0%) ====================
+const checkLabels = app => JSON.parse(app.run(`JSON.stringify(window.SRC_CHECKS.checks.map(function(c){return c.l}))`));
+
+test("mid: nessun controllo 'Consuntivo Accuracy' (peso 0% in tutti i set KPI); resta nel semestrale", () => {
+  const mid = loadBundle();
+  mid.run(BASE("mid", "FW", 2026));
+  assert.ok(!checkLabels(mid).includes("Consuntivo Accuracy"));
+  const sem = loadBundle();
+  sem.run(BASE("semestrale", "FW", 2026));
+  assert.ok(checkLabels(sem).includes("Consuntivo Accuracy"));
+});
+
+test("mid: se in Configurazione l'Accuracy riceve un peso > 0, il controllo ricompare", () => {
+  const app = loadBundle();
+  app.run(BASE("mid", "FW", 2026));
+  app.run(`SEAS_CFG.kpi.forEach(function(k){if(k.k==="acc")k.weight=0.1});rSources();`);
+  assert.ok(checkLabels(app).includes("Consuntivo Accuracy"));
+});
+
+test("mid: Accuracy con peso > 0 ma negozio con flag 'No Accuracy' (nessuno ce l'ha attiva): il controllo non compare", () => {
+  const app = loadBundle();
+  app.run(BASE("mid", "FW", 2026));
+  app.run(`SEAS_CFG.kpi.forEach(function(k){if(k.k==="acc")k.weight=0.1});STORE_FLAGS["1201"]=Object.assign({},STORE_FLAGS["1201"],{noAcc:true});rSources();`);
+  assert.ok(!checkLabels(app).includes("Consuntivo Accuracy"));
+  app.run(`STORE_FLAGS["1201"].noAcc=false;rSources();`);
+  assert.ok(checkLabels(app).includes("Consuntivo Accuracy"));
+});
