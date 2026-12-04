@@ -21,34 +21,41 @@ const html = app => app.run(`document.getElementById("p4").innerHTML`);
 const J = x => JSON.stringify(x);
 const lastAlert = app => app.alerts[app.alerts.length - 1];
 
-test("mid FW26: box KPI separato dal box SAS -> Fatturato, con UN bottone generico 'mesi singoli' a selezione multipla", () => {
+test("mid FW26: due bottoni SAS separati (KPI e valore) nella riga in alto con gli altri; UN bottone generico 'mesi singoli' a selezione multipla", () => {
   const app = loadBundle();
   app.run(BASE("mid", "FW", 2026));
   const h = html(app);
-  assert.match(h, /SAS — Risultati KPI/);
+  assert.match(h, /SAS Risultati KPI/);
   assert.match(h, /loadSeasonalSasKpiExcel/);
-  assert.match(h, /SAS → Fatturato \(mid-season\)/);
   assert.match(h, /Carica valore SAS mesi singoli/);
+  // stessa riga dei bottoni principali: dopo «Carica Excel Results», prima di «Verifica Dati»
+  const iRes = h.indexOf('id="loadCons"'), iVer = h.indexOf("runValidationsAndReport");
+  for (const k of ["loadSeasonalSasKpiExcel", "loadSeasonalSasMidExcel"]) {
+    assert.ok(h.indexOf(k) > iRes && h.indexOf(k) < iVer, k + " deve stare nella riga dei bottoni in alto");
+  }
+  assert.doesNotMatch(h, /wg-title">[^<]*SAS/); // niente piu' riquadri SAS separati
   assert.match(h, /multiple[^>]*loadSeasonalSasMidExcel\(this\)/);
   assert.strictEqual((h.match(/loadSeasonalSasMidExcel/g) || []).length, 1);
   assert.doesNotMatch(h, /Carica SAS (Settembre|Ottobre|Novembre|Marzo|Aprile|Maggio)/); // nessun nome di mese sui bottoni
   assert.doesNotMatch(h, /loadSeasonalSasFullExcel/);
 });
 
-test("mid SS26: nessun box SAS -> Fatturato (la nuova policy parte da FW26), resta il box KPI", () => {
+test("mid SS26: nessun bottone SAS -> Fatturato (la nuova policy parte da FW26), resta il bottone KPI", () => {
   const app = loadBundle();
   app.run(BASE("mid", "SS", 2026));
   const h = html(app);
   assert.match(h, /loadSeasonalSasKpiExcel/);
-  assert.doesNotMatch(h, /SAS → Fatturato \(/);
+  assert.doesNotMatch(h, /Carica valore SAS/);
+  assert.doesNotMatch(h, /SAS → Fatturato:/);
 });
 
-test("semestrale FW26: box KPI + box SAS Stagione (file singolo), nessun bottone mid", () => {
+test("semestrale FW26: bottone KPI + bottone valore SAS Stagione (file singolo), nessun bottone mid", () => {
   const app = loadBundle();
   app.run(BASE("semestrale", "FW", 2026));
   const h = html(app);
   assert.match(h, /loadSeasonalSasKpiExcel/);
   assert.match(h, /loadSeasonalSasFullExcel/);
+  assert.match(h, /Carica valore SAS Stagione/);
   assert.doesNotMatch(h, /loadSeasonalSasMidExcel/);
 });
 
