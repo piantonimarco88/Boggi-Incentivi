@@ -71,7 +71,7 @@ function loadBundle(opts) {
     }
     return els[id];
   }
-  const store = {};
+  const store = Object.assign({}, opts.storage || {}); // opts.storage: localStorage iniziale (test di ripristino dello stato)
   const app = { alerts: [], errors: [], blobs: [], elements: els, _timers: [] };
   const ctx = {
     console: opts.console || { log() {}, warn() {}, error() {}, info() {} },

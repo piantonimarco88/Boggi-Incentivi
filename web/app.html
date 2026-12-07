@@ -1595,12 +1595,13 @@ function paramsMigrate(p){
 initTC();
 var SICK_50=1,SICK_0=2;
 // Month/Year config (1-12)
-var APP_VERSION='9.150'; // Auto-update: il wrapper .exe legge questa riga per confrontare versioni
+var APP_VERSION='9.151'; // Auto-update: il wrapper .exe legge questa riga per confrontare versioni
 // Changelog breve mostrato IN-APP (banner a comparsa quando la versione cambia rispetto
 // all'ultima vista su questo PC — vedi _showChangelogBanner più sotto). Si aggiorna da solo
 // col resto di app.html, nessun rebuild/reinstall del wrapper .exe necessario.
 // Aggiungere UNA riga in cima ad ogni bump di APP_VERSION; tenere solo le ultime ~8 per restare corti.
 var APP_CHANGELOG=[
+  "9.151: Connettore Qlik — correzioni dai test: lo stato salvato in automatico ora conserva anche i timbri ⚡ e l'esubero congelato (prima si perdevano alla riapertura); dataset senza righe (mese non ancora disponibile) segnalati con chiarezza invece di «Foglio vuoto»; messaggi d'errore dell'estrattore con la causa reale e un suggerimento (credenziali, rete/VPN, periodo non chiuso); «Annulla» dice «Estrazione annullata»",
   "9.150: Connettore Qlik — abilitato anche per l'Italia (premi mensili e FC+VM): per l'Italia il consuntivo mensile non carica le vendite personali USA. Provato con le sessioni italiane di settembre e ottobre; seasonal e mid-season non ancora",
   "9.149: Fonti Dati — tolta la tabella «Connettori Dati» (sostituita dal pannello «Scarica da Qlik»). Connettore Qlik: la Subscription Rate si importa solo se l'estrazione porta la marcatura \"week\" dell'estrattore 1.4 (estrazioni 1.3 o precedenti: avviso e Subscription dal file manuale); il collegamento con l'exe si verifica solo dove il pannello è attivo (Italia e altre modalità non lo toccano)",
   "9.148: Connettore Qlik — barra di avanzamento in tempo reale: percentuale, tempo trascorso, passo in corso con durata tipica e due gruppi di fasi (lettura da Qlik: SAS, BDG, USA / SY LY / risultati FC+VM…; caricamento nell'app) con stato ✓ / in corso / in attesa; la barra non torna mai indietro e Annulla è nella scheda",
@@ -1789,7 +1790,6 @@ if(window._autoState){try{
   if(as.agg)AGG=as.agg;
   if(as.vl)VL=as.vl;
   if(as.monthly_syly)MONTHLY_SYLY=as.monthly_syly;
-  if(as.es_next&&typeof ES_NEXT_STORE!=="undefined")ES_NEXT_STORE=as.es_next;
   if(as.monitor_snaps)MONITOR_SNAPS=as.monitor_snaps;
   if(as.mail_log)MAIL_LOG=as.mail_log;
   // FC+VM: ripristina prima di setPrizeMode (che chiama rAFcvm con lang già popolato)
@@ -1875,6 +1875,7 @@ function autoSave(){
       fc_overrides:FC_OVERRIDES,fc_prev_results:FC_PREV_RESULTS,fc_area_sas:FC_AREA_SAS,
       monitor_snaps:MONITOR_SNAPS,mail_log:MAIL_LOG,
       es_next:(typeof ES_NEXT_STORE!=="undefined"?ES_NEXT_STORE:{}),
+      import_stamps:(typeof IMPORT_STAMPS!=="undefined"?IMPORT_STAMPS:{}),
       ts:new Date().toISOString()
     };
     var payload=JSON.stringify(state);
@@ -8330,7 +8331,7 @@ var QLIK_PLAN={
   }catch(e){}
 })();
 // "AAAAMM" -> {at,src,map:{store:esubero}}: esubero da portare al mese dopo, congelato all'import di quel mese
-var ES_NEXT_STORE={};
+var ES_NEXT_STORE=(window._autoState&&window._autoState.es_next)||{}; // ripristinato dallo stato automatico (84-state-restore gira prima di questa dichiarazione)
 var _qlikReq={},_qlikSeq=0;
 var QLIK_MN=["","GENNAIO","FEBBRAIO","MARZO","APRILE","MAGGIO","GIUGNO","LUGLIO","AGOSTO","SETTEMBRE","OTTOBRE","NOVEMBRE","DICEMBRE"];
 var QLIK_TEXT_COLS={"field_coach":1,"Country Description":1,"Field Coach":1,"Store Type Description":1,"Store Description":1,"Employee Last Name":1,"Employee First Name":1,"Employee ID":1,"acceptance_label":1,"speed_label":1,"month_start_date":1,"month_end_date":1};
@@ -8520,6 +8521,7 @@ function qlikApply(r,done){
   var sum={mode:mode,at:r.completedAt,run:r.runName,duration:r.durationSeconds,warnings:(r.warnings||[]).filter(function(w){return !/TrustServerCertificate/.test(w);}),items:[],notes:[]};
   var chain=Promise.resolve(),mn=QLIK_MN[CFG_MONTH];
   function load(label,fn,aoa,fileName,stampKey,rows,detail){
+    if(rows===0){sum.items.push({label:label,rows:0,ok:false,msg:"",detail:"nessun dato in Qlik per questo mese"});sum.empty=true;return Promise.resolve();}
     qlikImpBegin();
     return qlikRunLoader(fn,qlikAoaToFile(aoa,fileName),stampKey).then(function(res){
       qlikImpEnd();
@@ -8575,7 +8577,9 @@ function qlikApply(r,done){
     });
     sum.notes.push("SAS FC/VM estratto ma non usato (serve ai premi FC+VM). Malattie, DCC, inventari, visual, articoli: restano manuali.");
   }
-  chain.then(function(){try{autoSave();}catch(e){}done(null,sum);},function(e){done(typeof e==="string"?e:(e&&e.message)||String(e));});
+  chain.then(function(){try{autoSave();}catch(e){}
+    if(sum.empty)sum.notes.unshift("⚠ Qlik non ha ancora dati per "+qlikPeriodLabel()+" in almeno una voce (periodo non chiuso o dati non ancora consolidati): riprova a periodo chiuso.");
+    done(null,sum);},function(e){done(typeof e==="string"?e:(e&&e.message)||String(e));});
 }
 
 // FC+VM mensile: stessi principi, ma con i loader del modulo FC+VM (99b-fcvm-sources).
@@ -8589,6 +8593,7 @@ function qlikApplyFcvm(r,done){
   function need(k){if(!ds[k])throw "Dataset "+k+" mancante nell'estrazione.";return ds[k];}
   function load(label,fn,dsKey,fileName,stampKey,detail){
     var d=need(dsKey);
+    if(d.rows===0){sum.items.push({label:label,rows:0,ok:false,msg:"",detail:"nessun dato in Qlik per questo mese"});sum.empty=true;return Promise.resolve();}
     qlikImpBegin();
     return qlikRunLoader(fn,qlikAoaToFile(qlikTypedAoa(qlikParseCsv(d.csv)),fileName),stampKey).then(function(res){
       qlikImpEnd();
@@ -8614,7 +8619,9 @@ function qlikApplyFcvm(r,done){
     }).then(function(){return load("Mese precedente (forecast e fatturato EUR → esubero)",loadFcVmPrevResults,"FCVM_PREV","RISULTATI MESE PRECEDENTE (Qlik).xlsx","fc_prev");});
     sum.notes.push("Target, anagrafica FC/VM, malattie, inventari+accuracy, aggiunte e riserva SAS del mese prima restano manuali.");
   }
-  chain.then(function(){try{autoSave();}catch(e){}done(null,sum);},function(e){done(typeof e==="string"?e:(e&&e.message)||String(e));});
+  chain.then(function(){try{autoSave();}catch(e){}
+    if(sum.empty)sum.notes.unshift("⚠ Qlik non ha ancora dati per "+qlikPeriodLabel()+" in almeno una voce (periodo non chiuso o dati non ancora consolidati): riprova a periodo chiuso.");
+    done(null,sum);},function(e){done(typeof e==="string"?e:(e&&e.message)||String(e));});
 }
 
 // ── orchestrazione e interfaccia ─────────────────────────────────────────
@@ -8682,6 +8689,15 @@ function qlikTickStart(){
     qlikRefreshProgress();
   },400);
 }
+// Suggerimento in coda ai messaggi d'errore piu' comuni dell'estrattore (credenziali, rete, chiave scaduta).
+function qlikHint(err){
+  err=String(err||"");
+  if(/credenzial/i.test(err))return err+"\nCosa fare: apri l'estrattore dal menu Start → Credenziali e configura la password SQL / la chiave Qlik.";
+  if(/interrott/i.test(err))return err;
+  if(/connession|remoto|timeout|unauthor|401|403|rete/i.test(err))return err+"\nCosa fare: controlla di essere in rete aziendale o VPN e che la chiave Qlik sia valida e non scaduta (estrattore → Credenziali).";
+  if(/BDG vuoto|senza righe|non disponibil/i.test(err))return err+"\nCosa fare: Qlik non ha ancora i dati di questo mese: riprova a periodo chiuso.";
+  return err;
+}
 function qlikStart(extract){
   if(QLIK_UI.busy)return;
   if(!qlikEligible()){alert("L'estrazione Qlik è disponibile (in test) solo per i Premi mensili e FC+VM (Internazionale e Italia).");return;}
@@ -8691,7 +8707,7 @@ function qlikStart(extract){
   qlikRefreshPanel();
   function end(err,sum){
     QLIK_UI.busy=false;QLIK_UI.phase=null;QLIK_UI.sub="";
-    if(err)QLIK_UI.error=err;else{QLIK_UI.error="";QLIK_UI.last=sum;}
+    if(err)QLIK_UI.error=qlikHint(err);else{QLIK_UI.error="";QLIK_UI.last=sum;}
     qlikRefreshPanel();try{rSources();}catch(e){}
   }
   qlikCall(extract?"qlikExtract":"qlikLatest",{mode:mode,year:CFG_YEAR,month:CFG_MONTH},function(r){
@@ -15970,7 +15986,7 @@ function runValidationsAndReport(title){
 //  - matricole duplicate, negozi con dipendenti senza target, negozi senza consuntivo;
 //  - colonne scelte in modo ambiguo o lette da posizione fissa (HDR_NOTES dell'import).
 // Il riepilogo e` aggiunto al messaggio di fine import e mostrato in cima a Fonti Dati.
-var IMPORT_STAMPS={}; // src -> {label,file,m,y,fm,ts}
+var IMPORT_STAMPS=(window._autoState&&window._autoState.import_stamps)||{}; // src -> {label,file,m,y,fm,ts} — ripristinati dallo stato automatico (84-state-restore gira prima della dichiarazione)
 function _monthLbl(m,y){var n=(typeof MONTH_NAMES_IT!=="undefined"&&MONTH_NAMES_IT[m])||String(m);return n.charAt(0).toUpperCase()+n.slice(1)+(y?" "+y:"");}
 function importChecks(){
   var out=[],k,s;

@@ -50,6 +50,7 @@ namespace BoggiIncentivi
         private Process _qlikProc;
         private CancellationTokenSource _qlikCts;
         private bool _qlikBusy;
+        private bool _qlikUserCancel;   // true se l'estrazione e' stata fermata dall'utente (e non per timeout)
 
         // ── dispatcher ─────────────────────────────────────────────────────────
         private async Task HandleQlikMessage(string type, JsonNode json)
@@ -62,6 +63,7 @@ namespace BoggiIncentivi
                         QlikPost("qlikInfo:", QlikInfo());
                         break;
                     case "qlikCancel":
+                        _qlikUserCancel = true;
                         try { _qlikCts?.Cancel(); } catch { }
                         break;
                     case "qlikLatest":
@@ -243,6 +245,7 @@ namespace BoggiIncentivi
             catch (Exception ex) { return new JsonObject { ["ok"] = false, ["error"] = "Cartella di output non utilizzabile: " + ex.Message }; }
 
             _qlikBusy = true;
+            _qlikUserCancel = false;
             _qlikCts = new CancellationTokenSource(TimeSpan.FromMinutes(10));
             var started = DateTimeOffset.Now.AddSeconds(-5);
             var lastError = "";
@@ -276,7 +279,14 @@ namespace BoggiIncentivi
                             ["total"] = int.Parse(m.Groups[2].Value),
                             ["label"] = m.Groups[3].Value.Trim()
                         });
-                    if (e.Data.Contains("| ERROR |")) lastError = e.Data.Substring(e.Data.IndexOf("| ERROR |") + 9).Trim();
+                    // Il messaggio utile e' quello di «ESITO: ERRORE | <causa>»; le righe ERROR successive sono eccezioni interne e stack trace.
+                    if (e.Data.Contains("| ERROR |"))
+                    {
+                        var msg = e.Data.Substring(e.Data.IndexOf("| ERROR |") + 9).Trim();
+                        const string esito = "ESITO: ERRORE |";
+                        if (msg.StartsWith(esito)) lastError = msg.Substring(esito.Length).Trim();
+                        else if (string.IsNullOrEmpty(lastError)) lastError = msg;
+                    }
                 };
                 _qlikProc.ErrorDataReceived += (s, e) => { if (!string.IsNullOrEmpty(e.Data) && sbErr.Length < 4000) sbErr.AppendLine(e.Data); };
                 SetStatus($"Estrazione Qlik {mode} {year}/{month:00} in corso…");
@@ -289,7 +299,7 @@ namespace BoggiIncentivi
                 {
                     try { _qlikProc.Kill(true); } catch { }
                     SetStatus("Estrazione Qlik interrotta");
-                    return new JsonObject { ["ok"] = false, ["cancelled"] = true, ["error"] = "Estrazione interrotta o scaduta (10 minuti)." };
+                    return new JsonObject { ["ok"] = false, ["cancelled"] = _qlikUserCancel, ["error"] = _qlikUserCancel ? "Estrazione annullata." : "Estrazione scaduta dopo 10 minuti: interrotta." };
                 }
                 await Task.Run(() => _qlikProc.WaitForExit());   // svuota i flussi redirezionati
                 var exit = _qlikProc.ExitCode;

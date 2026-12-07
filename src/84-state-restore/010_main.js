@@ -51,7 +51,6 @@ if(window._autoState){try{
   if(as.agg)AGG=as.agg;
   if(as.vl)VL=as.vl;
   if(as.monthly_syly)MONTHLY_SYLY=as.monthly_syly;
-  if(as.es_next&&typeof ES_NEXT_STORE!=="undefined")ES_NEXT_STORE=as.es_next;
   if(as.monitor_snaps)MONITOR_SNAPS=as.monitor_snaps;
   if(as.mail_log)MAIL_LOG=as.mail_log;
   // FC+VM: ripristina prima di setPrizeMode (che chiama rAFcvm con lang già popolato)
@@ -137,6 +136,7 @@ function autoSave(){
       fc_overrides:FC_OVERRIDES,fc_prev_results:FC_PREV_RESULTS,fc_area_sas:FC_AREA_SAS,
       monitor_snaps:MONITOR_SNAPS,mail_log:MAIL_LOG,
       es_next:(typeof ES_NEXT_STORE!=="undefined"?ES_NEXT_STORE:{}),
+      import_stamps:(typeof IMPORT_STAMPS!=="undefined"?IMPORT_STAMPS:{}),
       ts:new Date().toISOString()
     };
     var payload=JSON.stringify(state);

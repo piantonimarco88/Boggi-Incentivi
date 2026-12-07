@@ -263,7 +263,7 @@ function runValidationsAndReport(title){
 //  - matricole duplicate, negozi con dipendenti senza target, negozi senza consuntivo;
 //  - colonne scelte in modo ambiguo o lette da posizione fissa (HDR_NOTES dell'import).
 // Il riepilogo e` aggiunto al messaggio di fine import e mostrato in cima a Fonti Dati.
-var IMPORT_STAMPS={}; // src -> {label,file,m,y,fm,ts}
+var IMPORT_STAMPS=(window._autoState&&window._autoState.import_stamps)||{}; // src -> {label,file,m,y,fm,ts} — ripristinati dallo stato automatico (84-state-restore gira prima della dichiarazione)
 function _monthLbl(m,y){var n=(typeof MONTH_NAMES_IT!=="undefined"&&MONTH_NAMES_IT[m])||String(m);return n.charAt(0).toUpperCase()+n.slice(1)+(y?" "+y:"");}
 function importChecks(){
   var out=[],k,s;

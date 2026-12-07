@@ -469,3 +469,46 @@ test("Italia consuntivo mensile: BDG e SAS importati, vendite personali USA salt
   app.run(`REGION="international";QLIK_UI.busy=true;qlikProgBegin("Consuntivo",true);`);
   assert.deepStrictEqual(JSON.parse(app.run("JSON.stringify(QLIK_UI.plan.imp)")), ["BDG", "SAS Store", "Vendite USA"]);
 });
+
+test("stato automatico (state.json): i timbri degli import e l'esubero congelato sopravvivono alla riapertura dell'app", () => {
+  const A = loadBundle();
+  A.run(`PRIZE_MODE="mensile";MODE="consuntivo";REGION="international";CFG_YEAR=2026;CFG_MONTH=11;
+    E.length=0;E.push({m:"M1",c:"ROSSI",n:"MARIO",cu:"EUR",si:1104,ps:"NO",j:"SM"});D.t={"1104":{to:100}};D.c={"1104":{sc:90,es:5}};
+    IMPORT_STAMPS={cons_bdg_results:{label:"Consuntivo negozi",file:"BDG NOVEMBRE 2026 (Qlik).xlsx",m:11,y:2026,fm:11,ts:"2026-12-07T15:00:00.000Z",q:{at:"2026-12-07T14:00:00+01:00",run:"RUN_X",rows:177,sub:true}}};
+    ES_NEXT_STORE={"202611":{at:"2026-12-07T15:00:00Z",src:"Qlik RUN_X",map:{"1104":1234.5}}};autoSave();`);
+  const saved = A.run('localStorage.getItem("boggi_state")');
+  assert.ok(saved && saved.length > 100, "autoSave non ha scritto lo stato");
+  // «riapertura»: app nuova con lo stato salvato
+  const B = loadBundle({ storage: { boggi_state: saved } });
+  assert.strictEqual(B.run('IMPORT_STAMPS.cons_bdg_results&&IMPORT_STAMPS.cons_bdg_results.q.run'), "RUN_X");
+  assert.strictEqual(B.run('ES_NEXT_STORE["202611"].map["1104"]'), 1234.5);
+  B.run(`CFG_YEAR=2026;CFG_MONTH=11;`);
+  assert.match(B.run('qlikBadgeFor("Risultati BDG")'), /\u26a1/);
+  assert.strictEqual(B.run('D.c["1104"].sc'), 90);
+});
+
+test("dataset senza righe (mese non ancora disponibile in Qlik): voce segnalata con chiarezza, niente «Foglio vuoto», avviso", async () => {
+  const app = appWithRealXlsx();
+  app.run(`PRIZE_MODE="fcvm";MODE="consuntivo";REGION="italia";CFG_YEAR=2026;CFG_MONTH=12;IMPORT_STAMPS={};FC_RESULTS={};FC_PREV_RESULTS={};FC_AREA_SAS={};FC_EMP={};`);
+  const emptyRes = BOM + q(FC_DIMS.concat(["Gross Sales After Returns 2026", "Traffic Out 2026"])) + "\r\n";
+  const emptySas = BOM + q(["store_id", "retail_year", "retail_month", "month_start_date", "month_end_date", "pct_accepted", "pct_speed", "acceptance_label", "speed_label", "recognised_pct", "store_sas_value_eur", "store_sas_value_lc", "recognised_value_eur", "recognised_value_lc"]) + "\r\n";
+  const res = await applyAndWait(app, {
+    ok: true, found: true, mode: "FcVmConsuntivo", year: 2026, month: 12, runName: "R_EMPTY", runDir: "x", completedAt: "2026-12-08T09:00:00+01:00", warnings: [],
+    datasets: { FCVM_RESULTS: { rows: 0, csv: emptyRes }, SAS_STORE: { rows: 0, csv: emptySas }, SAS_FC: { rows: 0, csv: SASFC_CSV.split("\r\n")[0] + "\r\n" }, FCVM_PREV: { rows: 2, csv: FCPREV_CSV } }
+  });
+  assert.strictEqual(res.e, null, String(res.e));
+  assert.deepStrictEqual(Array.from(res.s.items, i => i.ok), [false, false, false, true]);
+  assert.ok(res.s.items.slice(0, 3).every(i => /nessun dato in Qlik/.test(i.detail) && i.msg === ""));
+  assert.match(res.s.notes[0], /Qlik non ha ancora dati per Dicembre 2026/);
+  assert.strictEqual(app.run("Object.keys(FC_RESULTS).length"), 0);      // nessun dato sporco
+  assert.strictEqual(app.run('Object.keys(FC_PREV_RESULTS).length'), 2);  // la voce con dati si importa comunque
+});
+
+test("messaggi d'errore dell'estrattore: causa reale + suggerimento su cosa fare", () => {
+  const app = loadBundle();
+  const h = e => app.run(`qlikHint(${J(e)})`);
+  assert.match(h("Estrazione non riuscita (exit 1): Credenziale QLIK non configurata. Aprire Configurazione credenziali."), /menu Start .* Credenziali/);
+  assert.match(h("Estrazione non riuscita (exit 1): Impossibile effettuare la connessione al server remoto."), /rete aziendale o VPN .* chiave Qlik/);
+  assert.match(h("Estrazione non riuscita (exit 1): BDG vuoto: verificare anno/mese e disponibilita dati."), /riprova a periodo chiuso/);
+  assert.strictEqual(h("Estrazione interrotta o scaduta (10 minuti)."), "Estrazione interrotta o scaduta (10 minuti).");   // nessun suggerimento fuorviante
+});
