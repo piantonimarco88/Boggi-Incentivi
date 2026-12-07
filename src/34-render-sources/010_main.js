@@ -260,34 +260,8 @@ function rSources(){try{
     sh+='</div></div>';
   }
 
-  // Estrazione automatica Qlik (solo mensile Internazionale in test)
-  if(typeof qlikPanelHtml==="function"){if(typeof qlikProbe==="function")qlikProbe();sh+='<div class="wg" id="qlikPanelWrap" style="margin-bottom:20px">'+qlikPanelHtml()+'</div>';}
-
-  // Connectors (collapsed by default)
-  sh+='<div class="wg" style="margin-bottom:20px"><div class="wg-title" style="display:flex;justify-content:space-between;align-items:center">\ud83d\udd0c Connettori Dati<button id="toggleConn" style="font-size:9px;padding:3px 10px;border:1px solid #d5d0c8;border-radius:4px;background:#faf9f7;color:#6b6560;cursor:pointer">Espandi \u25bc</button></div>';
-  sh+='<div id="connBody" style="display:none">';
-  sh+='<div style="overflow-x:auto"><table style="font-size:10px"><thead><tr style="background:#eae7e1"><th style="padding:6px;cursor:default">Dato</th><th style="padding:6px;cursor:default">Fase</th><th style="padding:6px;cursor:default">Tipo</th><th style="padding:6px;cursor:default">Percorso/URL</th><th style="padding:6px;cursor:default">Foglio</th><th style="padding:6px;cursor:default">\u2714</th><th style="padding:6px;cursor:default">Azione</th></tr></thead><tbody>';
-  (DATA_REQS||[]).forEach(function(dr,i){
-    // Filter rows by prize mode: show "both" mode always, else show matching mode
-    var modeMatch=(dr.mode==="both")||(dr.mode===PRIZE_MODE)||(PRIZE_MODE==="seasonal"&&SEASON_PERIOD==="mid"&&dr.mode==="mid");
-    if(!modeMatch)return;
-    if(dr.id==="articles"&&!PARAMS.artEnabled)return;
-    var needed=(dr.need==="both")||(dr.need==="cons"&&!isP);
-    var phaseLabel=dr.need==="both"?"P+C":"C";
-    sh+='<tr style="background:'+(i%2?"#faf9f7":"#fff")+';opacity:'+(needed?"1":"0.4")+'">';
-    sh+='<td style="padding:5px"><b>'+dr.label+'</b><br><span style="font-size:9px;color:#a09a92">'+dr.desc+"</span></td>";
-    sh+='<td style="padding:5px;font-size:9px">'+phaseLabel+"</td>";
-    sh+='<td style="padding:5px"><select data-dr="'+dr.id+'" data-field="type" style="padding:2px 4px;border:1px solid #d5d0c8;border-radius:3px;font-size:9px;width:110px"><option value="">--</option>';
-    (SRC_TYPES||[]).forEach(function(st){sh+='<option value="'+st.k+'"'+(dr.srcType===st.k?" selected":"")+">"+st.icon+" "+st.l+"</option>"});
-    sh+="</select></td>";
-    sh+='<td style="padding:5px"><input data-dr="'+dr.id+'" data-field="path" type="text" placeholder="percorso..." value="'+esc(dr.srcPath||"")+'" style="padding:2px 4px;border:1px solid #d5d0c8;border-radius:3px;font-size:9px;width:100%;min-width:140px"></td>';
-    sh+='<td style="padding:5px"><input data-dr="'+dr.id+'" data-field="sheet" type="text" placeholder="foglio" value="'+esc(dr.src||"")+'" style="padding:2px 4px;border:1px solid #d5d0c8;border-radius:3px;font-size:9px;width:80px"></td>';
-    var scanR=LOAD_RESULTS[dr.id];
-    var statusIcon=scanR?(scanR.found?"\u2705":"\u274c"):(dr.srcType&&dr.srcPath&&dr.srcType!=="excel_local"?'<button class="conn-verify" data-vid="'+dr.id+'" style="font-size:8px;padding:2px 6px;border:1px solid #d5d0c8;border-radius:3px;cursor:pointer;background:#faf9f7">Verifica</button>':(dr.srcType&&dr.srcPath?"\u2705":"\u2014"));
-    sh+='<td style="padding:5px;text-align:center">'+statusIcon+"</td>";
-    sh+='<td style="padding:5px"><label style="cursor:pointer;display:inline-flex;align-items:center;gap:2px;padding:2px 8px;border:1px solid #d5d0c8;border-radius:3px;font-size:9px;background:#faf9f7;color:#4e4b48" class="conn-load">\ud83d\udcc2<input type="file" accept=".xlsx,.xlsm,.xls,.csv" data-load-id="'+dr.id+'" style="display:none"></label></td>';
-    sh+="</tr>"});
-  sh+="</tbody></table></div></div></div>";
+  // Estrazione automatica Qlik (in test: mensile e FC+VM Internazionale). Sostituisce la vecchia tabella «Connettori Dati».
+  if(typeof qlikPanelHtml==="function"){if(typeof qlikProbe==="function"&&qlikEligible())qlikProbe();sh+='<div class="wg" id="qlikPanelWrap" style="margin-bottom:20px">'+qlikPanelHtml()+'</div>';}
 
   // Rules — dynamic based on PRIZE_MODE
   sh+='<div class="nb"><div style="font-size:12px;font-weight:700;margin-bottom:8px">Regole Attive &mdash; '+(isSeasonal?("&#127942; Seasonal Bonus &nbsp;<span style=\"font-size:10px;font-weight:400;color:#8a8680\">"+CFG_SEASON+" "+CFG_YEAR+"</span>"):("&#128197; Mensile &nbsp;<span style=\"font-size:10px;font-weight:400;color:#8a8680\">"+getMonthYearLabel()+"</span>"))+'</div>';
@@ -346,9 +320,6 @@ function rSources(){try{
   sh+='</div>';
   document.getElementById("p4").innerHTML=(typeof importChecksBoxHtml==="function"?importChecksBoxHtml():"")+sh;
   if(typeof stepBarSoon==="function")stepBarSoon();
-  // Connectors toggle
-  var togC=document.getElementById("toggleConn");if(togC)togC.onclick=function(){var bd=document.getElementById("connBody");if(bd){var vis=bd.style.display==="none";bd.style.display=vis?"":"none";togC.textContent=vis?"Comprimi \u25b2":"Espandi \u25bc"}};
-
   // Bind file loaders
   var loadAnag=document.getElementById("loadAnagrafica");
   if(loadAnag)loadAnag.onchange=function(){if(this.files[0]){var f=this.files[0];this.value="";loadAnagraficaExcel(f)}};
@@ -362,27 +333,6 @@ function rSources(){try{
   if(loadCons)loadCons.onchange=function(){if(this.files[0]){var f=this.files[0];this.value="";scanExcelFile(f,"cons")}};
 
 
-  // Bind connector row load buttons
-  document.querySelectorAll("input[data-load-id]").forEach(function(inp){
-    inp.onchange=function(){
-      if(!this.files[0])return;
-      var id=inp.getAttribute("data-load-id");
-      if(id==="employees"){loadAnagraficaExcel(this.files[0]);return}
-      scanExcelFile(this.files[0],id==="sas"||id==="dcc"||id==="articles"||id==="sickness"||id==="surplus"||id==="visual"||id==="personal_sales"?"cons":"target");
-    };
-  });
-
-  // Verify buttons for non-local connectors
-  document.querySelectorAll("button.conn-verify").forEach(function(btn){btn.onclick=function(){
-    var id=btn.getAttribute("data-vid");
-    var dr;DATA_REQS.forEach(function(d){if(d.id===id)dr=d});
-    if(!dr||!dr.srcPath){alert("Inserisci un percorso/URL prima di verificare.");return}
-    alert("Verifica connessione per: "+dr.label+"\nTipo: "+(dr.srcType||"non impostato")+"\nPercorso: "+dr.srcPath+"\n\nQuesta funzionalit\u00e0 richiede l'app desktop WPF per accedere a risorse di rete, API o database.");
-  }});
-
-  // Bind connectors
-  document.querySelectorAll("select[data-dr]").forEach(function(sel){sel.onchange=function(){var id=sel.getAttribute("data-dr");DATA_REQS.forEach(function(d){if(d.id===id)d.srcType=sel.value||null});markDirty();rSources()}});
-  document.querySelectorAll("input[data-dr]").forEach(function(inp){inp.onchange=function(){var id=inp.getAttribute("data-dr"),f=inp.getAttribute("data-field");DATA_REQS.forEach(function(d){if(d.id===id){if(f==="path")d.srcPath=inp.value||null;else if(f==="sheet")d.src=inp.value||null}});markDirty()}});
 }catch(ex){console.error("rSources error:",ex);var _p4=document.getElementById("p4");if(_p4)_p4.innerHTML='<div style="padding:20px;color:#cf5b5b">Errore rendering Fonti Dati: '+ex.message+(ex.stack?'<br><details style="margin-top:8px"><summary style="cursor:pointer;font-size:10px">Dettagli tecnici</summary><pre style="font-size:9px;white-space:pre-wrap;color:#a09a92">'+ex.stack+'</pre></details>':'')+'</div>';}}
 try{ rSources(); }catch(_e){ try{_afterScripts(rSources)}catch(_e2){} }
 

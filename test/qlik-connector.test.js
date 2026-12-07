@@ -162,7 +162,7 @@ test("consuntivo: import end-to-end coi loader reali (BDG + SAS + USA), timbri Q
   assert.strictEqual(app.run("typeof window.alert"), "function");   // alert ripristinato
 });
 
-test("estrazione con la misura Subscription mensile precedente: Subscription NON importata, avviso", async () => {
+test("estrazione senza la marcatura Subscription week (estrattore < 1.4): Subscription NON importata, avviso", async () => {
   const app = appWithRealXlsx();
   app.run(`PRIZE_MODE="mensile";MODE="consuntivo";REGION="international";CFG_YEAR=2026;CFG_MONTH=12;IMPORT_STAMPS={};D.c={};D.t={};D.usa={};
     E.length=0;ES_NEXT_STORE={"202611":{map:{}}};`);
@@ -175,9 +175,13 @@ test("estrazione con la misura Subscription mensile precedente: Subscription NON
   assert.ok(res.s.notes.some(n => /misura mensile precedente/.test(n)));
   assert.strictEqual(app.run('qlikBadgeFor("Subscription rate (cons.)")'), "");
   assert.match(app.run('qlikBadgeFor("Risultati BDG")'), /⚡/);          // il resto e' valido
-  // senza marcatura ma completata dopo il cambio: valida
+  // senza marcatura, anche se recente: NON valida (estrattore < 1.4); con marcatura "week": valida
   app.run("D.c={};IMPORT_STAMPS={}");
-  res = await applyAndWait(app, Object.assign({}, base, { completedAt: "2026-12-07T15:30:00+01:00" }));
+  res = await applyAndWait(app, Object.assign({}, base, { completedAt: "2026-12-09T15:30:00+01:00" }));
+  assert.strictEqual(app.run('D.c["1104"].nf||0'), 0);
+  assert.ok(res.s.notes.some(n => /misura mensile precedente/.test(n)));
+  app.run("D.c={};IMPORT_STAMPS={}");
+  res = await applyAndWait(app, Object.assign({}, base, { completedAt: "2026-12-09T15:30:00+01:00", subscriptionMeasure: "week" }));
   assert.strictEqual(app.run('D.c["1104"].nf'), 0.36551724137931035);
   // marcatura esplicita diversa da "week": non valida anche se recente
   app.run("D.c={};IMPORT_STAMPS={}");
@@ -387,4 +391,45 @@ test("barra di avanzamento: nel pannello solo mentre c'e' un lavoro in corso", (
   assert.match(h, /qk-card/);
   assert.match(h, /disabled/);                                  // i due bottoni restano disabilitati
   assert.match(h, /Avvio dell'estrattore e connessione a Qlik/); // prima del primo messaggio dell'estrattore
+});
+
+test("Fonti Dati: la vecchia tabella «Connettori Dati» non c'e' piu' (sostituita dal pannello Qlik)", () => {
+  const app = loadBundle();
+  for (const [prize, region] of [["mensile", "international"], ["mensile", "italia"], ["seasonal", "international"]]) {
+    app.run(`PRIZE_MODE=${J(prize)};REGION=${J(region)};MODE="consuntivo";CFG_YEAR=2026;CFG_MONTH=11;`);
+    app.run("rSources()");
+    const html = String(app.elements.p4.innerHTML);
+    assert.ok(html.length > 500, prize + "/" + region + ": pannello vuoto");
+    assert.doesNotMatch(html, /Connettori Dati|toggleConn|connBody|data-load-id|conn-verify/, prize + "/" + region);
+    assert.doesNotMatch(html, /Errore rendering Fonti Dati/, prize + "/" + region);
+  }
+  // le altre sezioni restano
+  app.run(`PRIZE_MODE="mensile";REGION="international";rSources()`);
+  assert.match(String(app.elements.p4.innerHTML), /Regole Attive/);
+  assert.match(String(app.elements.p4.innerHTML), /Completezza/);
+});
+
+test("exe vecchio senza ponte Qlik (nessuna risposta a qlikInfo): l'app resta usabile, il pannello invita ad aggiornare; Italia non lo vede", () => {
+  const app = loadBundle({ manualTimers: true });
+  // host «vecchio»: esiste chrome.webview ma ignora i messaggi sconosciuti
+  app.run(`window.chrome={webview:{postMessage:function(){},addEventListener:function(){}}};_hasWebMsg=true;PRIZE_MODE="mensile";MODE="consuntivo";REGION="international";CFG_YEAR=2026;CFG_MONTH=11;QLIK_HOST={status:"unknown",info:null};`);
+  app.run("rSources()");
+  assert.strictEqual(app.run("QLIK_HOST.status"), "probing");
+  app.flushTimers();
+  assert.strictEqual(app.run("QLIK_HOST.status"), "old");
+  app.run("rSources()");
+  const intl = String(app.elements.p4.innerHTML);
+  assert.match(intl, /non supporta l'estrazione Qlik/);
+  assert.doesNotMatch(intl, /qlikStart\(true\)/);                // nessun bottone che non puo' funzionare
+  assert.match(intl, /Carica Excel Results/);                      // i caricamenti manuali ci sono tutti
+  assert.match(intl, /Completezza/);
+  // Italia: nessun collegamento verificato, nessun errore, solo la nota di perimetro
+  app.run(`QLIK_HOST={status:"unknown",info:null};REGION="italia";`);
+  app.run("rSources()");
+  assert.strictEqual(app.run("QLIK_HOST.status"), "unknown");      // non si interroga nemmeno l'exe
+  const it = String(app.elements.p4.innerHTML);
+  assert.match(it, /solo per i <b>Premi mensili e FC\+VM — Internazionale/);
+  assert.match(it, /Carica Excel Results/);
+  assert.doesNotMatch(it, /Errore rendering/);
+  assert.deepStrictEqual(Array.from(app.errors), []);
 });

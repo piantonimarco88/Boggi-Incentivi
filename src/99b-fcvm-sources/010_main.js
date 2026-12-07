@@ -28,7 +28,7 @@ function rSourcesFcvm(){
   h+='<b>Anagrafica FC/VM:</b> store_id, nome store, matricola, nome, cognome, ruolo (FC/VM), valuta, premio massimale &mdash; una riga per store/dipendente. Il mapping negozi viene derivato automaticamente. &nbsp;&#183;&nbsp; ';
   h+='<b>Target/Risultati:</b> store_id, fatturato EUR, SY CY, SY LY</div></div>';
   // Estrazione automatica Qlik (test: Internazionale)
-  if(typeof qlikPanelHtml==="function"){if(typeof qlikProbe==="function")qlikProbe();h+='<div class="wg" id="qlikPanelWrap" style="margin-bottom:20px">'+qlikPanelHtml()+'</div>';}
+  if(typeof qlikPanelHtml==="function"){if(typeof qlikProbe==="function"&&qlikEligible())qlikProbe();h+='<div class="wg" id="qlikPanelWrap" style="margin-bottom:20px">'+qlikPanelHtml()+'</div>';}
   // Completezza
   var hasSyLyData=Object.keys(FC_SYLY).length>0;
   var hasPrevResults=Object.keys(FC_PREV_RESULTS).length>0;

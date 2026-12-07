@@ -13,10 +13,9 @@
 var QLIK_REGIONS=["international"];
 // Subscription Rate: l'estrattore ora legge le misure *_week_* (subscription_rate_week_cy/ly), che coincidono col file
 // manuale (ott 2026: scarto mediano 0,005; novembre: 0 euro di differenza sui premi internazionali). Le misure *_month_*
-// usate fino al 07/12/2026 davano valori ~15% piu' bassi: le estrazioni fatte con quelle NON si importano
+// usate dall'estrattore fino alla 1.3 davano valori ~15% piu' bassi: le estrazioni senza marcatura "week" NON si importano
 // (vedi qlikSubFromRun). Interruttore: false = Subscription sempre dal file manuale.
 var QLIK_SUB_TRUSTED=true;
-var QLIK_SUB_WEEK_FROM="2026-12-07T14:50:00+01:00"; // estrazioni senza marcatura nel manifest: valide se piu' recenti
 var QLIK_HOST={status:"unknown",info:null}; // unknown | probing | ok | old (exe senza supporto) | none (browser)
 var QLIK_UI={busy:false,step:0,total:0,label:"",error:"",last:null,plan:null,extract:false,phase:null,t0:0,stepT0:0,impIdx:-1,impDone:0,sub:""};
 // Piano delle fasi mostrate nella barra di avanzamento (nomi leggibili, durata tipica in secondi per la stima della barra).
@@ -163,11 +162,11 @@ function qlikBuildBdgAoa(parsed,esPrevMap,prevMonthName,withSubOverride){
   });
   return aoa;
 }
-// L'estrazione usa la misura Subscription giusta (settimanale)? Marcatura nel manifest, altrimenti data di completamento.
+// L'estrazione usa la misura Subscription giusta (settimanale)? Solo se il manifest dell'estrattore (>= 1.4) la dichiara:
+// campo assente (estrazioni 1.3 o precedenti) o diverso da "week" -> Subscription non importata.
 function qlikSubFromRun(r){
   if(!QLIK_SUB_TRUSTED)return false;
-  if(r.subscriptionMeasure)return r.subscriptionMeasure==="week";
-  var t=Date.parse(r.completedAt);return !isNaN(t)&&t>=Date.parse(QLIK_SUB_WEEK_FROM);
+  return r.subscriptionMeasure==="week";
 }
 function qlikPrevPeriod(y,m){return m===1?{y:y-1,m:12}:{y:y,m:m-1};}
 function qlikKey(y,m){return String(y)+(m<10?"0":"")+m;}
