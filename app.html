@@ -1595,12 +1595,13 @@ function paramsMigrate(p){
 initTC();
 var SICK_50=1,SICK_0=2;
 // Month/Year config (1-12)
-var APP_VERSION='9.146'; // Auto-update: il wrapper .exe legge questa riga per confrontare versioni
+var APP_VERSION='9.147'; // Auto-update: il wrapper .exe legge questa riga per confrontare versioni
 // Changelog breve mostrato IN-APP (banner a comparsa quando la versione cambia rispetto
 // all'ultima vista su questo PC — vedi _showChangelogBanner più sotto). Si aggiorna da solo
 // col resto di app.html, nessun rebuild/reinstall del wrapper .exe necessario.
 // Aggiungere UNA riga in cima ad ogni bump di APP_VERSION; tenere solo le ultime ~8 per restare corti.
 var APP_CHANGELOG=[
+  "9.147: Connettore Qlik — l'import del BDG da Qlik non sovrascrive più la % digital dei negozi «Digital Mobilità» (arriva dal file cassa mobile già caricato): trovato provando l'exe sul consuntivo di novembre (differenza -837 € → -31 €, residuo = dati che Qlik rivaluta)",
   "9.146: Fonti Dati (premi mensili e FC+VM Internazionale, test) — «⚡ Scarica da Qlik»: lancia l'estrattore Qlik per il mese configurato (mensile Preventivo: SY LY; mensile Consuntivo: BDG, SAS Store, vendite personali USA; FC+VM Preventivo: SY LY EUR + traffico; FC+VM Consuntivo: risultati EUR + traffico, SAS Negozi, SAS Area, mese precedente) e importa i dati con gli stessi loader dei file manuali; le voci di completezza coperte da Qlik mostrano ⚡. Colonne del BDG (tot sales, esubero) calcolate dall'app; esubero del mese dopo congelato. Subscription Rate da Qlik con la misura settimanale (come il file manuale); le estrazioni fatte con la misura mensile precedente non la importano. Richiede l'aggiornamento dell'app desktop (.exe) e l'estrattore installato",
   "9.145: UPT Brian & Barry / Double B — «Carica Excel Results» riconosce il file Store Id / Qty Sales Merch After Returns / Orders Sales After Returns e calcola UPT = Qty / Orders (la colonna Orders non viene più scambiata per il fatturato); la colonna UPT già pronta funziona come prima",
   "9.144: Mid-Season consuntivo — il controllo «Consuntivo Accuracy» nella completezza compare solo se almeno un SM/VSM ha l'Accuracy attiva (peso > 0 in Configurazione e negozio senza flag No Accuracy); di default (peso 0%) non è un parametro del premio e non si mostra",
@@ -8503,9 +8504,12 @@ function qlikApply(r,done){
     sum.notes.push("Subscription LY: estratta ma non importata (serve al file dei target Subscription). Cartella estrazione: "+r.runDir);
     sum.notes.push("Il target di fatturato non viene da Qlik: resta il file del planning (Carica Excel Target).");
   }else{
-    var esInfo=null,bdgParsed=null,subOk=false;
+    var esInfo=null,bdgParsed=null,subOk=false,pdKeep={};
     chain=chain.then(function(){if(!ds.BDG)throw "Dataset BDG mancante nell'estrazione.";bdgParsed=qlikParseCsv(ds.BDG.csv);return qlikGetPrevEsubero();}).then(function(es){
       esInfo=es;
+      // Digital Mobilita': per i negozi con flag «mobility» la % digital arriva dal file «cassa mobile» (caricato dopo il BDG),
+      // non da Dss/fatturato. Il BDG sovrascrive pd per tutti i negozi: si conservano i valori gia' presenti (> 0).
+      pdKeep={};Object.keys(STORE_FLAGS||{}).forEach(function(k){var f=STORE_FLAGS[k];if(f&&f.digType==="mobility"&&D.c[k]&&D.c[k].pd>0)pdKeep[k]=D.c[k].pd;});
       var p=qlikPrevPeriod(CFG_YEAR,CFG_MONTH);
       subOk=qlikSubFromRun(r);
       var aoa=qlikBuildBdgAoa(bdgParsed,es.map,QLIK_MN[p.m],subOk);
@@ -8513,6 +8517,8 @@ function qlikApply(r,done){
       return load("BDG (fatturato, KPI)",loadResultsExcel,aoa,"BDG "+mn+" "+CFG_YEAR+" (Qlik).xlsx","cons_bdg_results",ds.BDG.rows,
         "esubero mese prec.: "+es.src+" · "+Object.keys(es.map).length+" negozi con esubero");
     }).then(function(){
+      var nKeep=0;Object.keys(pdKeep).forEach(function(k){if(D.c[k]){D.c[k].pd=pdKeep[k];nKeep++;}});
+      if(nKeep)sum.notes.push("Digital Mobilità: mantenuta la % digital del file «cassa mobile» già caricato per "+nKeep+" negozi (il BDG di Qlik non la sovrascrive). Se non l'hai ancora caricato, caricalo adesso.");
       var b=sum.items[sum.items.length-1];
       if(!b.ok)throw "BDG non importato"+(b.msg?": "+b.msg.split("\n")[0]:"")+". Importazione interrotta.";
       // esubero da portare al mese dopo: congelato ora, cosi' il mese successivo non dipende da riestrazioni

@@ -219,9 +219,12 @@ function qlikApply(r,done){
     sum.notes.push("Subscription LY: estratta ma non importata (serve al file dei target Subscription). Cartella estrazione: "+r.runDir);
     sum.notes.push("Il target di fatturato non viene da Qlik: resta il file del planning (Carica Excel Target).");
   }else{
-    var esInfo=null,bdgParsed=null,subOk=false;
+    var esInfo=null,bdgParsed=null,subOk=false,pdKeep={};
     chain=chain.then(function(){if(!ds.BDG)throw "Dataset BDG mancante nell'estrazione.";bdgParsed=qlikParseCsv(ds.BDG.csv);return qlikGetPrevEsubero();}).then(function(es){
       esInfo=es;
+      // Digital Mobilita': per i negozi con flag «mobility» la % digital arriva dal file «cassa mobile» (caricato dopo il BDG),
+      // non da Dss/fatturato. Il BDG sovrascrive pd per tutti i negozi: si conservano i valori gia' presenti (> 0).
+      pdKeep={};Object.keys(STORE_FLAGS||{}).forEach(function(k){var f=STORE_FLAGS[k];if(f&&f.digType==="mobility"&&D.c[k]&&D.c[k].pd>0)pdKeep[k]=D.c[k].pd;});
       var p=qlikPrevPeriod(CFG_YEAR,CFG_MONTH);
       subOk=qlikSubFromRun(r);
       var aoa=qlikBuildBdgAoa(bdgParsed,es.map,QLIK_MN[p.m],subOk);
@@ -229,6 +232,8 @@ function qlikApply(r,done){
       return load("BDG (fatturato, KPI)",loadResultsExcel,aoa,"BDG "+mn+" "+CFG_YEAR+" (Qlik).xlsx","cons_bdg_results",ds.BDG.rows,
         "esubero mese prec.: "+es.src+" · "+Object.keys(es.map).length+" negozi con esubero");
     }).then(function(){
+      var nKeep=0;Object.keys(pdKeep).forEach(function(k){if(D.c[k]){D.c[k].pd=pdKeep[k];nKeep++;}});
+      if(nKeep)sum.notes.push("Digital Mobilità: mantenuta la % digital del file «cassa mobile» già caricato per "+nKeep+" negozi (il BDG di Qlik non la sovrascrive). Se non l'hai ancora caricato, caricalo adesso.");
       var b=sum.items[sum.items.length-1];
       if(!b.ok)throw "BDG non importato"+(b.msg?": "+b.msg.split("\n")[0]:"")+". Importazione interrotta.";
       // esubero da portare al mese dopo: congelato ora, cosi' il mese successivo non dipende da riestrazioni

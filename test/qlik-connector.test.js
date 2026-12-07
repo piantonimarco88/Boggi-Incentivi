@@ -314,3 +314,18 @@ test("FC+VM: perimetro del connettore (Internazionale) e pannello", () => {
   app.run(`PRIZE_MODE="fcvm";QLIK_HOST={status:"ok",info:{engineFound:true,qlikCredential:true,sqlCredential:true,qlikExpiry:""}}`);
   assert.match(app.run("rSourcesFcvm()"), /qlikPanelWrap/);
 });
+
+test("Digital Mobilita': l'import BDG da Qlik non sovrascrive la % digital dei negozi mobility (viene dal file «cassa mobile»)", async () => {
+  const app = appWithRealXlsx();
+  app.run(`PRIZE_MODE="mensile";MODE="consuntivo";REGION="international";CFG_YEAR=2026;CFG_MONTH=12;IMPORT_STAMPS={};D.c={"1104":{sc:0,es:0,pd:0.19,cr:0,sy:0,nf:0,qc:0,s4:0,dv:0}};D.t={};D.usa={};
+    STORE_FLAGS={"1104":{digType:"mobility"}};E.length=0;ES_NEXT_STORE={"202611":{map:{}}};`);
+  const res = await applyAndWait(app, {
+    ok: true, found: true, mode: "Consuntivo", year: 2026, month: 12, runName: "R", runDir: "x", completedAt: "2026-12-08T09:00:00+01:00", subscriptionMeasure: "week", warnings: [],
+    datasets: { BDG: { rows: 3, csv: BDG_CSV }, SAS_STORE: { rows: 2, csv: SAS_CSV }, USA: { rows: 2, csv: USA_CSV } }
+  });
+  assert.strictEqual(res.e, null, String(res.e));
+  assert.strictEqual(app.run('D.c["1104"].pd'), 0.19);                 // mobility: resta il valore della cassa mobile
+  assert.strictEqual(app.run('D.c["1103"].pd'), 0);                    // negozio normale: Dss / fatturato (qui Dss = 0)
+  assert.strictEqual(app.run('D.c["1104"].sc'), Math.round(312815.33523208537));   // il resto del BDG si importa normalmente
+  assert.ok(res.s.notes.some(n => /Digital Mobilità: mantenuta/.test(n)));
+});
