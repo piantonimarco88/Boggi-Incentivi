@@ -8,9 +8,9 @@
 //      a mano: stesse regole di riconoscimento, stessi timbri, stessa completezza (coerenza coi tab).
 // Nessuna credenziale passa dall'app: le gestisce l'estrattore.
 //
-// Perimetro attuale (test): Premi mensili e FC+VM mensili — Internazionale.
+// Perimetro attuale (test): Premi mensili e FC+VM mensili — Internazionale e Italia.
 
-var QLIK_REGIONS=["international"];
+var QLIK_REGIONS=["international","italia"];
 // Subscription Rate: l'estrattore ora legge le misure *_week_* (subscription_rate_week_cy/ly), che coincidono col file
 // manuale (ott 2026: scarto mediano 0,005; novembre: 0 euro di differenza sui premi internazionali). Le misure *_month_*
 // usate dall'estrattore fino alla 1.3 davano valori ~15% piu' bassi: le estrazioni senza marcatura "week" NON si importano
@@ -280,6 +280,7 @@ function qlikApply(r,done){
       if(maxEnd&&maxEnd>iso)sum.notes.push("⚠ Il periodo retail termina il "+maxEnd.split("-").reverse().join("/")+": i dati sono parziali (si aggiornano fino a fine periodo).");
       return load("SAS Store",loadResultsExcel,qlikTypedAoa(sasParsed),"SAS STORE "+mn+" "+CFG_YEAR+" (Qlik).xlsx","cons_sas_results",ds.SAS_STORE.rows);
     }).then(function(){
+      if(REGION==="italia"){sum.notes.push("Vendite personali USA non importate: non servono ai premi Italia.");return;}
       if(!ds.USA)throw "Dataset Vendite USA mancante nell'estrazione.";
       return load("Vendite personali USA",loadResultsExcel,qlikTypedAoa(qlikParseCsv(ds.USA.csv)),"VENDITE PERSONALI USA "+mn+" "+CFG_YEAR+" (Qlik).xlsx","cons_usa_personal_sales",ds.USA.rows,
         "serve l'anagrafica USA già caricata per l'abbinamento");
@@ -336,7 +337,9 @@ function qlikModeLabel(){var m=qlikModeName();return (m.indexOf("FcVm")===0?"FC+
 function qlikPeriodLabel(){var n=QLIK_MN[CFG_MONTH]||"";return n.charAt(0)+n.slice(1).toLowerCase()+" "+CFG_YEAR;}
 // ── barra di avanzamento ───────────────────────────────────────────────
 function qlikProgBegin(mode,extract){
-  QLIK_UI.plan=QLIK_PLAN[mode]||{ext:[],extT:[],imp:[]};QLIK_UI.extract=!!extract;QLIK_UI.phase=extract?"extract":"import";
+  var pl=QLIK_PLAN[mode]||{ext:[],extT:[],imp:[]};
+  if(mode==="Consuntivo"&&REGION==="italia")pl={ext:pl.ext,extT:pl.extT,imp:pl.imp.filter(function(l){return l!=="Vendite USA";})};
+  QLIK_UI.plan=pl;QLIK_UI.extract=!!extract;QLIK_UI.phase=extract?"extract":"import";
   QLIK_UI.t0=Date.now();QLIK_UI.stepT0=QLIK_UI.t0;QLIK_UI.pctMax=0;QLIK_UI.impIdx=extract?-1:0;QLIK_UI.impDone=0;QLIK_UI.sub="";
   qlikTickStart();
 }
@@ -393,7 +396,7 @@ function qlikTickStart(){
 }
 function qlikStart(extract){
   if(QLIK_UI.busy)return;
-  if(!qlikEligible()){alert("L'estrazione Qlik è disponibile (in test) solo per i Premi mensili e FC+VM — Internazionale.");return;}
+  if(!qlikEligible()){alert("L'estrazione Qlik è disponibile (in test) solo per i Premi mensili e FC+VM (Internazionale e Italia).");return;}
   var mode=qlikModeName();
   QLIK_UI.busy=true;QLIK_UI.error="";QLIK_UI.step=0;QLIK_UI.total=0;QLIK_UI.label=extract?"avvio estrattore…":"ricerca ultima estrazione…";
   qlikProgBegin(mode,extract);
@@ -431,9 +434,9 @@ function qlikBadgeFor(label){
   return ' <span title="Da estrazione Qlik del '+esc(qlikFmtDt(s.q.at))+' ('+esc(s.q.run||"")+')" style="color:#a07d2c;font-size:10px">⚡</span>';
 }
 function qlikPanelHtml(){
-  var h='<div class="wg-title">⚡ Estrazione automatica da Qlik <span style="font-size:9px;font-weight:400;color:#a09a92">test — Internazionale: premi mensili e FC+VM</span></div>';
+  var h='<div class="wg-title">⚡ Estrazione automatica da Qlik <span style="font-size:9px;font-weight:400;color:#a09a92">test — Internazionale e Italia: premi mensili e FC+VM</span></div>';
   var box='font-size:10px;color:#8a8680;margin-bottom:8px';
-  if(!qlikEligible())return h+'<div style="'+box+'">Disponibile, in questa fase di test, solo per i <b>Premi mensili e FC+VM — Internazionale</b>.</div>';
+  if(!qlikEligible())return h+'<div style="'+box+'">Disponibile, in questa fase di test, solo per i <b>Premi mensili e FC+VM (Internazionale e Italia)</b>.</div>';
   if(QLIK_HOST.status==="none")return h+'<div style="'+box+'">Disponibile solo nell\'app desktop (non nel browser).</div>';
   if(QLIK_HOST.status==="old")return h+'<div style="'+box+';color:#a32d2d">Questa versione dell\'app desktop non supporta l\'estrazione Qlik: installare l\'aggiornamento (BoggiIncentivi_Setup.exe).</div>';
   if(QLIK_HOST.status!=="ok")return h+'<div style="'+box+'">Verifica del collegamento con l\'estrattore…</div>';
@@ -446,7 +449,7 @@ function qlikPanelHtml(){
       if(days<0)blockers.push("Chiave Qlik SCADUTA il "+esc(info.qlikExpiry.split("-").reverse().join("/"))+": rinnovarla nell\'estrattore.");
       else if(days<=30)h+='<div style="font-size:10px;color:#856404;margin-bottom:6px">⚠ Chiave Qlik in scadenza il '+esc(info.qlikExpiry.split("-").reverse().join("/"))+' ('+days+' giorni).</div>';}
   }
-  var what=mode==="Preventivo"?'<b>SY LY</b> (anno precedente)':mode==="FcVmPreventivo"?'<b>SY LY</b> (fatturato EUR e traffico dell\'anno precedente)':mode==="FcVmConsuntivo"?'<b>risultati (fatturato EUR, traffico), mese precedente per l\'esubero, SAS Area e SAS Negozi</b>':'<b>BDG, SAS Store e vendite personali USA</b>';
+  var what=mode==="Preventivo"?'<b>SY LY</b> (anno precedente)':mode==="FcVmPreventivo"?'<b>SY LY</b> (fatturato EUR e traffico dell\'anno precedente)':mode==="FcVmConsuntivo"?'<b>risultati (fatturato EUR, traffico), mese precedente per l\'esubero, SAS Area e SAS Negozi</b>':(REGION==="italia"?'<b>BDG e SAS Store</b>':'<b>BDG, SAS Store e vendite personali USA</b>');
   h+='<div style="'+box+'">Scarica '+what+' del mese configurato e li carica come i file manuali. Prima di partire <b>chiudi Sales Monitor nel browser</b> (le selezioni Qlik possono interferire).</div>';
   blockers.forEach(function(b){h+='<div style="font-size:10px;color:#a32d2d;margin-bottom:4px">❌ '+b+'</div>';});
   var dis=QLIK_UI.busy||blockers.length;

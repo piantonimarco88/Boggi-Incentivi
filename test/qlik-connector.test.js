@@ -229,7 +229,10 @@ test("pannello Fonti Dati: stati del collegamento (browser, exe vecchio, ok) e p
   app.run(`QLIK_HOST={status:"ok",info:{engineFound:true,qlikCredential:true,sqlCredential:false,qlikExpiry:""}}`);
   assert.match(app.run("qlikPanelHtml()"), /Credenziale SQL non configurata/);
   app.run(`REGION="italia"`);
-  assert.match(app.run("qlikPanelHtml()"), /solo per i <b>Premi mensili/);
+  assert.match(app.run("qlikPanelHtml()"), /CONSUNTIVO Dicembre 2026/);        // Italia abilitata
+  assert.doesNotMatch(app.run("qlikPanelHtml()"), /vendite personali USA/);   // per l'Italia non si cita l'USA
+  app.run(`PRIZE_MODE="seasonal"`);
+  assert.match(app.run("qlikPanelHtml()"), /solo per i <b>Premi mensili/);     // seasonal/mid-season: non ancora
 });
 
 // ── FC+VM mensile ───────────────────────────────────────────────────────
@@ -302,7 +305,7 @@ test("FC+VM preventivo: SY LY (fatturato EUR + traffico anno precedente)", async
   assert.strictEqual(app.run("qlikModeName()"), "FcVmPreventivo");
 });
 
-test("FC+VM: perimetro del connettore (Internazionale) e pannello", () => {
+test("FC+VM: perimetro del connettore (Internazionale e Italia) e pannello", () => {
   const app = loadBundle();
   app.run(`PRIZE_MODE="fcvm";MODE="consuntivo";REGION="international";CFG_YEAR=2026;CFG_MONTH=12;`);
   assert.strictEqual(app.run("qlikEligible()"), true);
@@ -311,8 +314,10 @@ test("FC+VM: perimetro del connettore (Internazionale) e pannello", () => {
   assert.match(h, /FC\+VM CONSUNTIVO Dicembre 2026/);
   assert.match(h, /Credenziale SQL non configurata/);        // il consuntivo FC+VM usa anche il SAS da SQL
   app.run(`REGION="italia"`);
-  assert.strictEqual(app.run("qlikEligible()"), false);
+  assert.strictEqual(app.run("qlikEligible()"), true);
   app.run(`REGION="international";PRIZE_MODE="seasonal"`);
+  assert.strictEqual(app.run("qlikEligible()"), false);
+  app.run(`REGION="italia";PRIZE_MODE="seasonal"`);
   assert.strictEqual(app.run("qlikEligible()"), false);
   // il pannello Fonti Dati FC+VM lo include
   app.run(`PRIZE_MODE="fcvm";QLIK_HOST={status:"ok",info:{engineFound:true,qlikCredential:true,sqlCredential:true,qlikExpiry:""}}`);
@@ -423,13 +428,44 @@ test("exe vecchio senza ponte Qlik (nessuna risposta a qlikInfo): l'app resta us
   assert.doesNotMatch(intl, /qlikStart\(true\)/);                // nessun bottone che non puo' funzionare
   assert.match(intl, /Carica Excel Results/);                      // i caricamenti manuali ci sono tutti
   assert.match(intl, /Completezza/);
-  // Italia: nessun collegamento verificato, nessun errore, solo la nota di perimetro
+  // Italia: stesso comportamento dell'Internazionale (exe vecchio -> invito ad aggiornare, nessun errore)
   app.run(`QLIK_HOST={status:"unknown",info:null};REGION="italia";`);
   app.run("rSources()");
-  assert.strictEqual(app.run("QLIK_HOST.status"), "unknown");      // non si interroga nemmeno l'exe
+  assert.strictEqual(app.run("QLIK_HOST.status"), "probing");
+  app.flushTimers();
+  assert.strictEqual(app.run("QLIK_HOST.status"), "old");
+  app.run("rSources()");
+  assert.match(String(app.elements.p4.innerHTML), /non supporta l'estrazione Qlik/);
+  // modalita' fuori perimetro (seasonal): nessuna interrogazione dell'exe, solo la nota
+  app.run(`QLIK_HOST={status:"unknown",info:null};PRIZE_MODE="seasonal";`);
+  app.run("rSources()");
+  assert.strictEqual(app.run("QLIK_HOST.status"), "unknown");
   const it = String(app.elements.p4.innerHTML);
-  assert.match(it, /solo per i <b>Premi mensili e FC\+VM — Internazionale/);
+  assert.match(it, /solo per i <b>Premi mensili e FC\+VM \(Internazionale e Italia\)/);
   assert.match(it, /Carica Excel Results/);
   assert.doesNotMatch(it, /Errore rendering/);
   assert.deepStrictEqual(Array.from(app.errors), []);
+});
+
+test("Italia consuntivo mensile: BDG e SAS importati, vendite personali USA saltate (non servono), barra senza il passo USA", async () => {
+  const app = appWithRealXlsx();
+  app.run(`PRIZE_MODE="mensile";MODE="consuntivo";REGION="italia";CFG_YEAR=2026;CFG_MONTH=12;IMPORT_STAMPS={};D.c={};D.t={};D.usa={};
+    E.length=0;ES_NEXT_STORE={"202611":{map:{"1104":5000}}};`);
+  assert.strictEqual(app.run("qlikEligible()"), true);
+  app.run(`QLIK_UI.busy=true;qlikProgBegin("Consuntivo",true);`);
+  assert.deepStrictEqual(JSON.parse(app.run("JSON.stringify(QLIK_UI.plan.imp)")), ["BDG", "SAS Store"]);
+  assert.strictEqual(JSON.parse(app.run("JSON.stringify(QLIK_UI.plan.ext)")).length, 4);   // l'estrattore legge comunque USA
+  const res = await applyAndWait(app, {
+    ok: true, found: true, mode: "Consuntivo", year: 2026, month: 12, runName: "R_IT", runDir: "x", completedAt: "2026-12-08T09:00:00+01:00", subscriptionMeasure: "week", warnings: [],
+    datasets: { BDG: { rows: 3, csv: BDG_CSV }, SAS_STORE: { rows: 2, csv: SAS_CSV }, USA: { rows: 2, csv: USA_CSV } }
+  });
+  assert.strictEqual(res.e, null, String(res.e));
+  assert.deepStrictEqual(Array.from(res.s.items, i => i.label.split(" ")[0]), ["BDG", "SAS"]);
+  assert.strictEqual(app.run('D.c["1104"].es'), 5000);
+  assert.strictEqual(app.run('D.c["1104"].sasv'), 31952.36);
+  assert.strictEqual(app.run('Object.keys(D.usa).length'), 0);
+  assert.ok(res.s.notes.some(n => /Vendite personali USA non importate/.test(n)));
+  // Internazionale: il passo USA c'e' ancora
+  app.run(`REGION="international";QLIK_UI.busy=true;qlikProgBegin("Consuntivo",true);`);
+  assert.deepStrictEqual(JSON.parse(app.run("JSON.stringify(QLIK_UI.plan.imp)")), ["BDG", "SAS Store", "Vendite USA"]);
 });

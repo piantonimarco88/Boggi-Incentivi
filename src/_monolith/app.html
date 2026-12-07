@@ -216,12 +216,13 @@ td{padding:4px 5px;border-bottom:1px solid #eae7e1}
 /*BUNDLE_INSERT:60-fcvm-state*/
 /*BUNDLE_INSERT:70-fcvm-calc*//*BUNDLE_INSERT:80-roles-config*/var SICK_50=1,SICK_0=2;
 // Month/Year config (1-12)
-var APP_VERSION='9.149'; // Auto-update: il wrapper .exe legge questa riga per confrontare versioni
+var APP_VERSION='9.150'; // Auto-update: il wrapper .exe legge questa riga per confrontare versioni
 // Changelog breve mostrato IN-APP (banner a comparsa quando la versione cambia rispetto
 // all'ultima vista su questo PC — vedi _showChangelogBanner più sotto). Si aggiorna da solo
 // col resto di app.html, nessun rebuild/reinstall del wrapper .exe necessario.
 // Aggiungere UNA riga in cima ad ogni bump di APP_VERSION; tenere solo le ultime ~8 per restare corti.
 var APP_CHANGELOG=[
+  "9.150: Connettore Qlik — abilitato anche per l'Italia (premi mensili e FC+VM): per l'Italia il consuntivo mensile non carica le vendite personali USA. Provato con le sessioni italiane di settembre e ottobre; seasonal e mid-season non ancora",
   "9.149: Fonti Dati — tolta la tabella «Connettori Dati» (sostituita dal pannello «Scarica da Qlik»). Connettore Qlik: la Subscription Rate si importa solo se l'estrazione porta la marcatura \"week\" dell'estrattore 1.4 (estrazioni 1.3 o precedenti: avviso e Subscription dal file manuale); il collegamento con l'exe si verifica solo dove il pannello è attivo (Italia e altre modalità non lo toccano)",
   "9.148: Connettore Qlik — barra di avanzamento in tempo reale: percentuale, tempo trascorso, passo in corso con durata tipica e due gruppi di fasi (lettura da Qlik: SAS, BDG, USA / SY LY / risultati FC+VM…; caricamento nell'app) con stato ✓ / in corso / in attesa; la barra non torna mai indietro e Annulla è nella scheda",
   "9.147: Connettore Qlik — l'import del BDG da Qlik non sovrascrive più la % digital dei negozi «Digital Mobilità» (arriva dal file cassa mobile già caricato): trovato provando l'exe sul consuntivo di novembre (differenza -837 € → -31 €, residuo = dati che Qlik rivaluta)",
