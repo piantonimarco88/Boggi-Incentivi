@@ -1,0 +1,175 @@
+diff --git a/Common.ps1 b/Common.ps1
+index edb5d85..02c99f6 100644
+--- a/Common.ps1
++++ b/Common.ps1
+@@ -86,7 +86,7 @@ function Save-Secret {
+     Write-AtomicText -Path (Get-SecretPath $Kind) -Text (ConvertFrom-SecureString -SecureString $Secret)
+ }
+ function New-RunDirectory {
+-    param([string]$Destination,[int]$RetailYear,[int]$RetailMonth,[ValidateSet('Consuntivo','Preventivo','Entrambi')][string]$Mode='Entrambi')
++    param([string]$Destination,[int]$RetailYear,[int]$RetailMonth,[ValidateSet('Consuntivo','Preventivo','Entrambi','FcVmConsuntivo','FcVmPreventivo')][string]$Mode='Entrambi')
+     if ([string]::IsNullOrWhiteSpace($Destination) -or -not [IO.Path]::IsPathRooted($Destination)) {
+         throw 'Selezionare una cartella di destinazione con percorso assoluto.'
+     }
+diff --git a/Extract_Incentivi.ps1 b/Extract_Incentivi.ps1
+index 1c99e74..4c91d44 100644
+--- a/Extract_Incentivi.ps1
++++ b/Extract_Incentivi.ps1
+@@ -5,7 +5,7 @@ param(
+     [int]$RetailMonth = 0,
+     [string]$Destination = '',
+     [string]$JobFile = '',
+-    [ValidateSet('Consuntivo','Preventivo','Entrambi')][string]$Mode = 'Entrambi',
++    [ValidateSet('Consuntivo','Preventivo','Entrambi','FcVmConsuntivo','FcVmPreventivo')][string]$Mode = 'Entrambi',
+     [switch]$NoRetailFilters,
+     [switch]$IncludeZeroSubscription
+ )
+@@ -208,6 +208,23 @@ function Select-RetailRows {
+         $r
+     }
+ }
++# Perimetro FC+VM: stesse tipologie retail del BDG, store_id positivo e <100000, Russia (229) esclusa, Polonia inclusa;
++# si tengono le righe con almeno una misura valorizzata e diversa da zero. Verificato su novembre 2026 contro i file manuali.
++function Select-FcVmRows {
++    param([object[]]$Rows,[string[]]$Headers)
++    $types=@('Boggi Street','Department Store','Boggi Factory','Boggi Travel','Boggi Resort','Brian e Barry','Double B','Boggi Last Call')
++    $dimNames=@('Country Id','Country Description','Field Coach','Store Type Description','Store Id','Store Description','Retail Month')
++    $measureCols=@($Headers | Where-Object { $_ -notin $dimNames })
++    foreach ($r in $Rows) {
++        $sid = Get-Number $r.'Store Id'
++        if ($null -eq $sid -or $sid -le 0 -or $sid -ge 100000) { continue }
++        if ($r.'Store Type Description' -notin $types -or $r.'Country Id' -eq '229') { continue }
++        $any = $false
++        foreach ($c in $measureCols) { $v = Get-Number $r.$c; if ($null -ne $v -and $v -ne 0) { $any = $true; break } }
++        if (-not $any) { continue }
++        $r
++    }
++}
+ function Check-Unique {
+     param([object[]]$Rows,[string[]]$Keys,[string]$Name,[bool]$Strict=$true)
+     if ($Rows.Count -eq 0) { return 0 }
+@@ -224,8 +241,10 @@ function Publish-Dataset {
+     $out = $raw
+     if ($applyFilters -and $Kind -in @('BDG','SY_LY','SUBSCRIPTION_LY')) {
+         $out = @(Select-RetailRows -Rows $raw -Kind $Kind)
++    } elseif ($applyFilters -and $Kind -like 'FCVM_*') {
++        $out = @(Select-FcVmRows -Rows $raw -Headers $Data.Headers)
+     }
+-    if ($Kind -in @('BDG','SY_LY','SUBSCRIPTION_LY')) {
++    if ($Kind -in @('BDG','SY_LY','SUBSCRIPTION_LY') -or $Kind -like 'FCVM_*') {
+         $rawDup = Check-Unique -Rows $raw -Keys @('Store Id') -Name "$Kind RAW" -Strict $false
+         if ($applyFilters) {
+             $dup = Check-Unique -Rows $out -Keys @('Store Id') -Name $Kind
+@@ -247,7 +266,7 @@ function Publish-Dataset {
+         $missingFc=@($out | Where-Object { (Get-Number $_.$fcCol) -le 0 -or $null -eq (Get-Number $_.$fcCol) })
+         if ($missingFc.Count -gt 0) { Add-Warning "BDG: $($missingFc.Count) righe con forecast nullo o non positivo; mantenute." }
+     }
+-    $sorted = if ($Kind -in @('BDG','SY_LY','SUBSCRIPTION_LY')) { @($out | Sort-Object 'Country Id','Store Id') }
++    $sorted = if ($Kind -in @('BDG','SY_LY','SUBSCRIPTION_LY') -or $Kind -like 'FCVM_*') { @($out | Sort-Object 'Country Id','Store Id') }
+         elseif ($Kind -eq 'USA') { @($out | Sort-Object 'Country Id','Employee Last Name','Employee First Name') }
+         else { $out }
+     $out = @($sorted | Where-Object {$null -ne $_})
+@@ -277,34 +296,42 @@ try {
+         if ($IncludeZeroSubscription) { $includeZero=$true }
+     }
+     if ($RetailYear -lt 2023 -or $RetailYear -gt 2100 -or $RetailMonth -lt 1 -or $RetailMonth -gt 12) { throw 'Anno/mese retail non validi.' }
+-    if ($Mode -notin @('Consuntivo','Preventivo','Entrambi')) { throw 'Modalita non valida.' }
++    if ($Mode -notin @('Consuntivo','Preventivo','Entrambi','FcVmConsuntivo','FcVmPreventivo')) { throw 'Modalita non valida.' }
+     $doActual = $Mode -in @('Consuntivo','Entrambi')
+     $doPlan = $Mode -in @('Preventivo','Entrambi')
++    # Modalita FC+VM (solo CLI, non nella GUI): fatturato in EUR e traffico per negozio, usati dai premi FC+VM.
++    $doFcAct = $Mode -eq 'FcVmConsuntivo'
++    $doFcPlan = $Mode -eq 'FcVmPreventivo'
++    $needSql = $doActual -or $doFcAct
+     $stepTotal = 0
+     if ($doActual) { $stepTotal += 4 }
+     if ($doPlan) { $stepTotal += 2 }
++    if ($doFcAct) { $stepTotal += 4 }
++    if ($doFcPlan) { $stepTotal += 1 }
+     if (-not $run) { $run=New-RunDirectory $Destination $RetailYear $RetailMonth $Mode }
+     $log=Join-Path (Join-Path $run 'LOG') 'estrazione.log'
+     $work=Join-Path $run '_IN_PROGRESS'
+     $sections=@('RAW')
+-    if ($doActual) { $sections += 'CONSUNTIVO' }
+-    if ($doPlan) { $sections += 'PREVENTIVO' }
++    if ($doActual -or $doFcAct) { $sections += 'CONSUNTIVO' }
++    if ($doPlan -or $doFcPlan) { $sections += 'PREVENTIVO' }
+     foreach ($dir in $sections) { New-Item -ItemType Directory -Path (Join-Path $work $dir) -Force | Out-Null }
+     $period='{0}{1:00}' -f $RetailYear,$RetailMonth
+     $lyYear=$RetailYear-1
+     $lyPeriod='{0}{1:00}' -f $lyYear,$RetailMonth
++    $prevY = if ($RetailMonth -eq 1) { $RetailYear - 1 } else { $RetailYear }
++    $prevM = if ($RetailMonth -eq 1) { 12 } else { $RetailMonth - 1 }
+     Write-RunLog "BOGGI INCENTIVI | $Mode | CY $period | LY $lyPeriod"
+     Write-RunLog "Cartella: $run"
+     Write-RunLog "Filtri retail: $applyFilters | Subscription zero: $includeZero"
+-    if ($doActual -and $trustCert) { Add-Warning 'SQL cifrato con TrustServerCertificate=True: identita server non verificata. Solo rete aziendale attendibile.' }
+-    if ($doActual) { $sqlSecret=Read-Secret 'SQL' }
++    if ($needSql -and $trustCert) { Add-Warning 'SQL cifrato con TrustServerCertificate=True: identita server non verificata. Solo rete aziendale attendibile.' }
++    if ($needSql) { $sqlSecret=Read-Secret 'SQL' }
+     $qlikSecret=Read-Secret 'QLIK'
+     if ($settings.qlik_expiry) {
+         $expiry=[datetime]::ParseExact([string]$settings.qlik_expiry,'yyyy-MM-dd',$script:Invariant)
+         if ($expiry.Date -lt (Get-Date).Date) { Add-Warning 'Data di scadenza Qlik dichiarata superata: verificare o aggiornare la chiave.' }
+     }
+     # SQL: solo per Consuntivo. Nessun oggetto modificato.
+-    if ($doActual) {
++    if ($needSql) {
+     Write-RunLog 'Connessione SQL Server (powerbi / BDW)'
+     $connection=New-SqlSession -Password $sqlSecret -TrustCertificate $trustCert
+     Write-RunLog 'SQL connesso'
+@@ -387,12 +414,12 @@ ORDER BY
+         @{ID='629f0a62-0f9f-4566-8b28-2bff24448a5e';Name="Gross Sales Dss After Returns LC $RetailYear"}
+         @{ID='4c584fd2-d640-4262-a617-be1248186bbe';Name="CR $RetailYear"}
+         @{ID='dab210e4-1509-4b57-b8c3-790ba5d1c0be';Name="SY Gross VAT After Returns in LC$RetailYear"}
+-        @{ID='cdc7c148-6032-4a6f-b53c-5b1b86b4ee87';Name="Subscription Rate $RetailYear"}
++        @{ID='1d008ba4-d64e-4bae-abe0-163e3b8f8101';Name="Subscription Rate $RetailYear"}
+         @{ID='5f72eddd-2fe1-4f10-ae26-7f705fe17068';Name="Qty Sales Merch After Returns $RetailYear"}
+         @{ID='3cce5551-7f82-4da8-8e15-80dccf863425';Name="Gross Margin $RetailYear"}
+     )
+     $sy=@{ID='4a0d89e4-0167-4395-8428-57a40563101a';Name="SY Gross VAT After Returns in LC$lyYear"}
+-    $sub=@{ID='f2414306-ba0e-4c43-ab2c-c8bf6027756b';Name="Subscription Rate $lyYear"}
++    $sub=@{ID='609b8fe2-43b6-416d-9715-eceb8a97db23';Name="Subscription Rate $lyYear"}
+     if ($doActual) {
+         $null=Qix $docHandle 'ClearAll' @{qLockedAlso=$false;qStateName='Ly'}
+         Set-QlikPeriod 'Cy' $RetailYear $RetailMonth
+@@ -403,6 +430,30 @@ ORDER BY
+         Write-Step 'Vendite personali USA'
+         Publish-Dataset 'USA' "INCENTIVI_USA_$period.csv" (Read-QlikCube 'IncentiviUSA' 'Cy' $employeeDimensions @($gross) $true) 'CONSUNTIVO' @('Country Id','Employee ID')
+     }
++    if ($doFcAct) {
++        # FC+VM consuntivo: fatturato (EUR) e traffico del mese; poi forecast e fatturato (EUR) del mese precedente (esubero).
++        $fcGross=@{ID='12719b2f-afa1-490c-912a-87fc316ffc0c';Name="Gross Sales After Returns $RetailYear"}
++        $fcTraffic=@{ID='65d49a5a-db14-4b15-854d-ee25e51d4700';Name="Traffic Out $RetailYear"}
++        $null=Qix $docHandle 'ClearAll' @{qLockedAlso=$false;qStateName='Ly'}
++        Set-QlikPeriod 'Cy' $RetailYear $RetailMonth
++        Write-Step 'FC+VM risultati (fatturato EUR, traffico)'
++        Publish-Dataset 'FCVM_RESULTS' "INCENTIVI_FCVM_RISULTATI_$period.csv" (Read-QlikCube 'IncentiviFcVmRisultati' 'Cy' $storeDimensions @($fcGross,$fcTraffic)) 'CONSUNTIVO' @('Store Id')
++        $prevPeriod='{0}{1:00}' -f $prevY,$prevM
++        $fcPrevFc=@{ID='2023';Name="Fcst Gross Sales After Returns $prevY"}
++        $fcPrevGross=@{ID='12719b2f-afa1-490c-912a-87fc316ffc0c';Name="Gross Sales After Returns $prevY"}
++        Set-QlikPeriod 'Cy' $prevY $prevM
++        Write-Step 'FC+VM mese precedente (forecast e fatturato EUR)'
++        Publish-Dataset 'FCVM_PREV' "INCENTIVI_FCVM_PREC_$prevPeriod.csv" (Read-QlikCube 'IncentiviFcVmPrec' 'Cy' $storeDimensions @($fcPrevFc,$fcPrevGross)) 'CONSUNTIVO' @('Store Id')
++    }
++    if ($doFcPlan) {
++        # FC+VM preventivo: fatturato (EUR) e traffico dello stesso mese dell'anno precedente.
++        $fcLyGross=@{ID='12719b2f-afa1-490c-912a-87fc316ffc0c-ly';Name="Gross Sales After Returns $lyYear"}
++        $fcLyTraffic=@{ID='7a42ba2d-7dcd-4ddc-8f32-3ff3a02d8559';Name="Traffic Out $lyYear"}
++        $null=Qix $docHandle 'ClearAll' @{qLockedAlso=$false;qStateName='Cy'}
++        Set-QlikPeriod 'Ly' $lyYear $RetailMonth
++        Write-Step 'FC+VM SY LY (fatturato EUR, traffico anno precedente)'
++        Publish-Dataset 'FCVM_SYLY' "INCENTIVI_FCVM_SYLY_$lyPeriod.csv" (Read-QlikCube 'IncentiviFcVmSyLy' 'Ly' $storeDimensions @($fcLyGross,$fcLyTraffic)) 'PREVENTIVO' @('Store Id')
++    }
+     if ($doPlan) {
+         $null=Qix $docHandle 'ClearAll' @{qLockedAlso=$false;qStateName='Cy'}
+         Set-QlikPeriod 'Ly' $lyYear $RetailMonth
+@@ -418,7 +469,7 @@ ORDER BY
+     foreach ($dir in $sections) { Move-Item -LiteralPath (Join-Path $work $dir) -Destination $run -ErrorAction Stop }
+     Remove-Item -LiteralPath $work -Force
+     $timer.Stop()
+-    $manifest=[ordered]@{status='COMPLETATO';mode=$Mode;retail_year=$RetailYear;retail_month=$RetailMonth;ly_year=$lyYear;completed_at=(Get-Date).ToString('o');duration_seconds=[Math]::Round($timer.Elapsed.TotalSeconds,2);apply_retail_filters=$applyFilters;include_zero_subscription=$includeZero;datasets=$script:results.ToArray();warnings=$script:warnings.ToArray();log_write_failures=$script:logWriteFailures}
++    $manifest=[ordered]@{status='COMPLETATO';subscription_measure='week';mode=$Mode;retail_year=$RetailYear;retail_month=$RetailMonth;ly_year=$lyYear;completed_at=(Get-Date).ToString('o');duration_seconds=[Math]::Round($timer.Elapsed.TotalSeconds,2);apply_retail_filters=$applyFilters;include_zero_subscription=$includeZero;datasets=$script:results.ToArray();warnings=$script:warnings.ToArray();log_write_failures=$script:logWriteFailures}
+     Write-AtomicText -Path (Join-Path $run 'COMPLETATO.json') -Text ($manifest | ConvertTo-Json -Depth 8)
+     Write-RunLog "ESITO: COMPLETATO | $stepTotal dataset | $($manifest.duration_seconds) secondi"
+     $exitCode=0

@@ -84,6 +84,7 @@ namespace BoggiIncentivi
         private void MainWindow_Closing(object sender, System.ComponentModel.CancelEventArgs e)
         {
             try { _stateSaveTimer?.Stop(); FlushStateToDisk(); } catch { /* best-effort */ }
+            try { _qlikProc?.Kill(true); } catch { /* estrazione Qlik in corso: la si interrompe con l'app */ }
         }
 
         // Scrittura atomica del payload in coda su state.json (tmp + Move).
@@ -540,6 +541,11 @@ namespace BoggiIncentivi
                         SetStatus("Errore salvataggio: " + ex.Message);
                         WebView.CoreWebView2.PostWebMessageAsString("fileSaveError:" + fileName);
                     }
+                }
+                else if (type != null && type.StartsWith("qlik"))
+                {
+                    // Estrattore Qlik (MainWindow.Qlik.cs)
+                    await HandleQlikMessage(type, json);
                 }
             }
             catch (Exception ex) { SetStatus("Errore messaggio: " + ex.Message); }

@@ -232,7 +232,7 @@ function rSources(){try{
   var ld=0;checks.forEach(function(ck){if(ck.ok)ld++});var pO=Math.round(ld/checks.length*100);
   sh+='<div style="display:flex;align-items:center;gap:12px;margin-bottom:10px"><div style="flex:1;height:8px;background:#e5e1db;border-radius:4px;overflow:hidden"><div style="height:100%;width:'+pO+'%;background:'+(pO===100?"#2d7a3a":"#c9a96e")+';border-radius:4px"></div></div><span style="font-size:12px;font-weight:700">'+pO+"%</span></div>";
   sh+='<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:6px">';
-  checks.forEach(function(ck){sh+='<div style="display:flex;align-items:center;gap:6px;padding:5px 8px;background:'+(ck.ok?"#f0faf2":"#fef6f0")+';border-radius:5px;border:1px solid '+(ck.ok?"#d4edda":"#f8d7da")+'"><span style="font-size:12px">'+(ck.ok?"\u2705":"\u274c")+'</span><span style="font-size:10px;font-weight:600">'+ck.l+"</span></div>"});
+  checks.forEach(function(ck){sh+='<div style="display:flex;align-items:center;gap:6px;padding:5px 8px;background:'+(ck.ok?"#f0faf2":"#fef6f0")+';border-radius:5px;border:1px solid '+(ck.ok?"#d4edda":"#f8d7da")+'"><span style="font-size:12px">'+(ck.ok?"\u2705":"\u274c")+'</span><span style="font-size:10px;font-weight:600">'+ck.l+(typeof qlikBadgeFor==="function"?qlikBadgeFor(ck.l):"")+"</span></div>"});
   sh+="</div></div>";
   if(PRIZE_MODE==="mensile"&&!isP)sh+=demoltCheckPanelHtml("s");
 
@@ -259,6 +259,9 @@ function rSources(){try{
     else sh+='<span style="font-size:10px;color:#a09a92">Nessun dato caricato</span>';
     sh+='</div></div>';
   }
+
+  // Estrazione automatica Qlik (solo mensile Internazionale in test)
+  if(typeof qlikPanelHtml==="function"){if(typeof qlikProbe==="function")qlikProbe();sh+='<div class="wg" id="qlikPanelWrap" style="margin-bottom:20px">'+qlikPanelHtml()+'</div>';}
 
   // Connectors (collapsed by default)
   sh+='<div class="wg" style="margin-bottom:20px"><div class="wg-title" style="display:flex;justify-content:space-between;align-items:center">\ud83d\udd0c Connettori Dati<button id="toggleConn" style="font-size:9px;padding:3px 10px;border:1px solid #d5d0c8;border-radius:4px;background:#faf9f7;color:#6b6560;cursor:pointer">Espandi \u25bc</button></div>';

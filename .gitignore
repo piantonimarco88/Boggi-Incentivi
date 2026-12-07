@@ -82,3 +82,8 @@ Thumbs.db
 ehthumbs.db
 desktop.ini
 .DS_Store
+
+# ===== Estrazioni Qlik (dati interni: vendite per negozio e per dipendente USA) =====
+RISULTATI API QLIK/
+# ===== Copie di sicurezza degli installer =====
+release_backup/

@@ -27,6 +27,8 @@ function rSourcesFcvm(){
   h+='<div style="font-size:9px;color:#a09a92;margin-top:8px;line-height:1.6">';
   h+='<b>Anagrafica FC/VM:</b> store_id, nome store, matricola, nome, cognome, ruolo (FC/VM), valuta, premio massimale &mdash; una riga per store/dipendente. Il mapping negozi viene derivato automaticamente. &nbsp;&#183;&nbsp; ';
   h+='<b>Target/Risultati:</b> store_id, fatturato EUR, SY CY, SY LY</div></div>';
+  // Estrazione automatica Qlik (test: Internazionale)
+  if(typeof qlikPanelHtml==="function"){if(typeof qlikProbe==="function")qlikProbe();h+='<div class="wg" id="qlikPanelWrap" style="margin-bottom:20px">'+qlikPanelHtml()+'</div>';}
   // Completezza
   var hasSyLyData=Object.keys(FC_SYLY).length>0;
   var hasPrevResults=Object.keys(FC_PREV_RESULTS).length>0;
@@ -72,7 +74,7 @@ function rSourcesFcvm(){
   checks.forEach(function(c){
     h+='<div style="display:flex;align-items:center;gap:6px;padding:5px 8px;background:'+(c.ok?'#f0faf2':'#fef6f0')+';border-radius:5px;border:1px solid '+(c.ok?'#d4edda':'#f8d7da')+'">';
     h+='<span style="font-size:12px">'+(c.ok?'\u2705':'\u274c')+'</span>';
-    h+='<span style="font-size:10px;font-weight:600">'+c.label+'</span></div>';
+    h+='<span style="font-size:10px;font-weight:600">'+c.label+(typeof qlikBadgeFor==="function"?qlikBadgeFor(c.label):"")+'</span></div>';
   });
   h+='</div></div>';
   // Stato

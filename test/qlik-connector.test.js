@@ -1,0 +1,316 @@
+// Connettore Qlik (src/37-qlik-connector): conversione dei CSV dell'estrattore nel formato dei file manuali,
+// calcolo delle colonne del BDG (tot sales, esubero) e importazione coi loader REALI dell'app, con la libreria
+// XLSX vera (nel bundle di test e` finta). Dati inventati (nessun dato reale).
+//
+// Esecuzione:  node build/build.js && node --test test/
+
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert");
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+const { loadBundle } = require("../build/bundle-harness");
+
+const J = v => JSON.stringify(v);
+const BOM = "\ufeff";
+const q = a => a.map(v => '"' + String(v) + '"').join(";");
+
+function realXlsx() {
+  const c = {}; c.window = c; c.self = c; vm.createContext(c);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "src", "vendor-xlsx", "010_xlsx.full.min.js"), "utf8"), c);
+  return c.XLSX;
+}
+
+// bundle con XLSX vero, File/FileReader funzionanti e timer immediati (quelli lunghi, di sicurezza, ignorati)
+function appWithRealXlsx() {
+  const app = loadBundle();
+  const ctx = app.ctx;
+  ctx.XLSX = realXlsx();
+  ctx.File = function (parts, name) { this.parts = parts; this.name = name; };
+  ctx.FileReader = function () {
+    const r = this;
+    r.readAsArrayBuffer = f => {
+      const u8 = new Uint8Array(f.parts[0]);
+      r.onload({ target: { result: u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength) } });
+    };
+  };
+  ctx.setTimeout = (fn, ms) => { if (!(ms >= 1000)) setImmediate(fn); return 0; };
+  return app;
+}
+
+async function applyAndWait(app, payload) {
+  app.run(`var __res=null;qlikApply(${J(payload)},function(e,s){__res={e:e,s:s};});`);
+  for (let i = 0; i < 300 && !app.run("__res"); i++) await new Promise(r => setTimeout(r, 10));
+  const res = app.run("__res");
+  assert.ok(res, "qlikApply non ha terminato");
+  return res;
+}
+
+const BDG_CSV = BOM + [
+  q(["Country Id", "Country Description", "Field Coach", "Store Type Description", "Store Id", "Store Description", "Retail Month",
+     "Fcst Gross Sales After Returns in LC2026", "Gross Sales After Returns in LC 2026", "Gross Sales Dss After Returns LC 2026",
+     "CR 2026", "SY Gross VAT After Returns in LC2026", "Subscription Rate 2026", "Qty Sales Merch After Returns 2026", "Gross Margin 2026"]),
+  q([209, "Boggi Svizzera", "FC Uno", "Boggi Street", 1104, "GINEVRA", 12, "280457.94392523367", "312815.33523208537", "7917.4101228781137", "0.22534540257265365", "149.03065042024076", "0.36551724137931035", 1213, "265931.5"]),
+  q([209, "Boggi Svizzera", "FC Uno", "Boggi Street", 1103, "CRANS", 12, "128768.85046728968", "21969.45334255321", "0", "0.16387959866220736", "73.47643258379", "0.066666666666666666", 130, "19023.86"]),
+  q([209, "Boggi Svizzera", "FC Uno", "Boggi Street", 1199, "NUOVO", 12, "", "1000", "0", "0.1", "50", "0.1", 5, "100"]),
+].join("\r\n") + "\r\n";
+
+const SAS_CSV = BOM + [
+  q(["store_id", "retail_year", "retail_month", "month_start_date", "month_end_date", "pct_accepted", "pct_speed", "acceptance_label", "speed_label", "recognised_pct", "store_sas_value_eur", "store_sas_value_lc", "recognised_value_eur", "recognised_value_lc"]),
+  q([1104, 2026, 12, "2020-11-23", "2020-12-31", "0.833333", "0.637097", "80–90%", "<70%", 55, "31952.36", "31952.36", "17573.80", "17573.80"]),
+  q([1103, 2026, 11, "2020-10-26", "2020-11-22", "0.5", "0.5", "<70%", "<70%", 0, "10.00", "10.00", "0.00", "0.00"]), // altro mese: scartata dal loader
+].join("\r\n") + "\r\n";
+
+const USA_CSV = BOM + [
+  q(["Country Id", "Country Description", "Field Coach", "Employee Last Name", "Employee First Name", "Employee ID", "Gross Sales After Returns in LC 2026"]),
+  q([244, "Boggi USA New York", "FC Due", "-", "-", "-", "11432.117008377965"]),
+  q([244, "Boggi USA New York", "FC Due", "ROSSI", "MARIO", "2500022", "37517.493472368464"]),
+].join("\r\n") + "\r\n";
+
+const SYLY_CSV = BOM + [
+  q(["Country Id", "Country Description", "Field Coach", "Store Type Description", "Store Id", "Store Description", "Retail Month", "SY Gross VAT After Returns in LC2025"]),
+  q([209, "Boggi Svizzera", "FC Uno", "Boggi Street", 1104, "GINEVRA", 12, "134.49594319304111"]),
+  q([209, "Boggi Svizzera", "FC Uno", "Boggi Street", 1103, "CRANS", 12, "81.438430765194823"]),
+].join("\r\n") + "\r\n";
+
+test("qlikParseCsv: BOM, separatore ;, campi tra virgolette, righe vuote", () => {
+  const app = loadBundle();
+  const p = JSON.parse(app.run(`JSON.stringify(qlikParseCsv(${J(BOM + '"a";"b c";"d""e"\r\n"1";"";"x;y"\r\n\r\n')}))`));
+  assert.deepStrictEqual(p.headers, ["a", "b c", 'd"e']);
+  assert.deepStrictEqual(p.rows, [["1", "", "x;y"]]);
+});
+
+test("qlikTypedAoa: numeri veri, testo invariato, vuoti a null", () => {
+  const app = loadBundle();
+  const a = JSON.parse(app.run(`JSON.stringify(qlikTypedAoa(qlikParseCsv(${J(BDG_CSV)})))`));
+  assert.strictEqual(a[1][4], 1104);                       // Store Id numerico
+  assert.strictEqual(a[1][5], "GINEVRA");                  // testo
+  assert.strictEqual(typeof a[1][8], "number");            // fatturato numerico
+  assert.strictEqual(a[3][7], null);                       // forecast vuoto
+  const u = JSON.parse(app.run(`JSON.stringify(qlikTypedAoa(qlikParseCsv(${J(USA_CSV)})))`));
+  assert.strictEqual(u[2][5], "2500022");                  // Employee ID resta testo
+});
+
+test("esubero = max(0, fatturato - forecast); forecast assente -> 0 (stessa formula del file manuale)", () => {
+  const app = loadBundle();
+  const r = JSON.parse(app.run(`JSON.stringify(qlikEsuberoFromBdg(qlikParseCsv(${J(BDG_CSV)})))`));
+  assert.strictEqual(r.map["1104"], 32357.39);             // 312815.335 - 280457.944
+  assert.strictEqual(r.map["1103"], undefined);            // sotto forecast
+  assert.strictEqual(r.map["1199"], undefined);            // senza forecast
+  assert.strictEqual(r.noFcst, 1);
+});
+
+test("BDG nel formato manuale: tot sales = fatturato + esubero prec., % digital = Dss/fatturato, Subscription solo se la misura e' giusta", () => {
+  const app = loadBundle();
+  const aoa = JSON.parse(app.run(`JSON.stringify(qlikBuildBdgAoa(qlikParseCsv(${J(BDG_CSV)}),{"1104":5000},"NOVEMBRE"))`));
+  const h = aoa[0], ix = n => h.indexOf(n);
+  assert.ok(ix("esubero novembre") >= 0 && ix("tot sales") >= 0 && ix("% digital") >= 0);
+  assert.ok(h.some(x => /subscription/i.test(x)));            // default: Subscription (misura settimanale) inclusa
+  const r = aoa[1];
+  assert.strictEqual(r[ix("tot sales")], 312815.33523208537 + 5000);
+  assert.strictEqual(r[ix("esubero novembre")], 5000);
+  assert.strictEqual(r[ix("% digital")], Math.round(7917.4101228781137 / 312815.33523208537 * 10000) / 10000);
+  assert.strictEqual(aoa[3][ix("Fcst Gross Sales After Returns in LC2026")], 0);
+  // estrazione con la misura mensile vecchia (o interruttore spento): la colonna non c'e'
+  const aoa2 = JSON.parse(app.run(`JSON.stringify(qlikBuildBdgAoa(qlikParseCsv(${J(BDG_CSV)}),{},"NOVEMBRE",false))`));
+  assert.strictEqual(aoa2[0].some(x => /subscription/i.test(x)), false);
+});
+
+test("qlikPrevPeriod: gennaio torna a dicembre dell'anno prima", () => {
+  const app = loadBundle();
+  assert.deepStrictEqual(JSON.parse(app.run("JSON.stringify(qlikPrevPeriod(2027,1))")), { y: 2026, m: 12 });
+  assert.deepStrictEqual(JSON.parse(app.run("JSON.stringify(qlikPrevPeriod(2026,12))")), { y: 2026, m: 11 });
+});
+
+test("consuntivo: import end-to-end coi loader reali (BDG + SAS + USA), timbri Qlik, esubero congelato, spunte", async () => {
+  const app = appWithRealXlsx();
+  app.run(`PRIZE_MODE="mensile";MODE="consuntivo";REGION="international";CFG_YEAR=2026;CFG_MONTH=12;IMPORT_STAMPS={};D.c={};D.t={};D.usa={};
+    E.length=0;E.push({m:"2500022",c:"ROSSI",n:"MARIO",cu:"USD",si:3126,ps:"NO"});
+    ES_NEXT_STORE={"202611":{at:"2026-12-01T10:00:00Z",src:"test",map:{"1104":5000}}};`);
+  const payload = {
+    ok: true, found: true, mode: "Consuntivo", year: 2026, month: 12, runName: "RUN_TEST", runDir: "x", completedAt: "2026-12-08T09:00:00+01:00", subscriptionMeasure: "week", durationSeconds: 62, warnings: [],
+    datasets: { BDG: { rows: 3, csv: BDG_CSV }, SAS_STORE: { rows: 2, csv: SAS_CSV }, USA: { rows: 2, csv: USA_CSV } }
+  };
+  const res = await applyAndWait(app, payload);
+  assert.strictEqual(res.e, null, String(res.e));
+  assert.deepStrictEqual(Array.from(res.s.items, i => i.ok), [true, true, true], J(res.s.items));
+  // BDG: sc = fatturato (tot sales - esubero prec.), es = esubero prec., target = forecast
+  assert.strictEqual(app.run('D.c["1104"].sc'), Math.round(312815.33523208537));
+  assert.strictEqual(app.run('D.c["1104"].es'), 5000);
+  assert.strictEqual(app.run('D.t["1104"].to'), Math.round(280457.94392523367));
+  assert.strictEqual(app.run('D.c["1104"].pd'), Math.round(7917.4101228781137 / 312815.33523208537 * 10000) / 10000);
+  assert.strictEqual(app.run('D.c["1104"].nf'), 0.36551724137931035);   // Subscription importata (misura settimanale)
+  assert.strictEqual(app.run('D.c["1103"].nf'), 0.066666666666666666);
+  // SAS (solo il mese configurato) e USA
+  assert.strictEqual(app.run('D.c["1104"].sasv'), 31952.36);
+  assert.strictEqual(app.run('D.c["1103"].sasv===undefined'), true);
+  assert.strictEqual(app.run('D.usa["2500022"].ps'), 37517.49);
+  // timbri con provenienza Qlik e spunte di completezza
+  assert.strictEqual(app.run('IMPORT_STAMPS.cons_bdg_results.q.run'), "RUN_TEST");
+  assert.match(app.run('qlikBadgeFor("Risultati BDG")'), /\u26a1/);
+  assert.match(app.run('qlikBadgeFor("SAS (valore\u2192fatturato)")'), /\u26a1/);
+  assert.match(app.run('qlikBadgeFor("Fatt. Personale USA")'), /\u26a1/);
+  assert.match(app.run('qlikBadgeFor("Subscription rate (cons.)")'), /⚡/);
+  assert.strictEqual(app.run('qlikBadgeFor("Malattie")'), "");
+  // esubero per il mese dopo congelato (dicembre -> gennaio)
+  assert.strictEqual(app.run('ES_NEXT_STORE["202612"].map["1104"]'), 32357.39);
+  // se cambia il mese configurato la spunta sparisce (dato non piu' del mese)
+  app.run("CFG_MONTH=1;CFG_YEAR=2027");
+  assert.strictEqual(app.run('qlikBadgeFor("Risultati BDG")'), "");
+  assert.strictEqual(app.run("typeof window.alert"), "function");   // alert ripristinato
+});
+
+test("estrazione con la misura Subscription mensile precedente: Subscription NON importata, avviso", async () => {
+  const app = appWithRealXlsx();
+  app.run(`PRIZE_MODE="mensile";MODE="consuntivo";REGION="international";CFG_YEAR=2026;CFG_MONTH=12;IMPORT_STAMPS={};D.c={};D.t={};D.usa={};
+    E.length=0;ES_NEXT_STORE={"202611":{map:{}}};`);
+  const base = { ok: true, found: true, mode: "Consuntivo", year: 2026, month: 12, runName: "OLD", runDir: "x", warnings: [],
+    datasets: { BDG: { rows: 3, csv: BDG_CSV }, SAS_STORE: { rows: 2, csv: SAS_CSV }, USA: { rows: 2, csv: USA_CSV } } };
+  // senza marcatura e completata prima del cambio di misura
+  let res = await applyAndWait(app, Object.assign({}, base, { completedAt: "2026-12-05T10:00:00+01:00" }));
+  assert.strictEqual(res.e, null, String(res.e));
+  assert.strictEqual(app.run('D.c["1104"].nf||0'), 0);
+  assert.ok(res.s.notes.some(n => /misura mensile precedente/.test(n)));
+  assert.strictEqual(app.run('qlikBadgeFor("Subscription rate (cons.)")'), "");
+  assert.match(app.run('qlikBadgeFor("Risultati BDG")'), /⚡/);          // il resto e' valido
+  // senza marcatura ma completata dopo il cambio: valida
+  app.run("D.c={};IMPORT_STAMPS={}");
+  res = await applyAndWait(app, Object.assign({}, base, { completedAt: "2026-12-07T15:30:00+01:00" }));
+  assert.strictEqual(app.run('D.c["1104"].nf'), 0.36551724137931035);
+  // marcatura esplicita diversa da "week": non valida anche se recente
+  app.run("D.c={};IMPORT_STAMPS={}");
+  res = await applyAndWait(app, Object.assign({}, base, { completedAt: "2026-12-09T10:00:00+01:00", subscriptionMeasure: "month" }));
+  assert.strictEqual(app.run('D.c["1104"].nf||0'), 0);
+  // interruttore spento: mai
+  app.run("D.c={};IMPORT_STAMPS={};QLIK_SUB_TRUSTED=false");
+  res = await applyAndWait(app, Object.assign({}, base, { completedAt: "2026-12-09T10:00:00+01:00", subscriptionMeasure: "week" }));
+  assert.strictEqual(app.run('D.c["1104"].nf||0'), 0);
+});
+
+test("preventivo: SY LY dell'anno precedente importato dal loader dei target", async () => {
+  const app = appWithRealXlsx();
+  app.run(`PRIZE_MODE="mensile";MODE="preventivo";REGION="international";CFG_YEAR=2026;CFG_MONTH=12;IMPORT_STAMPS={};MONTHLY_SYLY={};`);
+  const res = await applyAndWait(app, {
+    ok: true, found: true, mode: "Preventivo", year: 2026, month: 12, runName: "RUN_P", runDir: "x", completedAt: "2026-12-07T14:31:03+01:00",
+    warnings: [], datasets: { SY_LY: { rows: 2, csv: SYLY_CSV } }
+  });
+  assert.strictEqual(res.e, null, String(res.e));
+  assert.strictEqual(app.run('MONTHLY_SYLY["1104"]'), 134.49594319304111);
+  assert.strictEqual(app.run('Object.keys(MONTHLY_SYLY).length'), 2);
+  assert.match(app.run('qlikBadgeFor("SY LY Last Year")'), /\u26a1/);
+  assert.ok(res.s.notes.some(n => /Subscription LY/.test(n)));
+});
+
+test("mese cambiato durante l'estrazione: nessun import", async () => {
+  const app = appWithRealXlsx();
+  app.run(`PRIZE_MODE="mensile";MODE="consuntivo";REGION="international";CFG_YEAR=2026;CFG_MONTH=12;IMPORT_STAMPS={};`);
+  const res = await applyAndWait(app, { ok: true, found: true, mode: "Consuntivo", year: 2026, month: 11, datasets: {} });
+  assert.match(res.e, /mese configurato è cambiato/);
+});
+
+test("pannello Fonti Dati: stati del collegamento (browser, exe vecchio, ok) e perimetro", () => {
+  const app = loadBundle();
+  app.run(`PRIZE_MODE="mensile";MODE="consuntivo";REGION="international";CFG_YEAR=2026;CFG_MONTH=12;`);
+  app.run(`QLIK_HOST={status:"none",info:null}`);
+  assert.match(app.run("qlikPanelHtml()"), /solo nell'app desktop/);
+  app.run(`QLIK_HOST={status:"old",info:null}`);
+  assert.match(app.run("qlikPanelHtml()"), /non supporta l'estrazione/);
+  app.run(`QLIK_HOST={status:"ok",info:{engineFound:true,qlikCredential:true,sqlCredential:true,qlikExpiry:"2099-01-01"}}`);
+  const h = app.run("qlikPanelHtml()");
+  assert.match(h, /Scarica da Qlik/);
+  assert.match(h, /CONSUNTIVO Dicembre 2026/);
+  assert.doesNotMatch(h, /disabled/);
+  app.run(`QLIK_HOST={status:"ok",info:{engineFound:true,qlikCredential:true,sqlCredential:false,qlikExpiry:""}}`);
+  assert.match(app.run("qlikPanelHtml()"), /Credenziale SQL non configurata/);
+  app.run(`REGION="italia"`);
+  assert.match(app.run("qlikPanelHtml()"), /solo per i <b>Premi mensili/);
+});
+
+// ── FC+VM mensile ───────────────────────────────────────────────────────
+const FC_DIMS = ["Country Id", "Country Description", "Field Coach", "Store Type Description", "Store Id", "Store Description", "Retail Month"];
+const fcRow = (sid, name, m, vals) => q([209, "Boggi Svizzera", "FC Uno", "Boggi Street", sid, name, m].concat(vals));
+const FCRES_CSV = BOM + [q(FC_DIMS.concat(["Gross Sales After Returns 2026", "Traffic Out 2026"])),
+  fcRow(1104, "GINEVRA", 12, ["312815.33523208537", "5200"]), fcRow(1103, "CRANS", 12, ["21969.45334255321", "430"])].join("\r\n") + "\r\n";
+const FCPREV_CSV = BOM + [q(FC_DIMS.concat(["Fcst Gross Sales After Returns 2026", "Gross Sales After Returns 2026"])),
+  fcRow(1104, "GINEVRA", 11, ["280457.94", "290000.5"]), fcRow(1103, "CRANS", 11, ["20000", "0"])].join("\r\n") + "\r\n";
+const FCSYLY_CSV = BOM + [q(FC_DIMS.concat(["Gross Sales After Returns 2025", "Traffic Out 2025"])),
+  fcRow(1104, "GINEVRA", 12, ["250000.25", "4800"]), fcRow(1103, "CRANS", 12, ["18000", "400"])].join("\r\n") + "\r\n";
+const SASFC_CSV = BOM + [q(["field_coach", "retail_year", "retail_month", "month_start_date", "month_end_date", "pct_accepted", "pct_speed", "acceptance_label", "speed_label", "recognised_pct", "sas_value_eur", "recognised_value_eur"]),
+  q(["Arianna D'Oria", 2026, 12, "2020-11-23", "2020-12-31", "0.933884", "0.927966", ">90%", ">90%", 100, "63186.53", "63186.53"]),
+  q(["Altro Coach", 2026, 12, "2020-11-23", "2020-12-31", "0.5", "0.5", "<70%", "<70%", 0, "100.00", "0.00"])].join("\r\n") + "\r\n";
+
+test("FC+VM consuntivo: risultati, SAS negozi, SAS Area, mese precedente coi loader reali; ordine di import e spunte", async () => {
+  const app = appWithRealXlsx();
+  app.run(`PRIZE_MODE="fcvm";MODE="consuntivo";REGION="international";CFG_YEAR=2026;CFG_MONTH=12;IMPORT_STAMPS={};
+    FC_RESULTS={};FC_PREV_RESULTS={};FC_AREA_SAS={};FC_EMP={"M1":{m:"M1",n:"ARIANNA",c:"D'ORIA",j:"FC"}};`);
+  const res = await applyAndWait(app, {
+    ok: true, found: true, mode: "FcVmConsuntivo", year: 2026, month: 12, runName: "RUN_FC", runDir: "x", completedAt: "2026-12-08T09:00:00+01:00", warnings: [],
+    datasets: { FCVM_RESULTS: { rows: 2, csv: FCRES_CSV }, SAS_STORE: { rows: 2, csv: SAS_CSV }, SAS_FC: { rows: 2, csv: SASFC_CSV }, FCVM_PREV: { rows: 2, csv: FCPREV_CSV } }
+  });
+  assert.strictEqual(res.e, null, String(res.e));
+  assert.deepStrictEqual(Array.from(res.s.items, i => i.ok), [true, true, true, true], J(res.s.items));
+  // risultati: fatturato EUR, traffico, SY = fatturato / traffico
+  assert.strictEqual(app.run('FC_RESULTS["1104"].sc_eur'), 312815.34);
+  assert.strictEqual(app.run('FC_RESULTS["1104"].footfall_cy'), 5200);
+  assert.strictEqual(app.run('FC_RESULTS["1104"].sy_cy'), Math.round(312815.33523208537 / 5200 * 1000) / 1000);
+  // il SAS Negozi si aggiunge senza cancellare i risultati (ordine di import)
+  assert.strictEqual(app.run('FC_RESULTS["1104"].sasv_eur'), 31952.36);
+  assert.strictEqual(app.run('FC_RESULTS["1104"].sc_eur'), 312815.34);
+  // SAS Area abbinata per nome (solo il Field Coach in anagrafica)
+  assert.strictEqual(app.run('FC_AREA_SAS["M1"].sasv_eur'), 63186.53);
+  assert.strictEqual(app.run('Object.keys(FC_AREA_SAS).length'), 1);
+  // mese precedente: target = forecast, consuntivo = fatturato
+  assert.strictEqual(app.run('FC_PREV_RESULTS["1104"].to_eur'), 280457.94);
+  assert.strictEqual(app.run('FC_PREV_RESULTS["1104"].sc_eur'), 290000.5);
+  // timbri e spunte della modalita' FC+VM (e non quelle dei premi negozio)
+  for (const l of ["Risultati (Fatt.+Traffico CY)", "SY CY calcolata", "Risultati Mese Precedente (opt.)", "SAS Area (valore\u2192fatturato)", "SAS Negozi (per BDG extra)"])
+    assert.match(app.run(`qlikBadgeFor(${J(l)})`), /\u26a1/, l);
+  assert.strictEqual(app.run('qlikBadgeFor("Malattie FC/VM (opt.)")'), "");
+  assert.strictEqual(app.run('qlikBadgeFor("Risultati BDG")'), "");
+  assert.strictEqual(app.run("qlikModeName()"), "FcVmConsuntivo");
+  assert.strictEqual(app.run("qlikModeLabel()"), "FC+VM CONSUNTIVO");
+});
+
+test("FC+VM consuntivo senza anagrafica: SAS Area non abbinato e avviso", async () => {
+  const app = appWithRealXlsx();
+  app.run(`PRIZE_MODE="fcvm";MODE="consuntivo";REGION="international";CFG_YEAR=2026;CFG_MONTH=12;IMPORT_STAMPS={};FC_RESULTS={};FC_PREV_RESULTS={};FC_AREA_SAS={};FC_EMP={};`);
+  const res = await applyAndWait(app, {
+    ok: true, found: true, mode: "FcVmConsuntivo", year: 2026, month: 12, runName: "R", runDir: "x", completedAt: "2026-12-08T09:00:00+01:00", warnings: [],
+    datasets: { FCVM_RESULTS: { rows: 2, csv: FCRES_CSV }, SAS_STORE: { rows: 2, csv: SAS_CSV }, SAS_FC: { rows: 2, csv: SASFC_CSV }, FCVM_PREV: { rows: 2, csv: FCPREV_CSV } }
+  });
+  assert.ok(res.s.notes.some(n => /Anagrafica FC\/VM non ancora caricata/.test(n)));
+  assert.strictEqual(app.run('Object.keys(FC_AREA_SAS).length'), 0);
+});
+
+test("FC+VM preventivo: SY LY (fatturato EUR + traffico anno precedente)", async () => {
+  const app = appWithRealXlsx();
+  app.run(`PRIZE_MODE="fcvm";MODE="preventivo";REGION="international";CFG_YEAR=2026;CFG_MONTH=12;IMPORT_STAMPS={};FC_SYLY={};`);
+  const res = await applyAndWait(app, {
+    ok: true, found: true, mode: "FcVmPreventivo", year: 2026, month: 12, runName: "RUN_FP", runDir: "x", completedAt: "2026-12-08T09:00:00+01:00", warnings: [],
+    datasets: { FCVM_SYLY: { rows: 2, csv: FCSYLY_CSV } }
+  });
+  assert.strictEqual(res.e, null, String(res.e));
+  assert.strictEqual(app.run('FC_SYLY["1104"].sales_ly'), 250000.25);
+  assert.strictEqual(app.run('FC_SYLY["1104"].footfall_ly'), 4800);
+  assert.match(app.run('qlikBadgeFor("SY LY (Fatt.+Traffico)")'), /\u26a1/);
+  assert.strictEqual(app.run("qlikModeName()"), "FcVmPreventivo");
+});
+
+test("FC+VM: perimetro del connettore (Internazionale) e pannello", () => {
+  const app = loadBundle();
+  app.run(`PRIZE_MODE="fcvm";MODE="consuntivo";REGION="international";CFG_YEAR=2026;CFG_MONTH=12;`);
+  assert.strictEqual(app.run("qlikEligible()"), true);
+  app.run(`QLIK_HOST={status:"ok",info:{engineFound:true,qlikCredential:true,sqlCredential:false,qlikExpiry:""}}`);
+  const h = app.run("qlikPanelHtml()");
+  assert.match(h, /FC\+VM CONSUNTIVO Dicembre 2026/);
+  assert.match(h, /Credenziale SQL non configurata/);        // il consuntivo FC+VM usa anche il SAS da SQL
+  app.run(`REGION="italia"`);
+  assert.strictEqual(app.run("qlikEligible()"), false);
+  app.run(`REGION="international";PRIZE_MODE="seasonal"`);
+  assert.strictEqual(app.run("qlikEligible()"), false);
+  // il pannello Fonti Dati FC+VM lo include
+  app.run(`PRIZE_MODE="fcvm";QLIK_HOST={status:"ok",info:{engineFound:true,qlikCredential:true,sqlCredential:true,qlikExpiry:""}}`);
+  assert.match(app.run("rSourcesFcvm()"), /qlikPanelWrap/);
+});
