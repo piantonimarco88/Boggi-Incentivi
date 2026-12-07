@@ -216,12 +216,13 @@ td{padding:4px 5px;border-bottom:1px solid #eae7e1}
 /*BUNDLE_INSERT:60-fcvm-state*/
 /*BUNDLE_INSERT:70-fcvm-calc*//*BUNDLE_INSERT:80-roles-config*/var SICK_50=1,SICK_0=2;
 // Month/Year config (1-12)
-var APP_VERSION='9.147'; // Auto-update: il wrapper .exe legge questa riga per confrontare versioni
+var APP_VERSION='9.148'; // Auto-update: il wrapper .exe legge questa riga per confrontare versioni
 // Changelog breve mostrato IN-APP (banner a comparsa quando la versione cambia rispetto
 // all'ultima vista su questo PC — vedi _showChangelogBanner più sotto). Si aggiorna da solo
 // col resto di app.html, nessun rebuild/reinstall del wrapper .exe necessario.
 // Aggiungere UNA riga in cima ad ogni bump di APP_VERSION; tenere solo le ultime ~8 per restare corti.
 var APP_CHANGELOG=[
+  "9.148: Connettore Qlik — barra di avanzamento in tempo reale: percentuale, tempo trascorso, passo in corso con durata tipica e due gruppi di fasi (lettura da Qlik: SAS, BDG, USA / SY LY / risultati FC+VM…; caricamento nell'app) con stato ✓ / in corso / in attesa; la barra non torna mai indietro e Annulla è nella scheda",
   "9.147: Connettore Qlik — l'import del BDG da Qlik non sovrascrive più la % digital dei negozi «Digital Mobilità» (arriva dal file cassa mobile già caricato): trovato provando l'exe sul consuntivo di novembre (differenza -837 € → -31 €, residuo = dati che Qlik rivaluta)",
   "9.146: Fonti Dati (premi mensili e FC+VM Internazionale, test) — «⚡ Scarica da Qlik»: lancia l'estrattore Qlik per il mese configurato (mensile Preventivo: SY LY; mensile Consuntivo: BDG, SAS Store, vendite personali USA; FC+VM Preventivo: SY LY EUR + traffico; FC+VM Consuntivo: risultati EUR + traffico, SAS Negozi, SAS Area, mese precedente) e importa i dati con gli stessi loader dei file manuali; le voci di completezza coperte da Qlik mostrano ⚡. Colonne del BDG (tot sales, esubero) calcolate dall'app; esubero del mese dopo congelato. Subscription Rate da Qlik con la misura settimanale (come il file manuale); le estrazioni fatte con la misura mensile precedente non la importano. Richiede l'aggiornamento dell'app desktop (.exe) e l'estrattore installato",
   "9.145: UPT Brian & Barry / Double B — «Carica Excel Results» riconosce il file Store Id / Qty Sales Merch After Returns / Orders Sales After Returns e calcola UPT = Qty / Orders (la colonna Orders non viene più scambiata per il fatturato); la colonna UPT già pronta funziona come prima",

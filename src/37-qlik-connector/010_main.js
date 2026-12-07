@@ -18,7 +18,30 @@ var QLIK_REGIONS=["international"];
 var QLIK_SUB_TRUSTED=true;
 var QLIK_SUB_WEEK_FROM="2026-12-07T14:50:00+01:00"; // estrazioni senza marcatura nel manifest: valide se piu' recenti
 var QLIK_HOST={status:"unknown",info:null}; // unknown | probing | ok | old (exe senza supporto) | none (browser)
-var QLIK_UI={busy:false,step:0,total:0,label:"",error:"",last:null};
+var QLIK_UI={busy:false,step:0,total:0,label:"",error:"",last:null,plan:null,extract:false,phase:null,t0:0,stepT0:0,impIdx:-1,impDone:0,sub:""};
+// Piano delle fasi mostrate nella barra di avanzamento (nomi leggibili, durata tipica in secondi per la stima della barra).
+var QLIK_PLAN={
+  Consuntivo:{ext:["SAS Store","SAS Field Coach / VM","BDG: fatturato e KPI","Vendite personali USA"],extT:[2,2,45,6],imp:["BDG","SAS Store","Vendite USA"]},
+  Preventivo:{ext:["SY LY","Subscription LY"],extT:[4,3],imp:["SY LY"]},
+  FcVmConsuntivo:{ext:["SAS Store","SAS Field Coach / VM","Risultati FC+VM","Mese precedente"],extT:[2,2,6,6],imp:["Risultati","SAS Negozi","SAS Area","Mese precedente"]},
+  FcVmPreventivo:{ext:["SY LY FC+VM"],extT:[5],imp:["SY LY"]}
+};
+(function(){ // stile della barra (una volta sola)
+  try{
+    if(typeof document==="undefined"||!document.head||document.getElementById("qlikStyle"))return;
+    var st=document.createElement("style");st.id="qlikStyle";
+    st.textContent=".qk-card{border:1px solid #e5d9c0;background:linear-gradient(180deg,#fffdf8,#faf6ec);border-radius:8px;padding:12px 14px;margin-top:10px}"
+    +".qk-bar{height:10px;background:#ece6d8;border-radius:6px;overflow:hidden}"
+    +".qk-fill{height:100%;border-radius:6px;background-image:repeating-linear-gradient(45deg,#c9a96e 0,#c9a96e 8px,#d9c08a 8px,#d9c08a 16px);background-size:22px 22px;animation:qkStripe .9s linear infinite;transition:width .45s ease}"
+    +"@keyframes qkStripe{from{background-position:0 0}to{background-position:22px 0}}"
+    +".qk-spin{display:inline-block;width:9px;height:9px;border:2px solid #e6d3a3;border-top-color:#a07d2c;border-radius:50%;animation:qkSpin .8s linear infinite;vertical-align:-1px}"
+    +"@keyframes qkSpin{to{transform:rotate(360deg)}}"
+    +".qk-chip{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:12px;font-size:10px;border:1px solid #e5e1db;background:#fff;color:#8a8680}"
+    +".qk-chip.done{background:#f0faf2;border-color:#d4edda;color:#1e5a2a}"
+    +".qk-chip.active{background:#fff7e3;border-color:#e6c97a;color:#7a5c14;font-weight:700}";
+    document.head.appendChild(st);
+  }catch(e){}
+})();
 // "AAAAMM" -> {at,src,map:{store:esubero}}: esubero da portare al mese dopo, congelato all'import di quel mese
 var ES_NEXT_STORE={};
 var _qlikReq={},_qlikSeq=0;
@@ -35,7 +58,11 @@ function qlikCall(type,payload,cb){
 }
 function qlikOnMessage(kind,obj){
   if(kind==="qlikInfo"){QLIK_HOST={status:"ok",info:obj};qlikRefreshPanel();return;}
-  if(kind==="qlikProgress"){QLIK_UI.step=obj.step;QLIK_UI.total=obj.total;QLIK_UI.label=obj.label;qlikRefreshPanel();return;}
+  if(kind==="qlikProgress"){
+    if(QLIK_UI.phase==="extract"){QLIK_UI.step=obj.step;QLIK_UI.total=obj.total;QLIK_UI.label=obj.label;QLIK_UI.stepT0=Date.now();}
+    else QLIK_UI.sub="Estrazione del mese precedente (per l'esubero) — fase "+obj.step+"/"+obj.total+": "+obj.label;
+    qlikRefreshPanel();return;
+  }
   if(kind==="qlikDone"||kind==="qlikLatest"){var cb=_qlikReq[obj.reqId];if(cb){delete _qlikReq[obj.reqId];cb(obj);}}
 }
 (function(){
@@ -184,7 +211,7 @@ function qlikGetPrevEsubero(){
     qlikCall("qlikLatest",{mode:"Consuntivo",year:p.y,month:p.m,want:["BDG"]},function(r){
       if(r&&r.found&&r.datasets&&r.datasets.BDG){fromRun(r);return;}
       if(confirm("L'esubero di "+lbl+" non è disponibile (né in memoria né da una estrazione Qlik).\n\nOK = estrai anche "+lbl+" da Qlik adesso (circa 1 minuto)\nAnnulla = altre opzioni")){
-        QLIK_UI.label="estrazione di "+lbl+" (esubero)";qlikRefreshPanel();
+        QLIK_UI.sub="Estrazione di "+lbl+" per l'esubero…";QLIK_UI.stepT0=Date.now();qlikRefreshPanel();
         qlikCall("qlikExtract",{mode:"Consuntivo",year:p.y,month:p.m,want:["BDG"]},function(r2){
           if(r2&&r2.ok&&r2.found&&r2.datasets&&r2.datasets.BDG)fromRun(r2);
           else reject((r2&&r2.error)||"Estrazione del mese precedente non riuscita.");
@@ -206,7 +233,9 @@ function qlikApply(r,done){
   var sum={mode:mode,at:r.completedAt,run:r.runName,duration:r.durationSeconds,warnings:(r.warnings||[]).filter(function(w){return !/TrustServerCertificate/.test(w);}),items:[],notes:[]};
   var chain=Promise.resolve(),mn=QLIK_MN[CFG_MONTH];
   function load(label,fn,aoa,fileName,stampKey,rows,detail){
+    qlikImpBegin();
     return qlikRunLoader(fn,qlikAoaToFile(aoa,fileName),stampKey).then(function(res){
+      qlikImpEnd();
       if(res.ok){qlikStampQ(stampKey,q,rows);if(stampKey==="cons_bdg_results"&&IMPORT_STAMPS[stampKey].q)IMPORT_STAMPS[stampKey].q.sub=subOk;}
       sum.items.push({label:label,rows:rows,ok:res.ok,msg:res.msg,detail:detail||""});
     });
@@ -220,7 +249,7 @@ function qlikApply(r,done){
     sum.notes.push("Il target di fatturato non viene da Qlik: resta il file del planning (Carica Excel Target).");
   }else{
     var esInfo=null,bdgParsed=null,subOk=false,pdKeep={};
-    chain=chain.then(function(){if(!ds.BDG)throw "Dataset BDG mancante nell'estrazione.";bdgParsed=qlikParseCsv(ds.BDG.csv);return qlikGetPrevEsubero();}).then(function(es){
+    chain=chain.then(function(){if(!ds.BDG)throw "Dataset BDG mancante nell'estrazione.";bdgParsed=qlikParseCsv(ds.BDG.csv);QLIK_UI.sub="Preparazione BDG — esubero del mese precedente";qlikRefreshProgress();return qlikGetPrevEsubero();}).then(function(es){
       esInfo=es;
       // Digital Mobilita': per i negozi con flag «mobility» la % digital arriva dal file «cassa mobile» (caricato dopo il BDG),
       // non da Dss/fatturato. Il BDG sovrascrive pd per tutti i negozi: si conservano i valori gia' presenti (> 0).
@@ -272,7 +301,9 @@ function qlikApplyFcvm(r,done){
   function need(k){if(!ds[k])throw "Dataset "+k+" mancante nell'estrazione.";return ds[k];}
   function load(label,fn,dsKey,fileName,stampKey,detail){
     var d=need(dsKey);
+    qlikImpBegin();
     return qlikRunLoader(fn,qlikAoaToFile(qlikTypedAoa(qlikParseCsv(d.csv)),fileName),stampKey).then(function(res){
+      qlikImpEnd();
       if(res.ok)qlikStampQ(stampKey,q,d.rows);
       sum.items.push({label:label,rows:d.rows,ok:res.ok,msg:res.msg,detail:detail||""});
       return res;
@@ -304,19 +335,79 @@ function qlikEligible(){return (PRIZE_MODE==="mensile"||PRIZE_MODE==="fcvm")&&QL
 function qlikModeName(){var p=MODE==="preventivo"?"Preventivo":"Consuntivo";return PRIZE_MODE==="fcvm"?"FcVm"+p:p;}
 function qlikModeLabel(){var m=qlikModeName();return (m.indexOf("FcVm")===0?"FC+VM ":"")+(m.indexOf("Preventivo")>=0?"PREVENTIVO":"CONSUNTIVO");}
 function qlikPeriodLabel(){var n=QLIK_MN[CFG_MONTH]||"";return n.charAt(0)+n.slice(1).toLowerCase()+" "+CFG_YEAR;}
+// ── barra di avanzamento ───────────────────────────────────────────────
+function qlikProgBegin(mode,extract){
+  QLIK_UI.plan=QLIK_PLAN[mode]||{ext:[],extT:[],imp:[]};QLIK_UI.extract=!!extract;QLIK_UI.phase=extract?"extract":"import";
+  QLIK_UI.t0=Date.now();QLIK_UI.stepT0=QLIK_UI.t0;QLIK_UI.pctMax=0;QLIK_UI.impIdx=extract?-1:0;QLIK_UI.impDone=0;QLIK_UI.sub="";
+  qlikTickStart();
+}
+function qlikImpBegin(){QLIK_UI.impIdx=QLIK_UI.impDone;QLIK_UI.stepT0=Date.now();QLIK_UI.sub="";qlikRefreshProgress();}
+function qlikImpEnd(){QLIK_UI.impDone++;QLIK_UI.stepT0=Date.now();qlikRefreshProgress();}
+// Modello della barra: fasi (lettura da Qlik, poi caricamento nell'app), stato di ciascuna e percentuale.
+// La fase attiva conta in modo asintotico (durata tipica) cosi' la barra avanza anche durante i passi lunghi.
+function qlikProgressModel(now){
+  var U=QLIK_UI,p=U.plan||{ext:[],extT:[],imp:[]};now=now||Date.now();
+  var nExt=U.extract?p.ext.length:0,nImp=p.imp.length,total=(nExt+nImp)||1,units=0,ext=[],imp=[],cur="",hint="";
+  var el=Math.max(0,(now-U.stepT0)/1000);
+  if(U.extract){
+    var act=U.phase==="extract"?Math.max(1,U.step||1):nExt+1;
+    p.ext.forEach(function(l,i){
+      var n=i+1,t=p.extT[i]||10,st=n<act?"done":(n===act?"active":"pending");
+      ext.push({label:l,state:st});
+      if(st==="done")units+=1;else if(st==="active"){units+=(U.phase==="extract"&&!U.step)?0:Math.min(0.95,1-Math.exp(-el/t));cur="Lettura da Qlik — "+l;hint=(t>=20?"di solito circa "+t+" s":"");}
+    });
+    if(U.phase==="extract"&&!U.step){cur="Avvio dell'estrattore e connessione a Qlik…";hint="";}
+  }
+  p.imp.forEach(function(l,i){
+    var st=i<U.impDone?"done":(U.phase==="import"&&i===U.impIdx?"active":"pending");
+    imp.push({label:l,state:st});
+    if(st==="done")units+=1;else if(st==="active"){units+=Math.min(0.9,1-Math.exp(-el/1.5));cur="Caricamento nell'app — "+l;}
+  });
+  if(U.phase==="import"&&U.sub)cur=U.sub;
+  if(U.phase==="import"&&!cur)cur=U.extract?"Controllo dei dati estratti…":"Ricerca dell'ultima estrazione…";
+  var pct=Math.min(99,Math.round(units/total*100));U.pctMax=Math.max(U.pctMax||0,pct); // la barra non torna mai indietro
+  return {pct:U.pctMax,ext:ext,imp:imp,now:cur,hint:hint,elapsed:Math.round((now-U.t0)/1000),secsInStep:Math.round(el),extract:U.extract};
+}
+function qlikProgressHtml(){
+  var m=qlikProgressModel(),mmss=function(s){return ("0"+Math.floor(s/60)).slice(-2)+":"+("0"+(s%60)).slice(-2);};
+  var chip=function(c){var ic=c.state==="done"?'<span style="color:#2d7a3a;font-weight:700">✓</span>':(c.state==="active"?'<span class="qk-spin"></span>':'<span style="color:#cfc9bf">○</span>');return '<span class="qk-chip '+c.state+'">'+ic+' '+esc(c.label)+'</span>';};
+  var h='<div class="qk-card">';
+  h+='<div style="display:flex;align-items:center;gap:12px;margin-bottom:8px"><b style="font-size:11px;color:#2c2925">⚡ '+(m.extract?'Importazione da Qlik':'Importazione ultima estrazione')+' — '+esc(qlikModeLabel()+' '+qlikPeriodLabel())+'</b>';
+  h+='<span style="margin-left:auto;font-size:11px;color:#8a8680;font-variant-numeric:tabular-nums">'+mmss(m.elapsed)+'</span>';
+  h+='<b style="font-size:13px;color:#a07d2c;min-width:38px;text-align:right;font-variant-numeric:tabular-nums">'+m.pct+'%</b>';
+  h+='<button class="exp-btn btn-red" style="padding:3px 12px;font-size:10px" onclick="qlikCancel()">Annulla</button></div>';
+  h+='<div class="qk-bar"><div class="qk-fill" style="width:'+m.pct+'%"></div></div>';
+  h+='<div style="margin:9px 0 8px;font-size:11px;color:#4e4b48"><span class="qk-spin"></span> <b>'+esc(m.now)+'</b> <span style="color:#8a8680">· '+m.secsInStep+' s'+(m.hint?' ('+esc(m.hint)+')':'')+'</span></div>';
+  h+='<div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center">';
+  if(m.extract&&m.ext.length)h+='<div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center"><span style="font-size:9px;font-weight:700;color:#a09a92;text-transform:uppercase;letter-spacing:.8px;margin-right:2px">Lettura da Qlik</span>'+m.ext.map(chip).join('')+'</div>';
+  if(m.imp.length)h+='<div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center"><span style="font-size:9px;font-weight:700;color:#a09a92;text-transform:uppercase;letter-spacing:.8px;margin-right:2px">Caricamento nell\'app</span>'+m.imp.map(chip).join('')+'</div>';
+  h+='</div></div>';
+  return h;
+}
+function qlikRefreshProgress(){try{var el=document.getElementById("qlikProgress");if(el)el.innerHTML=QLIK_UI.busy?qlikProgressHtml():"";}catch(e){}}
+function qlikTickStart(){
+  if(window._qlikTick)return;
+  window._qlikTick=setInterval(function(){
+    if(!QLIK_UI.busy){clearInterval(window._qlikTick);window._qlikTick=null;qlikRefreshPanel();return;}
+    qlikRefreshProgress();
+  },400);
+}
 function qlikStart(extract){
   if(QLIK_UI.busy)return;
   if(!qlikEligible()){alert("L'estrazione Qlik è disponibile (in test) solo per i Premi mensili e FC+VM — Internazionale.");return;}
   var mode=qlikModeName();
   QLIK_UI.busy=true;QLIK_UI.error="";QLIK_UI.step=0;QLIK_UI.total=0;QLIK_UI.label=extract?"avvio estrattore…":"ricerca ultima estrazione…";
+  qlikProgBegin(mode,extract);
   qlikRefreshPanel();
   function end(err,sum){
-    QLIK_UI.busy=false;
+    QLIK_UI.busy=false;QLIK_UI.phase=null;QLIK_UI.sub="";
     if(err)QLIK_UI.error=err;else{QLIK_UI.error="";QLIK_UI.last=sum;}
     qlikRefreshPanel();try{rSources();}catch(e){}
   }
   qlikCall(extract?"qlikExtract":"qlikLatest",{mode:mode,year:CFG_YEAR,month:CFG_MONTH},function(r){
     if(!r||!r.ok||!r.found){end((r&&r.error)||"Nessuna estrazione "+mode+" completata trovata per "+qlikPeriodLabel()+". Usare «Scarica da Qlik».");return;}
+    QLIK_UI.phase="import";QLIK_UI.stepT0=Date.now();QLIK_UI.impIdx=0;QLIK_UI.impDone=0;QLIK_UI.sub="";
+    qlikRefreshPanel();
     qlikApply(r,end);
   });
 }
@@ -363,8 +454,8 @@ function qlikPanelHtml(){
   h+='<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">';
   h+='<button class="exp-btn btn-amber" '+(dis?'disabled style="opacity:.5;cursor:not-allowed"':'')+' onclick="qlikStart(true)" title="Lancia l\'estrattore Qlik per il mese configurato (consuntivo circa 1 minuto)">⚡ Scarica da Qlik — '+esc(lbl)+'</button>';
   h+='<button class="exp-btn" '+(dis?'disabled style="opacity:.5;cursor:not-allowed"':'')+' onclick="qlikStart(false)" title="Importa l\'ultima estrazione già completata per questo mese, senza interrogare Qlik">&#128194; Importa ultima estrazione</button>';
-  if(QLIK_UI.busy)h+='<button class="exp-btn btn-red" onclick="qlikCancel()">Annulla</button><span style="font-size:10px;color:#6b6560">'+(QLIK_UI.total?'Fase '+QLIK_UI.step+'/'+QLIK_UI.total+' — ':'')+esc(QLIK_UI.label||"in corso…")+'</span>';
   h+='</div>';
+  h+='<div id="qlikProgress">'+(QLIK_UI.busy?qlikProgressHtml():'')+'</div>';
   if(QLIK_UI.error)h+='<div style="margin-top:8px;padding:8px;background:#fef6f0;border:1px solid #f8d7da;border-radius:5px;font-size:10px;color:#a32d2d">'+esc(QLIK_UI.error)+'</div>';
   var L=QLIK_UI.last;
   if(L){

@@ -329,3 +329,62 @@ test("Digital Mobilita': l'import BDG da Qlik non sovrascrive la % digital dei n
   assert.strictEqual(app.run('D.c["1104"].sc'), Math.round(312815.33523208537));   // il resto del BDG si importa normalmente
   assert.ok(res.s.notes.some(n => /Digital Mobilità: mantenuta/.test(n)));
 });
+
+test("barra di avanzamento: fasi, stati e percentuale in estrazione, import e senza estrazione", () => {
+  const app = loadBundle();
+  app.run(`PRIZE_MODE="mensile";MODE="consuntivo";REGION="international";CFG_YEAR=2026;CFG_MONTH=11;`);
+  const M = (now) => JSON.parse(app.run(`JSON.stringify(qlikProgressModel(${now}))`));
+  // prima del primo messaggio dell'estrattore: 0%, e la barra non scende mai
+  app.run(`QLIK_UI.busy=true;qlikProgBegin("Consuntivo",true);QLIK_UI.t0=500000;QLIK_UI.stepT0=500000;`);
+  assert.strictEqual(M(520000).pct, 0);
+  app.run(`QLIK_UI.step=1;QLIK_UI.stepT0=520000;`);
+  assert.ok(M(520100).pct >= 0);
+  app.run(`QLIK_UI.pctMax=40;`);
+  assert.strictEqual(M(520200).pct, 40);                       // monotona: non torna indietro
+  // estrazione: terzo passo (BDG) in corso da 10 s
+  app.run(`QLIK_UI.busy=true;qlikProgBegin("Consuntivo",true);QLIK_UI.step=3;QLIK_UI.total=4;QLIK_UI.t0=1000000;QLIK_UI.stepT0=1000000;`);
+  let m = M(1010000);
+  assert.deepStrictEqual(m.ext.map(x => x.state), ["done", "done", "active", "pending"]);
+  assert.deepStrictEqual(m.imp.map(x => x.state), ["pending", "pending", "pending"]);
+  assert.match(m.now, /^Lettura da Qlik — BDG/);
+  assert.match(m.hint, /45 s/);
+  assert.ok(m.pct > 28 && m.pct < 36, "pct=" + m.pct);       // (2 passi + ~0,2) / 7
+  assert.strictEqual(m.elapsed, 10);
+  // piu' tempo nello stesso passo: la percentuale cresce ma non supera il passo successivo
+  assert.ok(M(1090000).pct > m.pct && M(1090000).pct < 57);
+  // import: primo caricamento fatto, secondo in corso
+  app.run(`QLIK_UI.phase="import";QLIK_UI.impDone=1;QLIK_UI.impIdx=1;QLIK_UI.stepT0=2000000;`);
+  m = M(2000500);
+  assert.deepStrictEqual(m.ext.map(x => x.state), ["done", "done", "done", "done"]);
+  assert.deepStrictEqual(m.imp.map(x => x.state), ["done", "active", "pending"]);
+  assert.match(m.now, /^Caricamento nell'app — SAS Store/);
+  assert.ok(m.pct >= 70 && m.pct < 99);
+  // messaggio di preparazione (esubero del mese precedente) ha la precedenza
+  app.run(`QLIK_UI.sub="Preparazione BDG — esubero del mese precedente";`);
+  assert.strictEqual(M(2000500).now, "Preparazione BDG — esubero del mese precedente");
+  // «Importa ultima estrazione»: nessuna fase di lettura da Qlik
+  app.run(`PRIZE_MODE="fcvm";QLIK_UI.sub="";QLIK_UI.busy=true;qlikProgBegin("FcVmConsuntivo",false);`);
+  m = M(Date.now());
+  assert.strictEqual(m.extract, false);
+  assert.deepStrictEqual(m.imp.map(x => x.label), ["Risultati", "SAS Negozi", "SAS Area", "Mese precedente"]);
+  assert.deepStrictEqual(m.imp.map(x => x.state), ["active", "pending", "pending", "pending"]);
+  // html: percentuale, tempo, chip e pulsante annulla
+  const h = app.run("qlikProgressHtml()");
+  assert.match(h, /Importazione ultima estrazione/);
+  assert.match(h, /FC\+VM CONSUNTIVO Novembre 2026/);
+  assert.match(h, /qk-chip active/);
+  assert.match(h, /qlikCancel\(\)/);
+  assert.doesNotMatch(h, /Lettura da Qlik<\/span>/);
+});
+
+test("barra di avanzamento: nel pannello solo mentre c'e' un lavoro in corso", () => {
+  const app = loadBundle();
+  app.run(`PRIZE_MODE="mensile";MODE="consuntivo";REGION="international";CFG_YEAR=2026;CFG_MONTH=11;QLIK_HOST={status:"ok",info:{engineFound:true,qlikCredential:true,sqlCredential:true,qlikExpiry:""}};`);
+  assert.doesNotMatch(app.run("qlikPanelHtml()"), /qk-card/);
+  app.run(`QLIK_UI.busy=true;qlikProgBegin("Consuntivo",true);`);
+  const h = app.run("qlikPanelHtml()");
+  assert.match(h, /id="qlikProgress"/);
+  assert.match(h, /qk-card/);
+  assert.match(h, /disabled/);                                  // i due bottoni restano disabilitati
+  assert.match(h, /Avvio dell'estrattore e connessione a Qlik/); // prima del primo messaggio dell'estrattore
+});
