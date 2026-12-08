@@ -415,6 +415,7 @@ header{background:linear-gradient(135deg,#0f0f1e,#1a1a2e);color:#fff;padding:14p
   <button class="tab-btn" data-tab="whatif" onclick="switchTab('whatif')">🔮 What-if</button>
   <button class="tab-btn" data-tab="alert" onclick="switchTab('alert')">🚨 Alert</button>
   <button class="tab-btn" data-tab="cmp" onclick="switchTab('cmp')">⚖️ Confronta</button>
+  <button class="tab-btn" data-tab="snap" onclick="switchTab('snap')" title="Preventivo vs Consuntivo e storico per dipendente, dagli snapshot salvati dall'app">📸 Snapshot<span id="snapCnt"></span></button>
   <button class="tab-btn" data-tab="asst" onclick="switchTab('asst')">🤖 Lament1</button>
   <button class="tab-btn" data-tab="gloss" onclick="switchTab('gloss')">📖 Glossario</button>
   <button class="tab-btn" onclick="ckpOpen()" title="Cerca dipendenti, negozi e azioni ovunque (scorciatoia: Ctrl+K)">🔍 Cerca <span style="font-size:9px;opacity:.6;border:1px solid currentColor;border-radius:4px;padding:0 3px;vertical-align:1px">Ctrl K</span></button>
@@ -479,6 +480,13 @@ header{background:linear-gradient(135deg,#0f0f1e,#1a1a2e);color:#fff;padding:14p
       <button class="btn-expand" onclick="expandCard('vs','Massimale erogabile vs Premio erogato per negozio (€)')" title="Espandi"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M1 6V1h5M10 1h5v5M15 10v5h-5M6 15H1v-5"/></svg></button>
     </div>
     <div class="cw tall"><canvas id="cVs"></canvas></div>
+  </div>
+  <div class="cc full">
+    <div class="cc-head">
+      <div class="cc-title">Massimale erogabile vs Premio erogato per Field Coach (€) <span class="info-tip" data-tip="Raggruppa i dipendenti per il Field Coach assegnato al loro negozio (mappa negozi↔FC/VM della TESTATA INCENTIVI FC+VM). I negozi senza FC in mappa (es. Italia se non hai caricato la TESTATA Italia nel tab SAS→Fatturato) finiscono in «Non assegnato». Rispetta i filtri della Dashboard.">i</span></div>
+      <button class="btn-expand" onclick="expandCard('fc','Massimale erogabile vs Premio erogato per Field Coach (€)')" title="Espandi"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1 6V1h5M10 1h5v5M15 10v5h-5M6 15H1v-5"/></svg></button>
+    </div>
+    <div class="cw tall"><canvas id="cFc"></canvas></div>
   </div>
   <div class="cc">
     <div class="cc-head">
@@ -1256,6 +1264,10 @@ header{background:linear-gradient(135deg,#0f0f1e,#1a1a2e);color:#fff;padding:14p
   </div>
 
   <div class="gloss-sec">
+   <h3>📸 Tab Snapshot</h3>
+   <div class="gloss-row"><div class="gloss-term">Da dove vengono i dati</div><div class="gloss-def">Dai file <b>snapshot_*.json</b> che l'app salva da sola ad ogni «Salva Tutti i PDF» (cartella <code>%LOCALAPPDATA%\BoggiIncentivi\snapshots</code>). Si trascinano qui o si caricano col pulsante; restano memorizzati come le altre fonti. Per ogni regione, tipo premio, modalità e periodo vale <b>l'ultimo</b> snapshot salvato.</div></div>
+   <div class="gloss-row"><div class="gloss-term">Prev vs Cons</div><div class="gloss-def">Confronta per periodo il preventivo con il consuntivo. Attenzione: il <b>preventivo dell'app è il premio massimo</b> (tutti i target al 100%), non una previsione: il rapporto «Consuntivo in % del preventivo» misura quanto del massimo è stato raggiunto. Totali e differenze sono in EUR; i premi sospesi contano 0; il rapporto è calcolato solo sui dipendenti presenti in entrambi gli snapshot.</div></div>
+   <div class="gloss-row"><div class="gloss-term">Storico dipendente</div><div class="gloss-def">Matrice dipendente × periodi (consuntivo o preventivo) con la variazione % rispetto al periodo precedente in cui la persona era presente.</div></div>
    <h3>🤖 Tab Assistente</h3>
    <div class="gloss-row"><div class="gloss-term">Cos'è</div><div class="gloss-def">Interfaccia in linguaggio naturale (rule-based, tutto in locale): riconosce dipendente, periodo, mese e intento dalla domanda, poi esegue le analisi sui dati reali. Nessun dato esce dal PC.</div></div>
    <div class="gloss-row"><div class="gloss-term">Cosa puoi chiedere</div><div class="gloss-def">Verifica lamentele (premi bassi/alti), confronto coi pari o col negozio, andamento, classifica/posizione, scomposizione del premio, spiegazione di un mese, impatto malattia, evoluzione anno su anno, confronto fra periodi, previsione del prossimo semestre, consigli e simulazioni.</div></div>
@@ -1325,6 +1337,31 @@ header{background:linear-gradient(135deg,#0f0f1e,#1a1a2e);color:#fff;padding:14p
 </div><!-- end #tabCmp -->
 
 <!-- ═══════════ ASSISTENTE TAB ═══════════ -->
+<div id="tabSnap" style="display:none" ondragover="event.preventDefault()" ondrop="event.preventDefault();snapLoadFiles(event.dataTransfer.files)">
+  <div class="yoy-filters">
+    <div class="fg"><label>Snapshot dell'app</label>
+      <button class="btn-up" onclick="document.getElementById('snapFi').click()">Carica snapshot (.json)</button>
+      <input type="file" id="snapFi" accept=".json" multiple style="display:none" onchange="snapLoadFiles(this.files);this.value=''"></div>
+    <div class="fg"><label>Vista</label>
+      <div class="l4l-toggle" style="display:flex">
+        <button class="l4l-btn active" id="snv-pc" style="flex:1" onclick="snapSetView('pc')">Prev vs Cons</button>
+        <button class="l4l-btn" id="snv-hist" style="flex:1" onclick="snapSetView('hist')">Storico dipendente</button>
+      </div></div>
+    <div id="snapFilters" style="display:contents">
+      <div class="fg"><label>Regione</label><select id="snRegion" onchange="snapSel.region=this.value;snapRender()" style="padding:5px 8px;border:1px solid #dde1ea;border-radius:6px;font-size:11px;background:#fff;color:#222"></select></div>
+      <div class="fg"><label>Tipo premio</label><select id="snPrize" onchange="snapSel.prize=this.value;snapRender()" style="padding:5px 8px;border:1px solid #dde1ea;border-radius:6px;font-size:11px;background:#fff;color:#222"></select></div>
+      <div class="fg sn-pc-only"><label>Periodo</label><select id="snPeriod" onchange="snapSel.period=this.value;snapRender()" style="padding:5px 8px;border:1px solid #dde1ea;border-radius:6px;font-size:11px;background:#fff;color:#222"></select></div>
+      <div class="fg sn-hist-only" style="display:none"><label>Base</label><select id="snBase" onchange="snapSel.base=this.value;snapRender()" style="padding:5px 8px;border:1px solid #dde1ea;border-radius:6px;font-size:11px;background:#fff;color:#222"><option value="consuntivo">Consuntivo</option><option value="preventivo">Preventivo</option></select></div>
+      <div class="fg"><label>Cerca</label><input type="text" id="snQ" placeholder="Matricola, cognome, nome…" oninput="snapApplyFilter()"></div>
+      <div class="fg sn-pc-only"><label>Mostra</label><select id="snDelta" onchange="snapApplyFilter()" style="padding:5px 8px;border:1px solid #dde1ea;border-radius:6px;font-size:11px;background:#fff;color:#222"><option value="all">Tutti</option><option value="diff">Solo con differenza</option><option value="pos">Solo Δ positivi</option><option value="neg">Solo Δ negativi</option><option value="big">|Δ %| ≥ 20%</option><option value="one">Presenti in un solo snapshot</option></select></div>
+      <div class="fg sn-pc-only"><label>Ordina per</label><select id="snSort" onchange="snapApplyFilter()" style="padding:5px 8px;border:1px solid #dde1ea;border-radius:6px;font-size:11px;background:#fff;color:#222"><option value="name">Cognome</option><option value="de">|Δ €| maggiore</option><option value="dp">|Δ %| maggiore</option></select></div>
+    </div>
+    <button class="btn-exp" onclick="snapExport()" title="Esporta la vista corrente in Excel">📊 Export Excel</button>
+  </div>
+  <div id="snapChips" class="chips" style="margin:6px 28px 0"></div>
+  <div id="snapBody" style="padding:0 28px 28px"></div>
+</div><!-- end #tabSnap -->
+
 <div id="tabAsst" style="display:none">
   <div style="margin:4px 28px 10px;font-size:12px;color:#666;line-height:1.5">🤖 Fai una domanda in <b>linguaggio naturale</b>: l'assistente capisce, recupera i dati esatti dalle funzioni della dashboard e risponde con testo, <b>KPI card</b> e <b>grafici</b>. I numeri vengono <b>sempre</b> dai calcoli, mai inventati. Con l'<b>Agente AI</b> attivo le risposte sono molto più ricche; spento, resta l'assistente base locale.</div>
   <!-- Pannello Agente AI (tool-use via proxy) -->
@@ -1502,6 +1539,8 @@ function rateLabel(e){return (ENTE_CAMBI[e]&&ENTE_CAMBI[e].valuta)||enteNazione(
 // ─── STATE ───────────────────────────────────────────────────
 let allData=[], filteredRaw=[], filteredAgg=[];
 let fileMap={}, charts={}, openRow=null, sCol='cognome', sDir=1;
+let snapFiles={}; // fname -> snapshot compattato (tab Snapshot): vedi snapHandle
+let snapSel={view:'pc',region:'',prize:'',period:'',base:'consuntivo'};
 
 // ─── DUPLICATE-SAFE SHEET READER ─────────────────────────────
 function sheetToObj(ws){
@@ -1752,7 +1791,7 @@ function rebuild(){
   } else {
     warn.style.display='none';
   }
-  if(allData.length||Object.keys(sasFiles).length) idbAutoSave(); else idbClearSession(); // sasFiles: non svuotare i JSON SAS se resta solo lo storico xlsx a zero
+  if(allData.length||Object.keys(sasFiles).length||Object.keys(snapFiles).length) idbAutoSave(); else idbClearSession(); // sasFiles: non svuotare i JSON SAS se resta solo lo storico xlsx a zero
 }
 
 // ─── DIFF IMPORT: cosa è cambiato rispetto al caricamento precedente ───
@@ -1800,7 +1839,7 @@ let _idbT=null;
 // storeAssignOverrideFiles va persistito per intero (fname -> mappa) così più override (es. TESTATA
 // Italia + International) sopravvivono entrambi al reload — il default statico STORE_ASSIGN_STATIC
 // non va mai persistito (si riottiene da solo ad ogni caricamento pagina, è già nel codice).
-function idbAutoSave(){clearTimeout(_idbT);_idbT=setTimeout(async()=>{try{const db=await idbOpen();db.transaction(IDB_STORE,'readwrite').objectStore(IDB_STORE).put({rows:rowsAsPaid(allData),savedAt:new Date().toISOString(),sasFiles:(typeof sasFiles!=='undefined'?sasFiles:{}),storeAssignOverrideFiles:(typeof storeAssignOverrideFiles!=='undefined'?storeAssignOverrideFiles:{})},'current');}catch(e){console.warn('IDB save fallito',e);}},1500);}
+function idbAutoSave(){clearTimeout(_idbT);_idbT=setTimeout(async()=>{try{const db=await idbOpen();db.transaction(IDB_STORE,'readwrite').objectStore(IDB_STORE).put({rows:rowsAsPaid(allData),savedAt:new Date().toISOString(),sasFiles:(typeof sasFiles!=='undefined'?sasFiles:{}),snapFiles:(typeof snapFiles!=='undefined'?snapFiles:{}),storeAssignOverrideFiles:(typeof storeAssignOverrideFiles!=='undefined'?storeAssignOverrideFiles:{})},'current');}catch(e){console.warn('IDB save fallito',e);}},1500);}
 async function idbLoadSession(){try{const db=await idbOpen();return await new Promise(res=>{const r=db.transaction(IDB_STORE,'readonly').objectStore(IDB_STORE).get('current');r.onsuccess=()=>res(r.result||null);r.onerror=()=>res(null);});}catch(e){return null;}}
 async function idbClearSession(){try{const db=await idbOpen();db.transaction(IDB_STORE,'readwrite').objectStore(IDB_STORE).delete('current');}catch(e){}}
 async function tryRestoreSession(){
@@ -1829,6 +1868,9 @@ async function tryRestoreSasSession(){
     let restored=false;
     if(s&&s.sasFiles&&Object.keys(s.sasFiles).length){
       sasFiles=s.sasFiles;sasPopulateMonths();restored=true;
+    }
+    if(s&&s.snapFiles&&Object.keys(s.snapFiles).length){
+      snapFiles=s.snapFiles;snapAfterChange();restored=true;
     }
     if(s&&s.storeAssignOverrideFiles&&Object.keys(s.storeAssignOverrideFiles).length){
       storeAssignOverrideFiles=s.storeAssignOverrideFiles;
@@ -2522,7 +2564,32 @@ function dc(k){if(charts[k]){charts[k].destroy();delete charts[k];}}
 function cx(id){return document.getElementById(id).getContext('2d');}
 function avg(a){return a.length?a.reduce((s,v)=>s+v,0)/a.length:0;}
 
-function renderCharts(){rcVs();rcAch();rcDist();rcTrend();rcComp();rcInc();}
+// Per Field Coach: il FC è quello assegnato al negozio nella mappa storeAssignMap (un negozio ha un solo FC).
+function _fcOfStore(store){
+  const sid=_storeId(store);const a=sid&&storeAssignMap[String(sid)];
+  const fc=a&&(Array.isArray(a.fc)?a.fc[0]:a.fc);
+  return fc?String(fc):'Non assegnato';
+}
+function buildFcCfg(){
+  const by={};
+  filteredAgg.forEach(r=>{
+    const k=_fcOfStore(r.store);const o=by[k]||(by[k]={max:0,er:0,n:0,st:new Set()});
+    o.max+=r.massimale;o.er+=r.erogato;o.n++;o.st.add(r.store);
+  });
+  const labs=Object.keys(by).sort((a,b)=>by[b].er-by[a].er);
+  if(!labs.length)return null;
+  return{type:'bar',data:{labels:labs,datasets:[
+    {label:'Massimale erogabile (€)',data:labs.map(l=>Math.round(by[l].max)),backgroundColor:'#e0e7ff',borderColor:'#4f46e5',borderWidth:1.5,borderRadius:4},
+    {label:'Premio erogato (€)',data:labs.map(l=>Math.round(by[l].er)),backgroundColor:'#4f46e5',borderRadius:4},
+  ]},options:{responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{position:'top',labels:{font:{size:10},boxWidth:10}},
+             tooltip:{callbacks:{label:c=>`${c.dataset.label}: € ${Math.round(c.raw).toLocaleString('it-IT')}`,
+               afterBody:items=>{const o=by[items[0].label];return o?[`Achievement: ${o.max>0?(o.er/o.max*100).toFixed(1):'—'}%`,`${o.st.size} negozi · ${o.n} righe dipendente`]:[];}}}},
+    scales:{y:{beginAtZero:true,ticks:{callback:fmtK}},
+            x:{ticks:{maxRotation:45,font:{size:9}}}}}};
+}
+function rcFc(){dc('fc');const cfg=buildFcCfg();if(cfg)charts['fc']=new Chart(cx('cFc'),cfg);}
+function renderCharts(){rcVs();rcFc();rcAch();rcDist();rcTrend();rcComp();rcInc();}
 
 // ── Config builders (return fresh Chart.js config from current filtered data) ──
 function buildVsCfg(){
@@ -2635,7 +2702,7 @@ function buildIncCfg(){
   };
 }
 
-const CFG_BUILDERS={vs:buildVsCfg,ach:buildAchCfg,dist:buildDistCfg,trend:buildTrendCfg,comp:buildCompCfg,inc:buildIncCfg};
+const CFG_BUILDERS={vs:buildVsCfg,fc:buildFcCfg,ach:buildAchCfg,dist:buildDistCfg,trend:buildTrendCfg,comp:buildCompCfg,inc:buildIncCfg};
 
 function rcVs(){dc('vs');charts['vs']=new Chart(cx('cVs'),buildVsCfg());}
 function rcAch(){dc('ach');charts['ach']=new Chart(cx('cAch'),buildAchCfg());}
@@ -2942,7 +3009,7 @@ function saveSession(){
   // sasFiles (JSON del tab SAS → Fatturato) è un dataset indipendente da allData, prima non
   // veniva incluso nel salvataggio: chi ricaricava la sessione (o la condivideva con un collega)
   // si ritrovava il tab SAS → Fatturato vuoto anche se i dati erano già stati caricati in precedenza.
-  const session={version:'3.3',savedAt:new Date().toISOString(),fileNames:Object.keys(fileMap),rows:rowsAsPaid(allData),sasFiles:(typeof sasFiles!=='undefined'?sasFiles:{})};
+  const session={version:'3.3',savedAt:new Date().toISOString(),fileNames:Object.keys(fileMap),rows:rowsAsPaid(allData),sasFiles:(typeof sasFiles!=='undefined'?sasFiles:{}),snapFiles:(typeof snapFiles!=='undefined'?snapFiles:{})};
   const blob=new Blob([JSON.stringify(session)],{type:'application/json'});
   const url=URL.createObjectURL(blob);
   const a=document.createElement('a');
@@ -2958,7 +3025,10 @@ function loadSessionFile(f){
   rd.onload=e=>{
     try{
       const s=JSON.parse(e.target.result);
+      // Un snapshot_*.json dell'app (trascinato qui o scelto da «Carica sessione») va al tab Snapshot
+      if(isSnapshotJson(s)){snapHandle(f.name,s);snapAfterChange();return;}
       if(!s.rows||!Array.isArray(s.rows)) throw new Error('Formato sessione non valido');
+      if(s.snapFiles&&Object.keys(s.snapFiles).length){snapFiles=Object.assign({},snapFiles,s.snapFiles);snapAfterChange();}
       // backfill fields added after v3.0
       const compKeys=Object.fromEntries(COMP.map(c=>[c.k,0]));
       s.rows.forEach(r=>{
@@ -3004,6 +3074,7 @@ function switchTab(tab){
   document.getElementById('tabWhatif').style.display=tab==='whatif'?'':'none';
   document.getElementById('tabAlert').style.display=tab==='alert'?'':'none';
   document.getElementById('tabCmp').style.display=tab==='cmp'?'':'none';
+  document.getElementById('tabSnap').style.display=tab==='snap'?'':'none';
   document.getElementById('tabAsst').style.display=tab==='asst'?'':'none';
   document.getElementById('tabGloss').style.display=tab==='gloss'?'':'none';
   document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
@@ -3012,6 +3083,7 @@ function switchTab(tab){
   if(tab==='whatif'&&allData.length){popWhatifFilters();renderWhatif();}
   if(tab==='alert'&&allData.length){popAlertFilters();renderAlert();}
   if(tab==='cmp'&&allData.length){popCmpFilters();renderCmp();}
+  if(tab==='snap'){try{snapRender();}catch(e){console.error(e);}}
   if(tab==='asst'){asstInit();}
   if(tab==='sas'){try{renderSas();}catch(e){}}
   if(tab!=='yoy'){try{hashUpdate(tab);}catch(e){}} // su yoy ci pensa renderYoy (include i filtri)
@@ -5259,6 +5331,7 @@ function sasHandleFiles(fileList){
       rd.onload=e=>{
         let json;
         try{json=JSON.parse(e.target.result);}catch(err){alert('File "'+f.name+'" non è un JSON valido: '+err.message);return;}
+        if(isSnapshotJson(json)){snapHandle(f.name,json);snapAfterChange();return;}
         const kind=json.meta&&json.meta.kind;
         if(kind!=='negozi'&&kind!=='fcvm'){alert('File "'+f.name+'": campo meta.kind non riconosciuto (atteso "negozi" o "fcvm").');return;}
         if(!Array.isArray(json.rows)||!json.rows.length){alert('File "'+f.name+'": nessuna riga in "rows".');return;}
@@ -6249,7 +6322,7 @@ function ckpFilter(q){
   if(empHits.length){rows.push({h:'Dipendenti'});empHits.forEach(e=>rows.push({t:e.n,sub:(e.job?e.job+' · ':'')+e.store,go:()=>{switchTab('cmp');cmpSelectSubj(e.n);},alts:[{label:'Chiedi a Lament1',go:()=>_ckpAskAg('Come va '+e.n+'? Analisi completa vs pari ruolo')},{label:'📌 Fissa',go:()=>pinEmp(e.n)}]}));}
   const stHits=[...stores].filter(s=>match(s)).sort().slice(0,5);
   if(stHits.length){rows.push({h:'Negozi'});stHits.forEach(s=>rows.push({t:s,sub:'riepilogo negozio',go:()=>_ckpAskAg('Riepilogo del negozio '+s+' negli ultimi 12 mesi')}));}
-  const TABS=[['dash','Dashboard'],['yoy','Anno su Anno'],['sal','Stipendi'],['whatif','What-if'],['alert','Alert'],['cmp','Confronta'],['asst','Lament1'],['gloss','Glossario']];
+  const TABS=[['dash','Dashboard'],['yoy','Anno su Anno'],['sal','Stipendi'],['whatif','What-if'],['alert','Alert'],['cmp','Confronta'],['snap','Snapshot'],['asst','Lament1'],['gloss','Glossario']];
   const acts=TABS.filter(t=>!q||match('vai a '+t[1])).map(t=>({t:'Vai a '+t[1],sub:'tab',go:()=>switchTab(t[0])}));
   acts.push(...[{t:'Report sintetico (stampa/PDF)',sub:'Lament1',go:()=>asstReport()},{t:'Nuova conversazione Lament1',sub:'Lament1',go:()=>{switchTab('asst');asstReset();}}].filter(a=>!q||match(a.t)));
   if(acts.length){rows.push({h:'Azioni'});rows.push(...acts.slice(0,q?6:4));}
@@ -6949,6 +7022,260 @@ function renderSal(){
   rcSal('naz_pct',buildSalNazPct,rows);
   rcSal('ndip',buildSalNdip,rows);
   renderSalTable(rows);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// TAB SNAPSHOT — Preventivo vs Consuntivo + Storico dipendente
+// Fonte: gli snapshot_*.json che l'app BoggiIncentivi salva da sola in
+// %LOCALAPPDATA%\BoggiIncentivi\snapshots ad ogni "Salva Tutti i PDF".
+// (Prima erano i tab "Confronto" e "Storico" dell'app; qui si leggono senza l'app.)
+// Regole: per ogni (regione, tipo premio, modalità, periodo) vale l'ULTIMO snapshot salvato;
+// i premi sospesi (ps) contano 0 perché non vengono pagati; tutti i confronti tra dipendenti
+// e periodi sono fatti sull'importo convertito in EUR (tl_eur), la valuta locale è solo informativa.
+// ═══════════════════════════════════════════════════════════════════════════
+const SN_PRIZE={mensile:'Mensile',fcvm:'FC+VM',seasonal:'Seasonal'};
+const SN_REG={international:'Internazionale',italia:'Italia'};
+const _snEsc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+const _snFmtLoc=(v,cu)=>(cu&&cu!=='EUR')?(Math.round(v).toLocaleString('it-IT')+' '+cu):('€ '+Math.round(v).toLocaleString('it-IT'));
+function isSnapshotJson(s){return !!(s&&typeof s==='object'&&!Array.isArray(s)&&Array.isArray(s.employees)&&s.mode&&s.schema_version!=null);}
+function _snPeriod(s){
+  const p=s.period||{},y=+p.year||0;
+  if(s.prize_mode==='seasonal'){
+    const se=String(p.season||'SEAS');
+    return {label:se+' '+y+(s.season_period==='mid'?' · mid':''),key:y*100+(/FW|AW|WI/i.test(se)?12:6)+(s.season_period==='mid'?0:1)/10};
+  }
+  const m=+p.month||0;
+  return {label:String(m).padStart(2,'0')+'/'+y,key:y*100+m};
+}
+function _snEur(e){
+  if(e.ps)return 0;
+  if(typeof e.tl_eur==='number')return e.tl_eur;
+  if(typeof e.tl==='number'&&typeof e.ex==='number')return e.tl*e.ex;
+  if(typeof e.tl==='number'&&(e.cu==='EUR'||!e.cu))return e.tl;
+  return null; // snapshot molto vecchio senza cambio: non convertibile, mai indovinato
+}
+function snapHandle(fname,s){
+  const per=_snPeriod(s);
+  snapFiles[fname]={fname,saved_at:s.saved_at||'',mode:s.mode==='consuntivo'?'consuntivo':'preventivo',
+    region:s.region||'international',prize:s.prize_mode||'mensile',pLabel:per.label,pKey:per.key,
+    app_version:s.app_version||'',
+    emps:s.employees.map(e=>({m:String(e.m==null?'':e.m),c:e.c||'',n:e.n||'',j:e.j||'',s:e.s||'',cu:e.cu||'EUR',
+      loc:e.ps?0:(typeof e.tl==='number'?e.tl:null),eur:_snEur(e),ps:!!e.ps}))};
+}
+function snapLoadFiles(fileList){
+  const files=[...fileList].filter(f=>/\.json$/i.test(f.name));
+  let pending=files.length,bad=[];
+  if(!pending)return;
+  files.forEach(f=>{
+    const rd=new FileReader();
+    rd.onload=e=>{
+      try{const s=JSON.parse(e.target.result);if(isSnapshotJson(s))snapHandle(f.name,s);else bad.push(f.name);}
+      catch(err){bad.push(f.name);}
+      if(--pending===0){
+        if(bad.length)alert('Non sono snapshot dell\'app (attesi i file snapshot_*.json):\n'+bad.join('\n'));
+        snapAfterChange();
+      }
+    };
+    rd.readAsText(f);
+  });
+}
+function snapAfterChange(){
+  const n=Object.keys(snapFiles).length;
+  const b=document.getElementById('snapCnt');if(b)b.textContent=n?' ('+n+')':'';
+  try{idbAutoSave();}catch(e){}
+  try{if(document.getElementById('tabSnap').style.display!=='none')snapRender();}catch(e){}
+}
+function snapRemove(fname){delete snapFiles[fname];snapAfterChange();snapRender();}
+function snapSetView(v){snapSel.view=v;snapRender();}
+function snapLatest(){
+  const m={};
+  Object.values(snapFiles).forEach(f=>{const k=[f.region,f.prize,f.mode,f.pKey].join('|');if(!m[k]||m[k].saved_at<f.saved_at)m[k]=f;});
+  return Object.values(m);
+}
+function snapRenderChips(){
+  const el=document.getElementById('snapChips');if(!el)return;
+  const names=Object.keys(snapFiles).sort();
+  const used=new Set(snapLatest().map(f=>f.fname));
+  el.innerHTML=!names.length?'':'<details style="width:100%"><summary style="cursor:pointer;font-size:11px;color:#6b7280;padding:2px 0">'+names.length+' file caricati · '+used.size+' usati (per ogni periodo vale l\'ultimo salvato) — clic per vedere/rimuovere</summary><div class="chips">'+names.map(fn=>{const f=snapFiles[fn];
+    return '<div class="chip session" title="'+_snEsc(fn+' · salvato '+(f.saved_at||'?'))+'">📸 <strong>'+_snEsc(f.pLabel)+'</strong> '
+      +'<span style="font-size:9px;font-weight:700">'+(f.mode==='consuntivo'?'CONS':'PREV')+' · '+_snEsc(SN_PRIZE[f.prize]||f.prize)+' · '+_snEsc(SN_REG[f.region]||f.region)+'</span>'
+      +' <small>('+f.emps.length+')</small>'+(used.has(fn)?'':' <small style="color:#b45309" title="Sostituito da uno snapshot più recente dello stesso periodo">(sostituito)</small>')+' <span class="x" onclick="snapRemove(decodeURIComponent(\''+encodeURIComponent(fn)+'\'))">×</span></div>';}).join('')+'</div></details>';
+}
+function _snOpts(sel,items,cur){sel.innerHTML=items.map(([v,l])=>'<option value="'+_snEsc(v)+'"'+(String(v)===String(cur)?' selected':'')+'>'+_snEsc(l)+'</option>').join('');}
+function snapRender(){
+  snapRenderChips();
+  const all=snapLatest(),box=document.getElementById('snapBody'),fl=document.getElementById('snapFilters');
+  document.getElementById('snv-pc').classList.toggle('active',snapSel.view==='pc');
+  document.getElementById('snv-hist').classList.toggle('active',snapSel.view==='hist');
+  if(!all.length){
+    fl.style.display='none';
+    box.innerHTML='<div style="text-align:center;padding:56px 20px;color:#8a8a99;font-size:13px;line-height:1.7">'
+      +'<div style="font-size:34px;margin-bottom:8px">📸</div><b style="color:#444">Nessuno snapshot caricato</b><br>'
+      +'Trascina qui (o carica col pulsante) i file <code>snapshot_*.json</code> che l\'app salva ad ogni «Salva Tutti i PDF»:<br>'
+      +'<code>%LOCALAPPDATA%\\BoggiIncentivi\\snapshots</code><br>'
+      +'Servono sia quelli del <b>preventivo</b> sia quelli del <b>consuntivo</b> per il confronto.</div>';
+    return;
+  }
+  fl.style.display='contents';
+  const regs=[...new Set(all.map(f=>f.region))].sort();
+  if(!regs.includes(snapSel.region))snapSel.region=regs[0];
+  const _po=['mensile','fcvm','seasonal'];
+  const prizes=[...new Set(all.filter(f=>f.region===snapSel.region).map(f=>f.prize))].sort((a,b)=>_po.indexOf(a)-_po.indexOf(b));
+  if(!prizes.includes(snapSel.prize))snapSel.prize=prizes[0];
+  _snOpts(document.getElementById('snRegion'),regs.map(r=>[r,SN_REG[r]||r]),snapSel.region);
+  _snOpts(document.getElementById('snPrize'),prizes.map(p=>[p,SN_PRIZE[p]||p]),snapSel.prize);
+  const set=all.filter(f=>f.region===snapSel.region&&f.prize===snapSel.prize);
+  document.querySelectorAll('.sn-pc-only').forEach(e=>e.style.display=snapSel.view==='pc'?'':'none');
+  document.querySelectorAll('.sn-hist-only').forEach(e=>e.style.display=snapSel.view==='hist'?'':'none');
+  if(snapSel.view==='pc')snapRenderPC(set,box);else snapRenderHist(set,box);
+}
+
+// ── Preventivo vs Consuntivo ────────────────────────────────────────────────
+let _snPcRows=[];
+function snapPcData(set){
+  const byP={};
+  set.forEach(f=>{const p=byP[f.pKey]||(byP[f.pKey]={pKey:f.pKey,pLabel:f.pLabel,prev:null,cons:null});p[f.mode==='consuntivo'?'cons':'prev']=f;});
+  return Object.values(byP).sort((a,b)=>b.pKey-a.pKey);
+}
+function snapRenderPC(set,box){
+  const periods=snapPcData(set);
+  if(!periods.some(p=>p.prev&&p.cons)&&periods.length===0){box.innerHTML='';return;}
+  if(!periods.some(p=>p.pKey==snapSel.period))snapSel.period=(periods.find(p=>p.prev&&p.cons)||periods[0]).pKey;
+  _snOpts(document.getElementById('snPeriod'),periods.map(p=>[p.pKey,p.pLabel+'  ['+(p.prev&&p.cons?'✓':p.prev?'solo P':'solo C')+']']),snapSel.period);
+  const pd=periods.find(p=>p.pKey==snapSel.period),prev=pd.prev,cons=pd.cons;
+  const by={};
+  const add=(f,side)=>f&&f.emps.forEach(e=>{const r=by[e.m]||(by[e.m]={m:e.m,c:e.c,n:e.n,j:e.j,s:e.s,cu:e.cu});r[side]=e;});
+  add(prev,'prev');add(cons,'cons');
+  const rows=Object.values(by);
+  let tP=0,tC=0,nBoth=0,nOP=0,nOC=0,nNoFx=0,tPb=0,tCb=0;
+  rows.forEach(r=>{
+    r.pE=r.prev?r.prev.eur:null;r.cE=r.cons?r.cons.eur:null;
+    if((r.prev&&r.pE===null)||(r.cons&&r.cE===null))nNoFx++;
+    if(r.pE!==null)tP+=r.pE;if(r.cE!==null)tC+=r.cE;
+    if(r.pE!==null&&r.cE!==null){nBoth++;r.dE=r.cE-r.pE;r.dP=r.pE>0?r.dE/r.pE:null;tPb+=r.pE;tCb+=r.cE;}
+    else{r.dE=null;r.dP=null;if(r.pE!==null)nOP++;else if(r.cE!==null)nOC++;}
+  });
+  _snPcRows=rows;
+  const dT=tC-tP,dTp=tP>0?dT/tP:0;
+  // % sul perimetro confrontabile (dipendenti presenti in entrambi): evita di mischiare chi manca da un lato.
+  // NB: il «preventivo» dell'app è il premio MASSIMO (tutti i target al 100%), non una previsione: il rapporto misura il raggiungimento.
+  const col=v=>v>0.5?'#16a34a':(v<-0.5?'#dc2626':'#888');
+  let h='';
+  if(!prev||!cons)h+='<div style="margin:14px 0 0;padding:10px 14px;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;color:#7c2d12;font-size:12px"><b>Manca lo snapshot di '+(!prev?'preventivo':'consuntivo')+'</b> per questo periodo: i totali sono di una sola parte, nessun confronto.</div>';
+  h+='<div class="kpi-row" style="padding-left:0;padding-right:0">'
+    +'<div class="kpi a"><div class="kpi-lbl">Totale preventivo</div><div class="kpi-val">'+fmtEur(tP)+'</div><div class="kpi-sub">'+(prev?prev.emps.length+' dip.':'n.d.')+'</div></div>'
+    +'<div class="kpi g"><div class="kpi-lbl">Totale consuntivo</div><div class="kpi-val">'+fmtEur(tC)+'</div><div class="kpi-sub">'+(cons?cons.emps.length+' dip.':'n.d.')+'</div></div>'
+    +'<div class="kpi" style="border-left-color:'+col(dT)+'"><div class="kpi-lbl">Δ € (cons − prev)</div><div class="kpi-val" style="color:'+col(dT)+'">'+(dT>=0?'+':'')+fmtEur(dT)+'</div><div class="kpi-sub">'+(tP>0?(dTp>=0?'+':'')+(dTp*100).toFixed(1)+'% sul preventivo':'')+'</div></div>'
+    +'<div class="kpi p"><div class="kpi-lbl">Consuntivo in % del preventivo</div><div class="kpi-val">'+(tPb>0?(tCb/tPb*100).toFixed(1)+'%':'—')+'</div><div class="kpi-sub">sui '+nBoth+' dipendenti in entrambi · il preventivo è il premio massimo (target al 100%)</div></div>'
+    +'</div>';
+  if(nOP||nOC||nNoFx)h+='<div style="font-size:11px;color:#8a8a99;margin:10px 0 0">'+nBoth+' dipendenti su entrambi'+(nOP?' · '+nOP+' solo preventivo':'')+(nOC?' · '+nOC+' solo consuntivo':'')+(nNoFx?' · <span style="color:#b45309">'+nNoFx+' senza tasso di cambio (snapshot vecchio): esclusi dai totali</span>':'')+'. I premi sospesi contano 0.</div>';
+  // riepilogo per ruolo
+  const roles={};
+  rows.forEach(r=>{const k=r.j||'—';const o=roles[k]||(roles[k]={n:0,p:0,c:0});
+    if(r.dE!==null){o.n++;o.p+=r.pE;o.c+=r.cE;}});
+  const rk=Object.keys(roles).sort((a,b)=>roles[b].p-roles[a].p);
+  if(rk.length&&nBoth){
+    h+='<div class="dip" style="margin:16px 0 0"><div class="dip-top"><h2>Per ruolo (dipendenti presenti in entrambi)</h2></div><div class="tbl-scroll" style="max-height:none"><table><thead><tr><th>Ruolo</th><th style="text-align:right">Dip.</th><th style="text-align:right">Preventivo €</th><th style="text-align:right">Consuntivo €</th><th style="text-align:right">Δ €</th><th style="text-align:right">Δ %</th></tr></thead><tbody>';
+    rk.forEach(k=>{const o=roles[k],d=o.c-o.p;
+      h+='<tr><td>'+_snEsc(k)+'</td><td style="text-align:right">'+o.n+'</td><td style="text-align:right">'+fmtEur(o.p)+'</td><td style="text-align:right">'+fmtEur(o.c)+'</td><td style="text-align:right;color:'+col(d)+';font-weight:600">'+(d>=0?'+':'')+fmtEur(d)+'</td><td style="text-align:right;color:'+col(d)+'">'+(o.p>0?(d>=0?'+':'')+(d/o.p*100).toFixed(1)+'%':'—')+'</td></tr>';});
+    h+='</tbody></table></div></div>';
+  }
+  // tabella dipendenti
+  h+='<div class="dip" style="margin:16px 0 0"><div class="dip-top"><h2>Dettaglio dipendenti</h2><span class="dip-meta" id="snPcMeta"></span></div>'
+    +'<div class="tbl-scroll"><table><thead><tr><th>Matr.</th><th>Cognome</th><th>Nome</th><th>Ruolo</th><th>Negozio</th>'
+    +'<th style="text-align:right">Preventivo</th><th style="text-align:right">Consuntivo</th><th style="text-align:right">Prev €</th><th style="text-align:right">Cons €</th><th style="text-align:right">Δ €</th><th style="text-align:right">Δ %</th></tr></thead><tbody id="snPcBody"></tbody></table></div></div>';
+  box.innerHTML=h;
+  snapApplyPcFilter();
+}
+function snapApplyPcFilter(){
+  const tb=document.getElementById('snPcBody');if(!tb)return;
+  const q=(document.getElementById('snQ').value||'').toLowerCase().trim(),df=document.getElementById('snDelta').value,so=document.getElementById('snSort').value;
+  const col=v=>v>0.5?'#16a34a':(v<-0.5?'#dc2626':'#888');
+  let rs=_snPcRows.filter(r=>{
+    if(q&&((r.m+' '+r.c+' '+r.n).toLowerCase().indexOf(q)<0))return false;
+    if(df==='diff')return r.dE!==null&&Math.abs(r.dE)>0.5;
+    if(df==='pos')return r.dE!==null&&r.dE>0.5;
+    if(df==='neg')return r.dE!==null&&r.dE<-0.5;
+    if(df==='big')return r.dP!==null&&Math.abs(r.dP)>=0.2;
+    if(df==='one')return r.dE===null;
+    return true;});
+  rs=rs.slice();
+  if(so==='de')rs.sort((a,b)=>Math.abs(b.dE||0)-Math.abs(a.dE||0));
+  else if(so==='dp')rs.sort((a,b)=>Math.abs(b.dP||0)-Math.abs(a.dP||0));
+  else rs.sort((a,b)=>(a.c+a.n).localeCompare(b.c+b.n));
+  let h='';
+  rs.forEach(r=>{
+    const lp=r.prev&&r.prev.loc!=null?_snFmtLoc(r.prev.loc,r.cu):'—',lc=r.cons&&r.cons.loc!=null?_snFmtLoc(r.cons.loc,r.cu):'—';
+    h+='<tr><td>'+_snEsc(r.m)+'</td><td>'+_snEsc(r.c)+'</td><td>'+_snEsc(r.n)+'</td><td>'+_snEsc(r.j)+'</td><td>'+_snEsc(r.s)+'</td>'
+      +'<td style="text-align:right;color:#888">'+lp+'</td><td style="text-align:right;color:#888">'+lc+'</td>'
+      +'<td style="text-align:right">'+(r.pE===null?'—':fmtEur(r.pE))+'</td><td style="text-align:right">'+(r.cE===null?'—':fmtEur(r.cE))+'</td>';
+    if(r.dE===null)h+='<td style="text-align:right;color:#bbb">—</td><td style="text-align:right;color:#bbb">—</td>';
+    else h+='<td style="text-align:right;color:'+col(r.dE)+';font-weight:600">'+(r.dE>=0?'+':'')+fmtEur(r.dE)+'</td><td style="text-align:right;color:'+col(r.dE)+'">'+(r.dP===null?'—':(r.dP>=0?'+':'')+(r.dP*100).toFixed(1)+'%')+'</td>';
+    h+='</tr>';});
+  tb.innerHTML=h||'<tr><td colspan="11" style="text-align:center;padding:28px;color:#bbb">Nessun dipendente con questi filtri</td></tr>';
+  const mt=document.getElementById('snPcMeta');if(mt)mt.textContent=rs.length+' / '+_snPcRows.length+' dipendenti';
+}
+
+// ── Storico dipendente (dipendente × periodi) ───────────────────────────────
+let _snHist=null;
+function snapRenderHist(set,box){
+  const base=snapSel.base;
+  const snaps=set.filter(f=>f.mode===base).sort((a,b)=>a.pKey-b.pKey);
+  if(!snaps.length){box.innerHTML='<div style="text-align:center;padding:40px;color:#8a8a99;font-size:13px">Nessuno snapshot di <b>'+(base==='consuntivo'?'consuntivo':'preventivo')+'</b> per questa regione e tipo premio. Cambia «Base» o carica altri file.</div>';_snHist=null;return;}
+  const by={};
+  snaps.forEach(f=>f.emps.forEach(e=>{const r=by[e.m]||(by[e.m]={m:e.m,c:e.c,n:e.n,j:e.j,s:e.s,cu:e.cu,p:{}});r.p[f.pKey]=e;r.j=e.j||r.j;r.s=e.s||r.s;}));
+  const rows=Object.values(by).sort((a,b)=>(a.c+a.n).localeCompare(b.c+b.n));
+  _snHist={snaps,rows,base};
+  const tot=snaps.map(f=>f.emps.reduce((a,e)=>a+(e.eur||0),0));
+  let h='<div class="dip" style="margin:14px 0 0"><div class="dip-top"><h2>Storico dipendente — '+(base==='consuntivo'?'consuntivo':'preventivo')+'</h2><span class="dip-meta" id="snHistMeta"></span></div>'
+    +'<div style="padding:4px 18px 10px;font-size:11px;color:#8a8a99">Importo di ogni periodo (valuta locale) con la variazione % rispetto al periodo precedente <b>in cui il dipendente era presente</b>. Totale e confronti in EUR.</div>'
+    +'<div class="tbl-scroll"><table><thead><tr><th>Matr.</th><th>Cognome</th><th>Nome</th><th>Ruolo</th><th>Negozio</th>'
+    +snaps.map(f=>'<th style="text-align:right">'+_snEsc(f.pLabel)+'</th>').join('')+'<th style="text-align:right">Tot. €</th></tr>'
+    +'<tr style="background:#f8f9fc"><td colspan="5" style="font-weight:700;font-size:11px">Totale periodo (EUR)</td>'+tot.map(t=>'<td style="text-align:right;font-weight:700">'+fmtEur(t)+'</td>').join('')+'<td style="text-align:right;font-weight:700">'+fmtEur(tot.reduce((a,b)=>a+b,0))+'</td></tr></thead>'
+    +'<tbody id="snHistBody"></tbody></table></div></div>';
+  box.innerHTML=h;
+  snapApplyHistFilter();
+}
+function snapApplyHistFilter(){
+  const tb=document.getElementById('snHistBody');if(!tb||!_snHist)return;
+  const q=(document.getElementById('snQ').value||'').toLowerCase().trim();
+  const rs=_snHist.rows.filter(r=>!q||((r.m+' '+r.c+' '+r.n).toLowerCase().indexOf(q)>=0));
+  let h='';
+  rs.forEach(r=>{
+    h+='<tr><td>'+_snEsc(r.m)+'</td><td>'+_snEsc(r.c)+'</td><td>'+_snEsc(r.n)+'</td><td>'+_snEsc(r.j)+'</td><td>'+_snEsc(r.s)+'</td>';
+    let prevE=null,sum=0;
+    _snHist.snaps.forEach(f=>{
+      const e=r.p[f.pKey];
+      if(!e){h+='<td style="text-align:right;color:#ccc">—</td>';return;}
+      let dh='';
+      if(prevE!==null&&prevE>0&&e.eur!==null){const d=(e.eur-prevE)/prevE;dh='<br><span style="font-size:9px;color:'+(d>0.001?'#16a34a':d<-0.001?'#dc2626':'#888')+'">'+(d>0?'+':'')+(d*100).toFixed(0)+'%</span>';}
+      h+='<td style="text-align:right;'+((e.loc||0)>0?'font-weight:600':'color:#bbb')+'">'+(e.loc==null?'—':_snFmtLoc(e.loc,e.cu||r.cu))+dh+'</td>';
+      if(e.eur!==null){prevE=e.eur;sum+=e.eur;}
+    });
+    h+='<td style="text-align:right;font-weight:700">'+fmtEur(sum)+'</td></tr>';});
+  tb.innerHTML=h||'<tr><td colspan="'+(6+_snHist.snaps.length)+'" style="text-align:center;padding:28px;color:#bbb">Nessun dipendente con questi filtri</td></tr>';
+  const mt=document.getElementById('snHistMeta');if(mt)mt.textContent=rs.length+' / '+_snHist.rows.length+' dipendenti · '+_snHist.snaps.length+' periodi';
+}
+function snapApplyFilter(){if(snapSel.view==='pc')snapApplyPcFilter();else snapApplyHistFilter();}
+
+function snapExport(){
+  let rows=[],name='Snapshot';
+  if(snapSel.view==='pc'){
+    if(!_snPcRows.length){alert('Niente da esportare.');return;}
+    rows=_snPcRows.map(r=>({Matricola:r.m,Cognome:r.c,Nome:r.n,Ruolo:r.j,Negozio:r.s,Valuta:r.cu,
+      'Preventivo (loc)':r.prev&&r.prev.loc!=null?r.prev.loc:'','Consuntivo (loc)':r.cons&&r.cons.loc!=null?r.cons.loc:'',
+      'Preventivo EUR':r.pE===null?'':Math.round(r.pE*100)/100,'Consuntivo EUR':r.cE===null?'':Math.round(r.cE*100)/100,
+      'Delta EUR':r.dE===null?'':Math.round(r.dE*100)/100,'Delta %':r.dP===null?'':Math.round(r.dP*10000)/100}));
+    name='PrevVsCons';
+  }else{
+    if(!_snHist){alert('Niente da esportare.');return;}
+    rows=_snHist.rows.map(r=>{const o={Matricola:r.m,Cognome:r.c,Nome:r.n,Ruolo:r.j,Negozio:r.s,Valuta:r.cu};
+      _snHist.snaps.forEach(f=>{const e=r.p[f.pKey];o[f.pLabel+' (loc)']=e&&e.loc!=null?e.loc:'';o[f.pLabel+' EUR']=e&&e.eur!==null?Math.round(e.eur*100)/100:'';});return o;});
+    name='StoricoDipendente_'+_snHist.base;
+  }
+  const ws=XLSX.utils.json_to_sheet(rows);ws['!cols']=Object.keys(rows[0]).map(k=>({wch:Math.max(k.length+2,12)}));
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,name.slice(0,31));
+  XLSX.writeFile(wb,'Boggi_'+name+'_'+(SN_REG[snapSel.region]||snapSel.region)+'_'+(SN_PRIZE[snapSel.prize]||snapSel.prize)+'_'+new Date().toISOString().split('T')[0]+'.xlsx');
 }
 </script>
 </body>
