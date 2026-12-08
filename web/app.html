@@ -640,7 +640,7 @@ td{padding:4px 5px;border-bottom:1px solid #eae7e1}
   </div>
 </div>
 <div class="cnt"><div id="stepBar"></div><div class="tabs" id="tabs"></div>
-<div class="pnl on" id="p0"></div><div class="pnl" id="p1"></div><div class="pnl" id="p2"></div><div class="pnl" id="p5"></div><div class="pnl" id="p7"></div><div class="pnl" id="p6"></div><div class="pnl" id="p3"></div><div class="pnl" id="p4"></div><div class="pnl" id="p8"></div><div class="pnl" id="p9"></div><div class="pnl" id="p10"></div>
+<div class="pnl on" id="p0"></div><div class="pnl" id="p1"></div><div class="pnl" id="p5"></div><div class="pnl" id="p7"></div><div class="pnl" id="p6"></div><div class="pnl" id="p3"></div><div class="pnl" id="p4"></div>
 </div>
 <!-- Save bar (hidden until changes) -->
 <div class="save-bar" id="saveBar">
@@ -747,8 +747,8 @@ function aggTotal(m){var a=AGG[m];if(!a)return 0;var t=0;AGG_KEYS.forEach(functi
 // === MODE ===
 var MODE="consuntivo";
 var REGION="international";// "international" or "italia"
-function setMode(m){MODE=m;document.getElementById("modeP").className="gbtn"+(m==="preventivo"?" on":"");document.getElementById("modeC").className="gbtn"+(m==="consuntivo"?" on":"");rC();rA();rSources();if(typeof rDist==="function")rDist();autoSave()}
-function setRegion(r){REGION=r;document.getElementById("regInt").className="gbtn"+(r==="international"?" on":"");document.getElementById("regIt").className="gbtn"+(r==="italia"?" on":"");rC();rA();rSources();rT();if(typeof rDist==="function")rDist();autoSave()}
+function setMode(m){MODE=m;document.getElementById("modeP").className="gbtn"+(m==="preventivo"?" on":"");document.getElementById("modeC").className="gbtn"+(m==="consuntivo"?" on":"");rC();rSources();if(typeof rDist==="function")rDist();autoSave()}
+function setRegion(r){REGION=r;document.getElementById("regInt").className="gbtn"+(r==="international"?" on":"");document.getElementById("regIt").className="gbtn"+(r==="italia"?" on":"");rC();rSources();rT();if(typeof rDist==="function")rDist();autoSave()}
 var PRIZE_MODE="mensile"; // mensile | fcvm | seasonal
 var SEASON_PERIOD="semestrale";  // mid | semestrale
 
@@ -774,7 +774,7 @@ function setPrizeMode(m){
   if(periodRow) periodRow.style.display = (m === "seasonal") ? "flex" : "none";
   // Refresh all affected tabs
   rC();
-  if(typeof rA==="function")rA();
+  
   rT();
   rSources();
   if(typeof rStores==="function")rStores();
@@ -1303,10 +1303,10 @@ function loadDemoltInventario(file){
     autoSave();
     if(typeof rSources==="function")rSources();
     if(typeof rC==="function")rC();
-    if(typeof rA==="function")rA();
+    
     if(typeof PRIZE_MODE!=="undefined"&&PRIZE_MODE==="fcvm"){
       if(typeof rCFcvm==="function")rCFcvm();
-      if(typeof rAFcvm==="function")rAFcvm();
+      
     }
     var nW=res.items.filter(function(i){return i.lvl==="warn";}).length,nE=res.items.filter(function(i){return i.lvl==="err";}).length;
     alert(importDone("inventari","Inventari + Accuracy",(file&&file.name),"Inventari + Accuracy: "+res.nStore+" negozi"+(res.nFc>0?", "+res.nFc+" Field Coach":"")+" valorizzati.\n"+(nE+nW>0?"⚠ "+nE+" errori, "+nW+" avvisi: vedi il pannello «Controllo Inventari + Accuracy» in Fonti Dati.":"Controlli di coerenza: tutti superati.")));
@@ -1595,12 +1595,13 @@ function paramsMigrate(p){
 initTC();
 var SICK_50=1,SICK_0=2;
 // Month/Year config (1-12)
-var APP_VERSION='9.151'; // Auto-update: il wrapper .exe legge questa riga per confrontare versioni
+var APP_VERSION='9.152'; // Auto-update: il wrapper .exe legge questa riga per confrontare versioni
 // Changelog breve mostrato IN-APP (banner a comparsa quando la versione cambia rispetto
 // all'ultima vista su questo PC — vedi _showChangelogBanner più sotto). Si aggiorna da solo
 // col resto di app.html, nessun rebuild/reinstall del wrapper .exe necessario.
 // Aggiungere UNA riga in cima ad ogni bump di APP_VERSION; tenere solo le ultime ~8 per restare corti.
 var APP_CHANGELOG=[
+  "9.152: App alleggerita — i tab Analisi, Storico, Confronto e Simulatore sono usciti dall'app: ora si consultano in statistiche.html (nuovo tab «Snapshot» con Prev vs Cons e Storico dipendente, grafico per Field Coach nella Dashboard). L'Incentive Monitor (Salva per Monitor ed export Excel) è passato in fondo a Calcolo Premi. L'app continua a salvare gli snapshot ad ogni «Salva Tutti i PDF» per statistiche.",
   "9.151: Connettore Qlik — correzioni dai test: lo stato salvato in automatico ora conserva anche i timbri ⚡ e l'esubero congelato (prima si perdevano alla riapertura); dataset senza righe (mese non ancora disponibile) segnalati con chiarezza invece di «Foglio vuoto»; messaggi d'errore dell'estrattore con la causa reale e un suggerimento (credenziali, rete/VPN, periodo non chiuso); «Annulla» dice «Estrazione annullata»",
   "9.150: Connettore Qlik — abilitato anche per l'Italia (premi mensili e FC+VM): per l'Italia il consuntivo mensile non carica le vendite personali USA. Provato con le sessioni italiane di settembre e ottobre; seasonal e mid-season non ancora",
   "9.149: Fonti Dati — tolta la tabella «Connettori Dati» (sostituita dal pannello «Scarica da Qlik»). Connettore Qlik: la Subscription Rate si importa solo se l'estrazione porta la marcatura \"week\" dell'estrattore 1.4 (estrazioni 1.3 o precedenti: avviso e Subscription dal file manuale); il collegamento con l'exe si verifica solo dove il pannello è attivo (Italia e altre modalità non lo toccano)",
@@ -2097,7 +2098,7 @@ function loadSession(input){
     if(state.demolt_result_store)DEMOLT_RESULT_STORE=state.demolt_result_store;
     if(state.demolt_result_fc)DEMOLT_RESULT_FC=state.demolt_result_fc;
     if(state.demolt_check)DEMOLT_CHECK=state.demolt_check;
-    // Ripristina FC+VM prima di setPrizeMode: rAFcvm() gira con i dati già pronti (inclusa lang)
+    // Ripristina FC+VM prima di setPrizeMode:  gira con i dati già pronti (inclusa lang)
     if(state.fc_emp)FC_EMP=state.fc_emp;
     if(state.fc_map)FC_MAP=state.fc_map;
     if(state.fc_targets)FC_TARGETS=state.fc_targets;
@@ -2207,7 +2208,7 @@ function loadConfig(evt){var f=evt.target.files[0];if(!f)return;var reader=new F
     // Always sync preventivo/consuntivo buttons
     if(cfg.mode){document.getElementById("modeP").className="gbtn"+(cfg.mode==="preventivo"?" on":"");document.getElementById("modeC").className="gbtn"+(cfg.mode==="consuntivo"?" on":"");}
     _origTC=JSON.stringify(TC);_origS50=SICK_50;_origS0=SICK_0;_origP=JSON.stringify(PARAMS);_origUSA=JSON.stringify(USA_P);_origMonth=CFG_MONTH;_origYear=CFG_YEAR;_origPdfPath=CFG_PDF_PATH;_origSeason=CFG_SEASON;_origSF=JSON.stringify(STORE_FLAGS);_origCU=JSON.stringify(ENTE_CU);_origRC=JSON.stringify(_ruleCfgGet());_origSeasCfg=JSON.stringify(SEAS_CFG);_origPrizeMode=PRIZE_MODE;_origSeasonPeriod=SEASON_PERIOD;_origSasMatrix=JSON.stringify(SAS_MATRIX);_origDemoltMatrixStore=JSON.stringify(DEMOLT_MATRIX_STORE);_origDemoltMatrixFc=JSON.stringify(DEMOLT_MATRIX_FC);
-    document.getElementById("saveBar").className="save-bar";updateHeader();rT();rC();rA();rSources();rAgg();if(typeof rStores==="function")rStores();autoSave();alert("Configurazione caricata!");
+    document.getElementById("saveBar").className="save-bar";updateHeader();rT();rC();rSources();rAgg();if(typeof rStores==="function")rStores();autoSave();alert("Configurazione caricata!");
   }catch(ex){alert("Errore nel file: "+ex.message)}};reader.readAsText(f)}
 
 // === USA CONFIG ===
@@ -2647,14 +2648,14 @@ document.getElementById("modeC").className="gbtn"+(MODE==="consuntivo"?" on":"")
 document.getElementById("regInt").className="gbtn"+(REGION==="international"?" on":"");
 document.getElementById("regIt").className="gbtn"+(REGION==="italia"?" on":"");
 
-// 11 TABS (k=8 #9b Storico, k=9 #15 Confronto, k=10 #10 Simulatore what-if)
-var TD=[{k:"0",l:"\ud83d\udcca Calcolo Premi"},{k:"1",l:"\ud83d\udcc4 Lettera"},{k:"2",l:"\ud83d\udcc8 Analisi"},{k:"5",l:"\u270f\ufe0f Aggiunte"},{k:"7",l:"\ud83c\udfea Negozi"},{k:"6",l:"\ud83d\udce7 Distribuzione"},{k:"8",l:"\ud83d\uddd3\ufe0f Storico"},{k:"9",l:"\u2696\ufe0f Confronto"},{k:"10",l:"\ud83c\udf9a\ufe0f Simulatore"},{k:"3",l:"\u2699\ufe0f Configurazione"},{k:"4",l:"\ud83d\uddc2\ufe0f Fonti Dati"}];
+// 7 TABS: Analisi, Storico, Confronto e Simulatore sono passati a statistiche.html (v9.152)
+var TD=[{k:"0",l:"\ud83d\udcca Calcolo Premi"},{k:"1",l:"\ud83d\udcc4 Lettera"},{k:"5",l:"\u270f\ufe0f Aggiunte"},{k:"7",l:"\ud83c\udfea Negozi"},{k:"6",l:"\ud83d\udce7 Distribuzione"},{k:"3",l:"\u2699\ufe0f Configurazione"},{k:"4",l:"\ud83d\uddc2\ufe0f Fonti Dati"}];
 var tbE=document.getElementById("tabs");
 TD.forEach(function(td,i){var b=document.createElement("button");b.className="tab"+(i===0?" on":"");b.textContent=td.l;
   if(td.k==="5")b.id="tab-aggiunte";
   b.onclick=function(){document.querySelectorAll(".tab").forEach(function(t){t.className="tab"});b.className="tab on";
     document.querySelectorAll(".pnl").forEach(function(p){p.className="pnl"});document.getElementById("p"+td.k).className="pnl on";
-    if(td.k==="0")rC();if(td.k==="2")rA();if(td.k==="3")rT();if(td.k==="4")rSources();if(td.k==="5")rAgg();if(td.k==="6")rDist();if(td.k==="7")rStores();if(td.k==="8")rStorico();if(td.k==="9")rConfronto();if(td.k==="10")rSimulatore()};tbE.appendChild(b)});
+    if(td.k==="0")rC();if(td.k==="3")rT();if(td.k==="4")rSources();if(td.k==="5")rAgg();if(td.k==="6")rDist();if(td.k==="7")rStores();};tbE.appendChild(b)});
 function updateAggiunteTabVisibility(){
   var t=document.getElementById("tab-aggiunte");
   if(!t)return;
@@ -2705,7 +2706,7 @@ function changeEmployeeStore(matr,newSi){
   if(_mp){var _fa=Array.isArray(_mp.fc)?_mp.fc[0]:_mp.fc;if(_fa&&FC_EMP[_fa]){var _fe=FC_EMP[_fa];_newMf=(_fe.n+" "+_fe.c).toLowerCase().replace(/ /g,".")+"@boggi.com";}}
   emp.mf=_newMf;
   _storeEditMatr=null;
-  rebuildFilters();autoSave();rC();rA();rSources();
+  rebuildFilters();autoSave();rC();rSources();
 }
 
 // Store flags: modifiers applied to all employees in a store
@@ -2717,7 +2718,7 @@ function resetDigMob(sid){
   if(STORE_FLAGS[sid])delete STORE_FLAGS[sid].digMinMob;
   var inp=document.querySelector('input[data-digmob="'+sid+'"]');
   if(inp){inp.value='';inp.style.borderColor='#d5d0c8';}
-  markDirty();autoSave();rC();rA();
+  markDirty();autoSave();rC();
 }
 
 function setDigMobStd(sid){
@@ -2725,7 +2726,7 @@ function setDigMobStd(sid){
   STORE_FLAGS[sid].digMinMob=0.10;
   var inp=document.querySelector('input[data-digmob="'+sid+'"]');
   if(inp){inp.value='10.00';inp.style.borderColor='#8b7ec8';inp.style.background='#f5f0ff';}
-  markDirty();autoSave();rC();rA();rT();
+  markDirty();autoSave();rC();rT();
 }
 
 function toggleDigMob(){
@@ -3185,7 +3186,7 @@ function rC(){
     h+='<td style="text-align:center;padding:1px">'+pdfRowBtn(e,psOn)+'</td>';
     h+="</tr>"});
   h+="</tbody></table></div><div id='cd'></div>";
-  document.getElementById("p0").innerHTML=h;
+  document.getElementById("p0").innerHTML=h+monitorBlockHtml();
   document.getElementById("cq").oninput=function(){cF.q=this.value;var el=this,pos=el.selectionStart;rC();var el2=document.getElementById("cq");if(el2){el2.focus();el2.selectionStart=el2.selectionEnd=pos}};
   document.getElementById("cj").onchange=function(){cF.j=this.value;rC()};
   document.getElementById("cs").onchange=function(){cF.s=this.value;rC()};
@@ -3201,9 +3202,9 @@ function rC(){
     ev.stopPropagation();var m=btn.getAttribute("data-ps");
     var sw=document.querySelector(".scroll-wrap");var scrollTop=sw?sw.scrollTop:0;
     for(var j=0;j<E.length;j++){if(E[j].m===m){E[j].ps=E[j].ps==="SI"?"NO":"SI";break}}
-    rC();rA();
+    rC();
     var sw2=document.querySelector(".scroll-wrap");if(sw2)sw2.scrollTop=scrollTop}});
-  function _ovToggle(attr,prop){document.querySelectorAll("button["+attr+"]").forEach(function(btn){btn.onclick=function(ev){ev.stopPropagation();var m=btn.getAttribute(attr);var sw=document.querySelector(".scroll-wrap");var scrollTop=sw?sw.scrollTop:0;for(var j=0;j<E.length;j++){if(E[j].m===m){E[j][prop]=E[j][prop]==="SI"?"NO":"SI";break}}rC();rA();var sw2=document.querySelector(".scroll-wrap");if(sw2)sw2.scrollTop=scrollTop}});}
+  function _ovToggle(attr,prop){document.querySelectorAll("button["+attr+"]").forEach(function(btn){btn.onclick=function(ev){ev.stopPropagation();var m=btn.getAttribute(attr);var sw=document.querySelector(".scroll-wrap");var scrollTop=sw?sw.scrollTop:0;for(var j=0;j<E.length;j++){if(E[j].m===m){E[j][prop]=E[j][prop]==="SI"?"NO":"SI";break}}rC();var sw2=document.querySelector(".scroll-wrap");if(sw2)sw2.scrollTop=scrollTop}});}
   _ovToggle("data-ov-b100","ov_b100");
   _ovToggle("data-ov-rid","ov_rid");
   _ovToggle("data-ov-wg","ov_wg");
@@ -5833,337 +5834,6 @@ function buildMidSeasonLetter(e){
   return h;
 }
 
-// ==== TAB 2: ANALISI SEASONAL ====
-function rASeasonal(){
-  var isP=MODE==="preventivo";
-  var smvsm=E.filter(function(e){return isSMVSM(e)&&!(SEAS[e.m]&&SEAS[e.m].excluded);});
-
-  // ── Statistiche KPI (tutti i KPI incluso acc, weight=0 incluso per mostrarlo) ──
-  var allKpiKeys=["sy","sr","sas","acc"];
-  if(seasKpiHasBB())allKpiKeys.push("upt"); // KPI dedicato Brian & Barry (da FW26)
-  var kpiColors={sy:"#5ba4cf",sr:"#5bb98c",sas:"#d4a94e",acc:"#9b6ec9",upt:"#cf8b4e"};
-  // Definizione KPI per etichette/pesi di intestazione: set standard, altrimenti set Brian & Barry
-  function kdHead(k){
-    return SEAS_CFG.kpi.find(function(kd){return kd.k===k;})||(SEAS_CFG.kpi_bb||[]).find(function(kd){return kd.k===k;})||{k:k,label:k,weight:0};
-  }
-  var kpiStats={};
-  allKpiKeys.forEach(function(k){kpiStats[k]={eligible:0,achieved:0};});
-
-  // Calcolo per ogni SM/VSM
-  // In preventivo: tutti KPI come raggiunti, molt max
-  function calcSeasonalForAnalysis(e){
-    // Dept stores: BDG×6 + QTY (50%), nessun boost
-    if(isD(e.si)){
-      var bdg6=Math.round((e.ib||0)*seasSemMonths()*100)/100;
-      return Math.round((bdg6+bdg6*seasDeptQtyPct())*100)/100;
-    }
-    var rlSem=(e.rl||0)*seasSemMonths();
-    var base=rlSem*SEAS_CFG.basePct;
-    var kpiSet=seasGetKpiSet(e);
-    var kpiScore=0;
-    var auto=isP?null:seasAutoData(e);
-    if(isP){
-      kpiSet.forEach(function(kdef){
-        if(!seasKpiActive(kdef.k,e))return;
-        kpiScore+=kdef.weight;
-      });
-    } else {
-      kpiSet.forEach(function(kdef){
-        if(!seasKpiActive(kdef.k,e))return;
-        if(seasIsKpiAchieved(kdef,auto)) kpiScore+=kdef.weight;
-      });
-    }
-    var m1=isP?seasMoltTurnover(3.01):seasMoltTurnover(auto?auto.scost:0);
-    var m2=isP?seasMoltInventarioV(0):seasMoltInventarioV(auto?auto.inv:0);
-    return Math.round(base*kpiScore*m1*m2*100)/100;
-  }
-
-  var grandTotal=0,withIncentive=0;
-  var m1Dist={no:0,near:0,bdg:0,better:0,over:0,top:0};
-  var m2Dist={noBdg:0,halfBdg:0,nearBdg:0,bdg:0};
-
-  smvsm.forEach(function(e){
-    var auto=isP?null:seasAutoData(e);
-    var ex=e.ex||1;
-    var kpiSet=seasGetKpiSet(e);
-
-    // KPI stats
-    allKpiKeys.forEach(function(k){
-      if(!seasKpiActive(k,e))return;
-      var hasKpi=kpiSet.some(function(kd){return kd.k===k;});
-      if(!hasKpi)return;
-      kpiStats[k].eligible++;
-      var achieved=isP||(seasIsKpiAchieved(seasKpiDef(k,e), auto));
-      if(achieved) kpiStats[k].achieved++;
-    });
-
-    // Moltiplicatori (solo consuntivo per distribuzione; preventivo tutti top)
-    var scost=isP?3.01:(auto?auto.scost:0);
-    var inv=isP?0:(auto?auto.inv:0);
-    var m1=seasMoltTurnover(scost),m2=seasMoltInventarioV(inv);
-    if(m1===0)m1Dist.no++;
-    else if(m1===0.8)m1Dist.near++;
-    else if(m1===1.0)m1Dist.bdg++;
-    else if(m1===1.3)m1Dist.better++;
-    else if(m1===1.4)m1Dist.over++;
-    else m1Dist.top++;
-    if(m2===0)m2Dist.noBdg++;
-    else if(m2===0.5)m2Dist.halfBdg++;
-    else if(m2===0.8)m2Dist.nearBdg++;
-    else m2Dist.bdg++;
-
-    var tot=calcSeasonalForAnalysis(e)*ex;
-    grandTotal+=tot;
-    if(tot>0)withIncentive++;
-  });
-
-  // ── Raggruppamento per negozio o field coach ──
-  var aGseas=aG==="fc"?"fc":"store";
-  var grp={};
-  // Per l'ordinamento per store id, teniamo traccia del si minimo per gruppo
-  var grpSi={};
-  smvsm.forEach(function(e){
-    var auto=isP?null:seasAutoData(e);
-    var ex=e.ex||1;
-    var key=aGseas==="fc"?(e.fc||"N/A"):e.s;
-    var si=Number(e.si)||0;
-    if(!grp[key]){
-      grp[key]={n:0,tot:0,kpi:{},si:si};
-      allKpiKeys.forEach(function(k){grp[key].kpi[k]={ach:0,elig:0};});
-    }
-    // track min si for this group for sorting
-    if(si<grp[key].si)grp[key].si=si;
-    grp[key].n++;
-    grp[key].tot+=calcSeasonalForAnalysis(e)*ex;
-    var kpiSet=seasGetKpiSet(e);
-    allKpiKeys.forEach(function(k){
-      if(!seasKpiActive(k,e))return;
-      var hasKpi=kpiSet.some(function(kd){return kd.k===k;});
-      if(!hasKpi)return;
-      grp[key].kpi[k].elig++;
-      var achieved=isP||seasIsKpiAchieved(seasKpiDef(k,e),auto);
-      if(achieved) grp[key].kpi[k].ach++;
-    });
-  });
-
-  var grpArr=[];
-  for(var k in grp){grpArr.push({nm:k,n:grp[k].n,tot:grp[k].tot,kpi:grp[k].kpi,av:grp[k].n>0?grp[k].tot/grp[k].n:0,si:grp[k].si});}
-  // Ordina per store id crescente (negozio) o alfabetico (fc)
-  if(aGseas==="store"){
-    grpArr.sort(function(a,b){return a.si-b.si;});
-  } else {
-    grpArr.sort(function(a,b){return a.nm.toLowerCase()<b.nm.toLowerCase()?-1:1;});
-  }
-  var mx=1;grpArr.forEach(function(a){if(a.tot>mx)mx=a.tot;});
-
-  // ── Build HTML ──
-  var h='<div class="gb">';
-  [{k:"store",l:"Per Negozio"},{k:"fc",l:"Per Field Coach"}].forEach(function(g){
-    h+='<button class="gbtn'+(aGseas===g.k?" on":"")+'" data-gseas="'+g.k+'">'+g.l+"</button>";
-  });
-
-  h+="</div>";
-
-  // Summary cards
-  h+='<div class="cg">';
-  [{l:"Tot Seasonal"+(isP?" (Max)":""),v:fcEUR(grandTotal),c:"#c9a96e"},
-   {l:"SM/VSM",v:smvsm.length,c:"#5ba4cf"},
-   {l:"Con Incentivo",v:withIncentive,c:"#2d7a3a"},
-   {l:"Senza Incentivo",v:smvsm.length-withIncentive,c:"#cf5b5b"},
-   {l:"Media per SM/VSM",v:fcEUR(smvsm.length?grandTotal/smvsm.length:0),c:"#9b6ec9"}
-  ].forEach(function(c){
-    h+='<div class="cd"><div style="font-size:9px;color:#a09a92;font-weight:600;text-transform:uppercase;letter-spacing:1px">'+c.l+'</div><div style="font-size:18px;font-weight:800;margin-top:3px;color:'+c.c+'">'+c.v+"</div></div>";
-  });
-  h+="</div>";
-
-  // KPI achievement widget (tutti i KPI, incluso acc)
-  h+='<div class="wg"><div class="wg-title">&#127942; '+(isP?"KPI Seasonal — Preventivo (tutti a target)":"Raggiungimento KPI Seasonal")+'</div><div class="wg-grid">';
-  allKpiKeys.forEach(function(k){
-    var st=kpiStats[k];if(!st||st.eligible===0)return;
-    var pct=isP?100:Math.round(st.achieved/st.eligible*100);
-    var col=kpiColors[k]||"#8a8680";
-    var kdef=kdHead(k);
-    h+='<div class="wg-item">';
-    h+='<div class="wg-val" style="color:'+col+'">'+pct+'%</div>';
-    h+='<div class="wg-label">'+esc(kdef.label||k)+(kdef.weight>0?' ('+st.achieved+'/'+st.eligible+')':'')+'</div>';
-    h+='<div style="font-size:9px;color:#a09a92;margin-top:1px">Peso '+seasKpiWeightLabel(k)+'</div>';
-    h+='<div class="wg-bar"><div class="wg-bar-fill" style="width:'+pct+'%;background:'+col+'"></div></div>';
-    h+='</div>';
-  });
-  h+="</div></div>";
-
-  // Boost distribution (solo in consuntivo)
-  if(!isP){
-    h+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px">';
-    var totSm=smvsm.length||1;
-
-    h+='<div class="wg"><div class="wg-title">&#128200; Moltiplicatore Turnover</div>';
-    [{l:"No Bdg (0×)",n:m1Dist.no,c:"#cf5b5b"},{l:"Near Bdg (0.8×)",n:m1Dist.near,c:"#d4a94e"},
-     {l:"Bdg (1×)",n:m1Dist.bdg,c:"#8a8680"},{l:"Better (1.3×)",n:m1Dist.better,c:"#5ba4cf"},
-     {l:"Over (1.4×)",n:m1Dist.over,c:"#5bb98c"},{l:"Top (1.5×)",n:m1Dist.top,c:"#2d7a3a"}
-    ].forEach(function(d){
-      if(d.n===0)return;
-      var pct=Math.round(d.n/totSm*100);
-      h+='<div style="margin-bottom:5px"><div style="display:flex;justify-content:space-between;font-size:10px;margin-bottom:2px"><span style="color:#6b6560">'+d.l+'</span><span style="font-weight:700;color:'+d.c+'">'+d.n+' ('+pct+'%)</span></div>';
-      h+='<div style="height:4px;background:#e5e1db;border-radius:2px"><div style="height:4px;width:'+pct+'%;background:'+d.c+';border-radius:2px"></div></div></div>';
-    });
-    h+='</div>';
-
-    h+='<div class="wg"><div class="wg-title">&#128202; Moltiplicatore Inventario</div>';
-    [{l:"No Bdg (0×)",n:m2Dist.noBdg,c:"#cf5b5b"},{l:"Half Bdg (0.5×)",n:m2Dist.halfBdg,c:"#d4a94e"},
-     {l:"Near Bdg (0.8×)",n:m2Dist.nearBdg,c:"#8a8680"},{l:"Bdg (1×)",n:m2Dist.bdg,c:"#2d7a3a"}
-    ].forEach(function(d){
-      if(d.n===0)return;
-      var pct=Math.round(d.n/totSm*100);
-      h+='<div style="margin-bottom:5px"><div style="display:flex;justify-content:space-between;font-size:10px;margin-bottom:2px"><span style="color:#6b6560">'+d.l+'</span><span style="font-weight:700;color:'+d.c+'">'+d.n+' ('+pct+'%)</span></div>';
-      h+='<div style="height:4px;background:#e5e1db;border-radius:2px"><div style="height:4px;width:'+pct+'%;background:'+d.c+';border-radius:2px"></div></div></div>';
-    });
-    h+='</div>';
-    h+='</div>';
-  }
-
-  // Breakdown table — tutti i KPI incluso acc
-  h+='<div style="overflow-x:auto"><table id="atbl" style="font-size:11px"><thead><tr>';
-  h+='<th style="text-align:left;padding:7px 10px;cursor:default">'+(aGseas==="fc"?"Field Coach":"Negozio")+'</th>';
-  h+='<th style="text-align:center;padding:7px 8px;cursor:default">N</th>';
-  allKpiKeys.forEach(function(k){
-    var kdef=kdHead(k);
-    var col=kpiColors[k]||"#5b6abf";
-    h+='<th style="text-align:center;padding:7px 8px;cursor:default;color:'+col+'">'+esc((kdef.label||k).split(' ')[0])+'<br><span style="font-size:9px;font-weight:400">'+seasKpiWeightLabel(k)+'</span></th>';
-  });
-  h+='<th style="text-align:right;padding:7px 10px;cursor:default">Media</th>';
-  h+='<th style="text-align:right;padding:7px 10px;cursor:default">Totale'+(isP?" Max":"")+'</th>';
-  h+='<th style="cursor:default"></th>';
-  h+='</tr></thead><tbody>';
-
-  grpArr.forEach(function(a){
-    var pc=Math.min(a.tot/mx*100,100);
-    h+='<tr style="border-bottom:1px solid #f0ece8">';
-    h+='<td style="padding:6px 10px;font-weight:600;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(a.nm)+'</td>';
-    h+='<td style="padding:6px 8px;text-align:center;color:#8a8680">'+a.n+'</td>';
-    allKpiKeys.forEach(function(k){
-      var st=a.kpi[k]||{ach:0,elig:0};
-      var pct=st.elig>0?(isP?100:Math.round(st.ach/st.elig*100)):null;
-      var col=pct===null?"#d5d0c8":pct>=80?"#2d7a3a":pct>=50?"#d4a94e":"#cf5b5b";
-      h+='<td style="padding:6px 8px;text-align:center;font-weight:700;color:'+col+'">'+(pct===null?"—":pct+"%")+'</td>';
-    });
-    h+='<td style="padding:6px 10px;text-align:right;color:#8a8680">'+fcEUR(a.av)+'</td>';
-    h+='<td style="padding:6px 10px;text-align:right;font-weight:700;color:'+(a.tot>0?"#2c2925":"#b0a99f")+'">'+fcEUR(a.tot)+'</td>';
-    h+='<td style="padding:6px 8px;min-width:80px"><div class="mb"><div class="mf" style="width:'+pc+'%;background:#c9a96e"></div></div></td>';
-    h+='</tr>';
-  });
-  h+='</tbody></table></div>';
-
-  document.getElementById("p2").innerHTML=h+renderMonitorSection();
-  document.querySelectorAll(".gbtn[data-gseas]").forEach(function(b){
-    b.onclick=function(){aG=b.getAttribute("data-gseas");rA();};
-  });
-}
-
-// ==== TAB 2: ANALISI ====
-var aG="role",aSort={col:"t",dir:-1};
-function rA(){
-  if(PRIZE_MODE==="fcvm"){rAFcvm();return;}
-  if(PRIZE_MODE==="seasonal"){rASeasonal();return;}
-  var gr={},kpiStats={};IT.forEach(function(it){if(it.k==="ra"&&!PARAMS.artEnabled)return;kpiStats[it.k]={eligible:0,achieved:0,total:0}});
-  var totalMl=0,mlCount=0,ml50=0,ml0=0;
-  E.forEach(function(e){
-    if(aG==="usa"&&!isUSA(e.si,e))return; // skip non-USA in USA view
-    var k;if(aG==="role")k=gRC(e.j,e.f);else if(aG==="fc")k=e.fc||"N/A";else if(aG==="store")k=e.s;else if(aG==="usa"){var ud2=(D.usa||{})[e.m]||{};var isDeptUSA=ud2.isDept||(STORE_FLAGS[String(e.si)]&&STORE_FLAGS[String(e.si)].usaDept);k=isDeptUSA?"USA Dept Stores":"USA Boggi Street";}else k=isD(e.si)?"Dept Store":"Regular Store";
-    if(!gr[k])gr[k]={n:0,t:0,b:0,d:0,sy:0,p:0,sa:0,ar:0,vi:0,ml:0,ag:0,wg:0};
-    var g=gr[k],ex=e.ex||1,sm=sickMult(e.ml);g.n++;g.t+=calcEUR(e);g.ml+=(e.ml||0);g.ag+=aggTotal(e.m)*ex;
-    IT.forEach(function(it){
-      if(it.k==="ra"&&!PARAMS.artEnabled)return;
-      var isVi=it.k==="vi";
-      if(!isVi&&!isOn(e.j,it.k))return;
-      var raw=getVal(e,it.k);
-      if(isVi){if(VL[e.m]){kpiStats[it.k].eligible++;if(raw>0){kpiStats[it.k].achieved++;kpiStats[it.k].total+=raw*sm*ex}}}
-      else{kpiStats[it.k].eligible++;if(raw>0){kpiStats[it.k].achieved++;kpiStats[it.k].total+=raw*sm*ex}}
-    });
-    if(isOn(e.j,"rb"))g.b+=getVal(e,"rb")*sm*ex;if(isOn(e.j,"rd"))g.d+=getVal(e,"rd")*sm*ex;
-    if(isOn(e.j,"rs"))g.sy+=getVal(e,"rs")*sm*ex;if(isOn(e.j,"rp"))g.p+=getVal(e,"rp")*sm*ex;
-    if(isOn(e.j,"rsa"))g.sa+=getVal(e,"rsa")*sm*ex;if(PARAMS.artEnabled&&isOn(e.j,"ra"))g.ar+=getVal(e,"ra")*sm*ex;
-    g.vi+=getVal(e,"vi")*sm*ex;
-    g.wg+=workgameAmt(e)*ex;
-    var ml=e.ml||0;totalMl+=ml;if(ml>0)mlCount++;if(ml>=SICK_50&&ml<SICK_0)ml50++;if(ml>=SICK_0)ml0++});
-  var arr=[];for(var k in gr){var v=gr[k];arr.push({nm:k,n:v.n,t:v.t,b:v.b,d:v.d,sy:v.sy,p:v.p,sa:v.sa,ar:v.ar,vi:v.vi,ag:v.ag,wg:v.wg,av:v.n>0?v.t/v.n:0,ml:v.n>0?v.ml/v.n:0})}
-  arr.sort(function(a,b){var va=a[aSort.col]||0,vb=b[aSort.col]||0;if(typeof va==="string")return va.toLowerCase()<vb.toLowerCase()?-aSort.dir:aSort.dir;return(va-vb)*aSort.dir});
-  var mx=1;arr.forEach(function(a){if(a.t>mx)mx=a.t});var ta=0,wi=0,ridCount=0;E.forEach(function(e){var ct=calcEUR(e);ta+=ct;if(ct>0)wi++;if(ct>0&&isRidotto(e))ridCount++;});
-  // Riduzione totale dovuta alla matrice Subscription (da gen. 2027, consuntivo): BDG prima − BDG dopo, EUR, dopo malattia
-  var _subRid=0,_subCard=subNewActive()&&MODE==="consuntivo";
-  if(_subCard)E.forEach(function(e){if(e.ps==="SI"||!subApplies(e))return;var st=premioSteps(e);_subRid+=(st.bdgRaw-st.bdgSub)*st.sm*(e.ex||1);});
-  var hasUSAEmps=E.some(function(e){return e.cu==="USD";});
-  var h='<div class="gb">';
-  var aGroups=[{k:"role",l:"Per Ruolo"},{k:"fc",l:"Per Field Coach"},{k:"store",l:"Per Negozio"},{k:"type",l:"Regular vs Dept"}];
-  if(hasUSAEmps)aGroups.push({k:"usa",l:"\ud83c\uddfa\ud83c\uddf8 USA"});
-  aGroups.forEach(function(g){h+='<button class="gbtn'+(aG===g.k?" on":"")+'" data-g="'+g.k+'">'+g.l+"</button>"});h+="</div>";
-  h+='<div class="cg">';[{l:"Totale Erogato",v:fcEUR(ta),c:"#2c2925"},{l:"Dipendenti",v:E.length,c:"#5ba4cf"},{l:"Con Incentivo",v:wi,c:"#2d7a3a"},{l:"Senza Incentivo",v:E.length-wi,c:"#cf5b5b"},{l:"Media/Dip",v:fcEUR(ta/E.length),c:"#9b6ec9"},{l:"Gg Malattia",v:totalMl,c:"#d4a94e"},{l:"Premio 50%",v:ml50,c:"#856404"},{l:"Premio 0%",v:ml0,c:"#721c24"},{l:"BDG Ridotto ("+Math.round(PARAMS.bdg60mult*100)+"%)",v:ridCount,c:"#c9a96e"}].concat(_subCard?[{l:"Riduzione Matrice Subscription",v:fcEUR(_subRid),c:"#5bb98c"}]:[]).forEach(function(c){
-    h+='<div class="cd"><div style="font-size:9px;color:#a09a92;font-weight:600;text-transform:uppercase;letter-spacing:1px">'+c.l+'</div><div style="font-size:18px;font-weight:800;margin-top:3px;color:'+c.c+'">'+c.v+"</div></div>"});h+="</div>";
-  h+='<div class="wg"><div class="wg-title">% Raggiungimento KPI \u2014 EUR</div><div class="wg-grid">';
-  IT.forEach(function(it){if(it.k==="ra"&&!PARAMS.artEnabled)return;var s=kpiStats[it.k];if(!s||s.eligible===0)return;var pct=Math.round(s.achieved/s.eligible*100);
-    h+='<div class="wg-item"><div class="wg-val" style="color:'+it.c+'">'+pct+'%</div><div class="wg-label">'+it.l+" ("+s.achieved+"/"+s.eligible+')</div><div class="wg-bar"><div class="wg-bar-fill" style="width:'+pct+"%;background:"+it.c+'"></div></div><div style="font-size:9px;color:#a09a92;margin-top:2px">'+fcEUR(s.total)+"</div></div>"});h+="</div></div>";
-  // Riepilogo SAS → fatturato (da Luglio 2026, mensile consuntivo). Aggregato per negozio (no doppi).
-  if(typeof sasNewActive==='function'&&sasNewActive()&&MODE==="consuntivo"){
-    var _seenS={},_sV=0,_sR=0,_sA=0,_sRes=0,_nS=0;
-    E.forEach(function(e){var sid=String(e.si);if(_seenS[sid])return;_seenS[sid]=1;
-      var info=(typeof storeSasInfo==='function')?storeSasInfo(sid):null;
-      if(info&&info.active&&info.pctMatrix!=null){var ex=e.ex||1;_sV+=info.sasv*ex;_sR+=info.recognized*ex;_sA+=info.used*ex;_sRes+=info.reserveOut*ex;_nS++;}
-    });
-    if(_nS>0){
-      h+='<div class="wg"><div class="wg-title">Valore SAS → Fatturato (EUR) — '+_nS+' negozi</div><div class="cg">';
-      [{l:"Valore SAS negozi",v:fcEUR(_sV),c:"#a07d2c"},{l:"Riconosciuto",v:fcEUR(_sR),c:"#c9a96e"},{l:"Applicato al fatturato",v:fcEUR(_sA),c:"#2d7a3a"},{l:"Riserva riportata",v:fcEUR(_sRes),c:"#5ba4cf"}].forEach(function(c){
-        h+='<div class="cd"><div style="font-size:9px;color:#a09a92;font-weight:600;text-transform:uppercase;letter-spacing:1px">'+c.l+'</div><div style="font-size:18px;font-weight:800;margin-top:3px;color:'+c.c+'">'+c.v+"</div></div>";});
-      h+="</div></div>";
-    }
-  }
-  function thS(c,l){var ar=aSort.col===c?(aSort.dir>0?"\u25b2":"\u25bc"):"\u25b4";return'<th data-ac="'+c+'"'+(aSort.col===c?' class="sorted"':"")+">"+l+' <span class="arrow">'+ar+"</span></th>"}
-  var showWG=MODE==="consuntivo";
-  h+='<div style="overflow-x:auto"><table id="atbl"><thead><tr>'+thS("nm","Gruppo")+thS("n","N")+thS("t","Tot \u20ac")+"<th></th>"+thS("av","Media")+thS("b","BDG")+(subNewActive()?"":thS("d","Dig")+thS("sy","SY")+thS("p","Priv"))+thS("sa","SAS")+(PARAMS.artEnabled?thS("ar","Art"):"")+thS("vi","Vis")+thS("ag","Agg")+(showWG?thS("wg","WG"):"")+thS("ml","Mal\u00d8")+"</tr></thead><tbody>";
-  arr.forEach(function(a){var pc=Math.min(a.t/mx*100,100);h+='<tr><td style="font-weight:600;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(a.nm)+'</td><td style="color:#8a8680">'+a.n+'</td><td class="mn b">'+fcEUR(a.t)+'</td><td><div class="mb"><div class="mf" style="width:'+pc+'%;background:#c9a96e"></div></div></td><td class="mn" style="color:#8a8680">'+fcEUR(a.av)+"</td>";
-    var kpiCols=PARAMS.artEnabled?[a.b,a.d,a.sy,a.p,a.sa,a.ar,a.vi,a.ag]:[a.b,a.d,a.sy,a.p,a.sa,a.vi,a.ag];
-    if(subNewActive())kpiCols.splice(1,3); // Digital, SY e Privilege non sono piu' premi (da gen. 2027)
-    if(showWG)kpiCols=kpiCols.concat([a.wg]);
-    kpiCols.forEach(function(v){h+='<td class="mn" style="color:'+(v>0?"#2d7a3a":"#d5d0c8")+'">'+fcEUR(v)+"</td>"});
-    h+='<td class="mn" style="color:'+(a.ml>0?"#856404":"#d5d0c8")+'">'+a.ml.toFixed(1)+"</td></tr>"});
-  h+="</tbody></table></div>";
-  // USA section: summary widget after table
-  if(aG==="usa"&&hasUSAEmps){
-    var usaEmps=E.filter(function(e){return isUSA(e.si,e);});
-    var usaTot=0,usaDeptCount=0,usaBSCount=0;
-    usaEmps.forEach(function(e){
-      var ud3=(D.usa||{})[e.m]||{};
-      var isDeptUSA3=ud3.isDept||(STORE_FLAGS[String(e.si)]&&STORE_FLAGS[String(e.si)].usaDept);
-      if(isDeptUSA3)usaDeptCount++;else usaBSCount++;
-      usaTot+=calcEUR(e);
-    });
-    var storeMap={};
-    usaEmps.forEach(function(e){var s=String(e.si);if(!storeMap[s]){storeMap[s]={name:e.s,n:0,tot:0,cm:[]};} storeMap[s].n++;storeMap[s].tot+=calcEUR(e);var ud3=(D.usa||{})[e.m]||{};if(ud3.cm)storeMap[s].cm.push((ud3.cm*100).toFixed(2)+"%");});
-    h+='<div class="wg" style="margin-top:16px"><div class="wg-title">&#127482;&#127480; Riepilogo USA</div><div class="cg">';
-    [{l:"Dipendenti USA",v:usaEmps.length,c:"#c9a96e"},{l:"Boggi Street",v:usaBSCount,c:"#5ba4cf"},{l:"Dept Stores",v:usaDeptCount,c:"#2d7a3a"},{l:"Tot Commissioni (EUR)",v:MODE==="preventivo"?"n/d":fcEUR(usaTot),c:"#9b6ec9"}].forEach(function(c){
-      h+='<div class="cd"><div style="font-size:9px;color:#a09a92;font-weight:600;text-transform:uppercase;letter-spacing:1px">'+c.l+'</div><div style="font-size:18px;font-weight:800;margin-top:3px;color:'+c.c+'">'+c.v+"</div></div>";
-    });
-    h+='</div>';
-    h+='<table style="width:100%;border-collapse:collapse;font-size:11px;margin-top:10px"><thead><tr style="background:#2c2925;color:#c9a96e"><th style="padding:6px 10px;text-align:left">Negozio</th><th style="text-align:center;padding:6px 8px">Dip.</th><th style="text-align:center;padding:6px 8px">Tipo</th><th style="text-align:right;padding:6px 10px">Commissioni (EUR)</th></tr></thead><tbody>';
-    Object.keys(storeMap).sort().forEach(function(sid){
-      var st=storeMap[sid];
-      var isDeptSt=STORE_FLAGS[sid]&&STORE_FLAGS[sid].usaDept;
-      h+='<tr style="border-bottom:1px solid #f0ece8"><td style="padding:5px 10px;font-weight:600">'+esc(st.name)+'</td><td style="text-align:center;padding:5px 8px;color:#8a8680">'+st.n+'</td><td style="text-align:center;padding:5px 8px"><span style="font-size:10px;background:'+(isDeptSt?"#d4edda":"#e8f4fd")+';color:'+(isDeptSt?"#155724":"#1a4f6e")+';padding:2px 6px;border-radius:3px">'+(isDeptSt?"DEPT":"BOGGI ST.")+'</span></td><td style="text-align:right;padding:5px 10px;font-weight:700">'+(MODE==="preventivo"?'<span style="color:#a09a92;font-size:10px">calcolato a cons.</span>':fcEUR(st.tot))+'</td></tr>';
-    });
-    h+='</tbody></table>';
-    if(MODE==="preventivo")h+='<div style="margin-top:10px;padding:10px;background:#fff3cd;border-radius:5px;font-size:10px;color:#856404">&#9888; Premio USA calcolato a consuntivo. In preventivo non è possibile stimare il fatturato individuale/negozio.</div>';
-    h+='</div>';
-  }
-
-  document.getElementById("p2").innerHTML=h+renderMonitorSection();
-  document.querySelectorAll(".gbtn[data-g]").forEach(function(b){b.onclick=function(){aG=b.getAttribute("data-g");rA()}});
-  document.querySelectorAll("#atbl th[data-ac]").forEach(function(th){th.onclick=function(){var c=th.getAttribute("data-ac");if(aSort.col===c)aSort.dir*=-1;else{aSort.col=c;aSort.dir=-1}rA()}});
-}
-// rA() chiama renderMonitorSection() definita in uno <script> successivo —
-// se eseguito a parse-time del primo <script>, quella funzione non esiste ancora
-// e l'eccezione bloccherebbe il resto del blocco (compresa la var ENTE_CU).
-// Defer al successivo tick: a quel punto tutti gli <script> sono stati eseguiti.
-try{ if(typeof renderMonitorSection==="function") rA(); else _afterScripts(rA); }catch(_e){ try{_afterScripts(rA)}catch(_e2){} }
-
 // ==== TAB 5: AGGIUNTE (editable manual adjustments) ====
 var aggFilter="";
 var _aggCF={m:'',c:'',n:'',s:'',j:''}; // filtri per colonna nel tab Aggiunte
@@ -6455,7 +6125,7 @@ function loadAggiunteExcel(input){
     IMPORT_STAMPS.aggiunte={label:"Aggiunte",file:f.name,m:CFG_MONTH,y:CFG_YEAR,fm:0,ts:new Date().toISOString()};
     var tot=Object.keys(r.tot).map(function(c){return c+" "+r.tot[c].toLocaleString("it-IT",{minimumFractionDigits:2,maximumFractionDigits:2});}).join(" · ");
     var warn=p.problems.concat(r.skipped);
-    rAgg();if(typeof rC==="function")rC();if(typeof rA==="function")rA();autoSave();
+    rAgg();if(typeof rC==="function")rC();autoSave();
     alert("Aggiunte importate: "+r.n+" dipendenti.\nTotale (valuta locale): "+tot+
       (warn.length?"\n\n\u26a0 "+warn.length+" righe non importate o con avvisi:\n\u2022 "+warn.slice(0,15).join("\n\u2022 ")+(warn.length>15?"\n\u2026 e altre "+(warn.length-15):""):""));
   }catch(ex){alert("Errore lettura aggiunte: "+ex.message);}};reader.readAsArrayBuffer(f);
@@ -6550,7 +6220,7 @@ function rT(){try{
     document.getElementById("p3").innerHTML=h+cfgRatesSectionHtml()+cfgRulesSectionHtml();cfgRatesBind();cfgRulesBind();
     // Bindings
     var selM=document.getElementById("cfgMonth2");
-    if(selM)selM.onchange=function(){CFG_MONTH=parseInt(this.value);markDirty();updateHeader();rC();rA();rT();};
+    if(selM)selM.onchange=function(){CFG_MONTH=parseInt(this.value);markDirty();updateHeader();rC();rT();};
     var inpY=document.getElementById("cfgYearFcvm");
     if(inpY)inpY.onchange=function(){CFG_YEAR=parseInt(this.value)||2026;markDirty();updateHeader();rT();};
     var inpPdf=document.getElementById("cfgPdfPathFcvm");
@@ -6562,21 +6232,21 @@ function rT(){try{
     var inpPct=document.getElementById("fcvm_pct60");
     if(inpPct)inpPct.onchange=function(){FCVM_PARAMS.pct60=Math.max(0.01,Math.min(0.99,parseFloat(this.value)/100));markDirty();rC();rT();};
     var inpS50f=document.getElementById("sick50_fcvm");
-    if(inpS50f)inpS50f.onchange=function(){SICK_50=parseInt(this.value)||1;markDirty();rC();rA();rT();};
+    if(inpS50f)inpS50f.onchange=function(){SICK_50=parseInt(this.value)||1;markDirty();rC();rT();};
     var inpS0f=document.getElementById("sick0_fcvm");
-    if(inpS0f)inpS0f.onchange=function(){SICK_0=parseInt(this.value)||2;markDirty();rC();rA();rT();};
+    if(inpS0f)inpS0f.onchange=function(){SICK_0=parseInt(this.value)||2;markDirty();rC();rT();};
     cfgSubMatrixBind();
   // SAS matrix bindings (celle + soglie fasce + etichetta velocità) — condivisi col mensile
     var _svlF=document.getElementById("sasVelLabel");if(_svlF)_svlF.onchange=function(){SAS_MATRIX.velLabel=this.value;markDirty();};
     document.querySelectorAll(".sas-cell").forEach(function(inp){inp.onchange=function(){
       var r=parseInt(inp.getAttribute("data-sasr")),c=parseInt(inp.getAttribute("data-sasc")),v=parseFloat(inp.value);
-      if(isNaN(v))return;SAS_MATRIX.grid[r][c]=Math.max(0,Math.min(1,v/100));markDirty();rC();rA();}});
+      if(isNaN(v))return;SAS_MATRIX.grid[r][c]=Math.max(0,Math.min(1,v/100));markDirty();rC();}});
     document.querySelectorAll(".sas-accband").forEach(function(inp){inp.onchange=function(){
       var i=parseInt(inp.getAttribute("data-i")),v=parseFloat(inp.value);
-      if(isNaN(v))return;SAS_MATRIX.accBands[i]=v/100;markDirty();rC();rA();}});
+      if(isNaN(v))return;SAS_MATRIX.accBands[i]=v/100;markDirty();rC();}});
     document.querySelectorAll(".sas-velband").forEach(function(inp){inp.onchange=function(){
       var i=parseInt(inp.getAttribute("data-i")),v=parseFloat(inp.value);
-      if(isNaN(v))return;SAS_MATRIX.velBands[i]=v/100;markDirty();rC();rA();}});
+      if(isNaN(v))return;SAS_MATRIX.velBands[i]=v/100;markDirty();rC();}});
     // Coefficiente Inventari — Area (FC) matrix bindings
     document.querySelectorAll(".dem-fc-cell").forEach(function(inp){inp.onchange=function(){
       var r=parseInt(inp.getAttribute("data-demr")),c=parseInt(inp.getAttribute("data-demc")),v=parseFloat(inp.value);
@@ -6734,9 +6404,9 @@ function rT(){try{
   document.getElementById("p3").innerHTML=h+cfgRatesSectionHtml()+cfgRulesSectionHtml();cfgRatesBind();cfgRulesBind();
   // Seasonal-only bindings
   var seasBase2=document.getElementById("seas_basePct");
-  if(seasBase2)seasBase2.onchange=function(){SEAS_CFG.basePct=parseFloat(this.value)/100||0.2;markDirty();autoSave();rC();rA();};
+  if(seasBase2)seasBase2.onchange=function(){SEAS_CFG.basePct=parseFloat(this.value)/100||0.2;markDirty();autoSave();rC();};
   var seasAcc2=document.getElementById("seas_accTarget");
-  if(seasAcc2)seasAcc2.onchange=function(){SEAS_CFG.accTarget=parseFloat(this.value)/100||0.99;markDirty();autoSave();rC();rA();};
+  if(seasAcc2)seasAcc2.onchange=function(){SEAS_CFG.accTarget=parseFloat(this.value)/100||0.99;markDirty();autoSave();rC();};
   document.querySelectorAll(".seas-kw").forEach(function(inp){inp.onchange=function(){
     var ki=parseInt(inp.getAttribute("data-ki"));
     if(!SEAS_CFG.kpi[ki])return;
@@ -6748,7 +6418,7 @@ function rT(){try{
     if(el){el.textContent=sp+"%";el.style.color=sp===100?"#2d7a3a":"#c0392b";}
     var disp=document.getElementById("seas_kw_disp_"+ki);
     if(disp)disp.textContent=(SEAS_CFG.kpi[ki].weight*100).toFixed(0)+"%";
-    rC();rA();
+    rC();
   };});
   document.querySelectorAll(".seas-kw-ns").forEach(function(inp){inp.onchange=function(){
     var ki=parseInt(inp.getAttribute("data-ki"));
@@ -6761,19 +6431,19 @@ function rT(){try{
     if(el){el.textContent=sp+"%";el.style.color=sp===100?"#2d7a3a":"#c0392b";}
     var disp=document.getElementById("seas_kw_disp_ns_"+ki);
     if(disp)disp.textContent=(SEAS_CFG.kpi_nosas[ki].weight*100).toFixed(0)+"%";
-    rC();rA();
+    rC();
   };});
   document.querySelectorAll(".seas-ks").forEach(function(inp){inp.onchange=function(){
     var ki=parseInt(inp.getAttribute("data-ki"));
     if(!SEAS_CFG.kpi[ki])return;
     SEAS_CFG.kpi[ki].threshold=parseFloat(inp.value)/100||0.995;
-    markDirty();autoSave();rC();rA();
+    markDirty();autoSave();rC();
   };});
   document.querySelectorAll(".seas-ks-ns").forEach(function(inp){inp.onchange=function(){
     var ki=parseInt(inp.getAttribute("data-ki"));
     if(!SEAS_CFG.kpi_nosas[ki])return;
     SEAS_CFG.kpi_nosas[ki].threshold=parseFloat(inp.value)/100||0.995;
-    markDirty();autoSave();rC();rA();
+    markDirty();autoSave();rC();
   };});
   document.querySelectorAll(".seas-kw-na").forEach(function(inp){inp.onchange=function(){
     var ki=parseInt(inp.getAttribute("data-ki"));
@@ -6786,13 +6456,13 @@ function rT(){try{
     if(el){el.textContent=sp+"%";el.style.color=sp===100?"#2d7a3a":"#c0392b";}
     var disp=document.getElementById("seas_kw_disp_na_"+ki);
     if(disp)disp.textContent=(SEAS_CFG.kpi_noacc[ki].weight*100).toFixed(0)+"%";
-    rC();rA();
+    rC();
   };});
   document.querySelectorAll(".seas-ks-na").forEach(function(inp){inp.onchange=function(){
     var ki=parseInt(inp.getAttribute("data-ki"));
     if(!SEAS_CFG.kpi_noacc[ki])return;
     SEAS_CFG.kpi_noacc[ki].threshold=parseFloat(inp.value)/100||0.995;
-    markDirty();autoSave();rC();rA();
+    markDirty();autoSave();rC();
   };});
   // KPI Brian & Barry: pesi, soglie, intervallo store id
   document.querySelectorAll(".seas-kw-bb").forEach(function(inp){inp.onchange=function(){
@@ -6806,13 +6476,13 @@ function rT(){try{
     if(el){el.textContent=sp+"%";el.style.color=sp===100?"#2d7a3a":"#c0392b";}
     var disp=document.getElementById("seas_kw_disp_bb_"+ki);
     if(disp)disp.textContent=(SEAS_CFG.kpi_bb[ki].weight*100).toFixed(0)+"%";
-    rC();rA();
+    rC();
   };});
   document.querySelectorAll(".seas-ks-bb").forEach(function(inp){inp.onchange=function(){
     var ki=parseInt(inp.getAttribute("data-ki"));
     if(!SEAS_CFG.kpi_bb[ki])return;
     SEAS_CFG.kpi_bb[ki].threshold=parseFloat(inp.value)/100||0.995;
-    markDirty();autoSave();rC();rA();
+    markDirty();autoSave();rC();
   };});
   var bbRangeFields={seas_bbFrom:["bbFrom",5000],seas_bbTo:["bbTo",5100],seas_dbFrom:["dbFrom",6000],seas_dbTo:["dbTo",6999]};
   Object.keys(bbRangeFields).forEach(function(id){
@@ -6821,7 +6491,7 @@ function rT(){try{
       var key=bbRangeFields[id][0],v=parseInt(this.value,10);
       if(isNaN(v)||v<0){this.value=SEAS_CFG[key]||bbRangeFields[id][1];return;}
       SEAS_CFG[key]=v;
-      markDirty();autoSave();rC();rA();
+      markDirty();autoSave();rC();
     };
   });
   document.querySelectorAll(".seas-molt-coeff").forEach(function(inp){inp.onchange=function(){
@@ -6843,8 +6513,8 @@ function rT(){try{
     }
     markDirty();autoSave();
   };});
-  var selSeas=document.getElementById("cfgSeason");if(selSeas)selSeas.onchange=function(){CFG_SEASON=this.value;markDirty();updateHeader();rC();rA();rT();};
-  var selM2=document.getElementById("cfgMonth");if(selM2)selM2.onchange=function(){CFG_MONTH=parseInt(this.value);markDirty();updateHeader();rC();rA();rT();};
+  var selSeas=document.getElementById("cfgSeason");if(selSeas)selSeas.onchange=function(){CFG_SEASON=this.value;markDirty();updateHeader();rC();rT();};
+  var selM2=document.getElementById("cfgMonth");if(selM2)selM2.onchange=function(){CFG_MONTH=parseInt(this.value);markDirty();updateHeader();rC();rT();};
   var inpY2=document.getElementById("cfgYear");if(inpY2)inpY2.onchange=function(){CFG_YEAR=parseInt(this.value)||2026;markDirty();updateHeader();rT();};
   var inpP2=document.getElementById("cfgPdfPath");if(inpP2)inpP2.onchange=function(){CFG_PDF_PATH=this.value.trim();markDirty();rT();};
   return; // end seasonal early path
@@ -7039,10 +6709,10 @@ function rT(){try{
   h+='<div class="wb"><div style="font-size:11px;font-weight:700;color:#856404;margin-bottom:4px">\u26a0</div><div style="font-size:11px;color:#856404;line-height:1.5">Le modifiche ai parametri e toggle si applicano immediatamente ai calcoli e alle lettere.</div></div>';
 
   document.getElementById("p3").innerHTML=h+cfgRatesSectionHtml()+cfgRulesSectionHtml();cfgRatesBind();cfgRulesBind();
-  document.getElementById("sick50").onchange=function(){SICK_50=parseInt(this.value)||1;markDirty();rC();rA();rT()};
+  document.getElementById("sick50").onchange=function(){SICK_50=parseInt(this.value)||1;markDirty();rC();rT()};
   // KPI variants toggle
   var togKPI=document.getElementById("toggleKPI");if(togKPI)togKPI.onclick=function(){var rows=document.querySelectorAll(".kpi-variant");var show=rows.length>0&&rows[0].style.display==="none";rows.forEach(function(r){r.style.display=show?"":"none"});togKPI.textContent=show?"Nascondi varianti \u25b2":"Mostra varianti \u25bc"};
-  document.getElementById("sick0").onchange=function(){SICK_0=parseInt(this.value)||2;markDirty();rC();rA();rT()};
+  document.getElementById("sick0").onchange=function(){SICK_0=parseInt(this.value)||2;markDirty();rC();rT()};
   // Binding % digital mobilità per-store
   document.querySelectorAll("input[data-digmob]").forEach(function(inp){
     inp.onchange=function(){
@@ -7056,25 +6726,25 @@ function rT(){try{
         delete STORE_FLAGS[sid].digMinMob;
         inp.style.borderColor="#d5d0c8";
       }
-      markDirty();autoSave();rC();rA();rL();
+      markDirty();autoSave();rC();rL();
     };
   });
 
   document.querySelectorAll("input[data-pk]").forEach(function(inp){inp.onchange=function(){
     var pk=inp.getAttribute("data-pk"),v=parseFloat(inp.value);if(isNaN(v))return;
     if(["bdg100","kpi100","bdg60","bdg60mult","digMinClassic","digMinMobility","digPct","syPct","privPct","dccRate","qtyPct","workgamePct"].indexOf(pk)>=0)v=v/100;
-    PARAMS[pk]=v;markDirty();rC();rA()}});
+    PARAMS[pk]=v;markDirty();rC();}});
   // SAS matrix bindings (celle + soglie fasce + etichetta velocità)
   var _svl=document.getElementById("sasVelLabel");if(_svl)_svl.onchange=function(){SAS_MATRIX.velLabel=this.value;markDirty();};
   document.querySelectorAll(".sas-cell").forEach(function(inp){inp.onchange=function(){
     var r=parseInt(inp.getAttribute("data-sasr")),c=parseInt(inp.getAttribute("data-sasc")),v=parseFloat(inp.value);
-    if(isNaN(v))return;SAS_MATRIX.grid[r][c]=Math.max(0,Math.min(1,v/100));markDirty();rC();rA();}});
+    if(isNaN(v))return;SAS_MATRIX.grid[r][c]=Math.max(0,Math.min(1,v/100));markDirty();rC();}});
   document.querySelectorAll(".sas-accband").forEach(function(inp){inp.onchange=function(){
     var i=parseInt(inp.getAttribute("data-i")),v=parseFloat(inp.value);
-    if(isNaN(v))return;SAS_MATRIX.accBands[i]=v/100;markDirty();rC();rA();}});
+    if(isNaN(v))return;SAS_MATRIX.accBands[i]=v/100;markDirty();rC();}});
   document.querySelectorAll(".sas-velband").forEach(function(inp){inp.onchange=function(){
     var i=parseInt(inp.getAttribute("data-i")),v=parseFloat(inp.value);
-    if(isNaN(v))return;SAS_MATRIX.velBands[i]=v/100;markDirty();rC();rA();}});
+    if(isNaN(v))return;SAS_MATRIX.velBands[i]=v/100;markDirty();rC();}});
   // Coefficiente Inventari — Negozio matrix bindings
   document.querySelectorAll(".dem-st-cell").forEach(function(inp){inp.onchange=function(){
     var r=parseInt(inp.getAttribute("data-demr")),c=parseInt(inp.getAttribute("data-demc")),v=parseFloat(inp.value);
@@ -7085,30 +6755,30 @@ function rT(){try{
   document.querySelectorAll(".dem-st-bandB").forEach(function(inp){inp.onchange=function(){
     var i=parseInt(inp.getAttribute("data-i")),v=parseFloat(inp.value);
     if(isNaN(v))return;DEMOLT_MATRIX_STORE.bpB[i]=v/100;markDirty();rT();}});
-  var artEnabledCb=document.getElementById("artEnabled");if(artEnabledCb)artEnabledCb.onchange=function(){PARAMS.artEnabled=this.checked;var wrap=document.getElementById("artEnabledWrap");if(wrap)wrap.style.display=this.checked?"":"none";markDirty();rC();rA()};
+  var artEnabledCb=document.getElementById("artEnabled");if(artEnabledCb)artEnabledCb.onchange=function(){PARAMS.artEnabled=this.checked;var wrap=document.getElementById("artEnabledWrap");if(wrap)wrap.style.display=this.checked?"":"none";markDirty();rC();};
   document.querySelectorAll(".tb").forEach(function(b){
-    if(b.getAttribute("data-r")){b.onclick=function(){var r=b.getAttribute("data-r"),k=b.getAttribute("data-k");if(!TC[r]){TC[r]={};KP.forEach(function(kk){TC[r][kk]=false})}TC[r][k]=!TC[r][k];markDirty();rC();rA();rT()}}
-    if(b.getAttribute("data-ust")){b.onclick=function(){var r=b.getAttribute("data-ust");USA_P[r].useStore=!USA_P[r].useStore;markDirty();rC();rA();rT()}}
+    if(b.getAttribute("data-r")){b.onclick=function(){var r=b.getAttribute("data-r"),k=b.getAttribute("data-k");if(!TC[r]){TC[r]={};KP.forEach(function(kk){TC[r][kk]=false})}TC[r][k]=!TC[r][k];markDirty();rC();rT()}}
+    if(b.getAttribute("data-ust")){b.onclick=function(){var r=b.getAttribute("data-ust");USA_P[r].useStore=!USA_P[r].useStore;markDirty();rC();rT()}}
   });
   document.querySelectorAll("input.usaq-in").forEach(function(inp){inp.onchange=function(){
     var key=inp.getAttribute("data-key"),sid=inp.getAttribute("data-sid"),f=inp.getAttribute("data-f"),v=parseFloat(inp.value);
     if(!D.uq)D.uq={};if(!D.uq[key])D.uq[key]={};if(!D.uq[key][sid])D.uq[key][sid]={sc:0,to:0};
-    D.uq[key][sid][f]=isNaN(v)?0:v;markDirty();autoSave();rC();rA();rT()}});
+    D.uq[key][sid][f]=isNaN(v)?0:v;markDirty();autoSave();rC();rT()}});
   document.querySelectorAll("input[data-ur]").forEach(function(inp){inp.onchange=function(){
     var r=inp.getAttribute("data-ur"),k=inp.getAttribute("data-uk"),v=parseFloat(inp.value);
     if(isNaN(v))return;
     if(k==="noTargetMult")USA_P[r].noTargetMult=v/100;
     if(k==="targetMult")USA_P[r].targetMult=v/100;
-    markDirty();rC();rA();rT()}});
+    markDirty();rC();rT()}});
   // Period & PDF path bindings
-  var selM=document.getElementById("cfgMonth");if(selM)selM.onchange=function(){CFG_MONTH=parseInt(this.value);markDirty();updateHeader();rC();rA();rT()};
+  var selM=document.getElementById("cfgMonth");if(selM)selM.onchange=function(){CFG_MONTH=parseInt(this.value);markDirty();updateHeader();rC();rT()};
   var inpY=document.getElementById("cfgYear");if(inpY)inpY.onchange=function(){CFG_YEAR=parseInt(this.value)||2026;markDirty();updateHeader();rT()};
   var inpP=document.getElementById("cfgPdfPath");if(inpP)inpP.onchange=function(){CFG_PDF_PATH=this.value.trim();markDirty();rT();};
   // Seasonal config bindings
   var seasBase=document.getElementById("seas_basePct");
-  if(seasBase)seasBase.onchange=function(){SEAS_CFG.basePct=parseFloat(this.value)/100||0.2;markDirty();autoSave();rC();rA();};
+  if(seasBase)seasBase.onchange=function(){SEAS_CFG.basePct=parseFloat(this.value)/100||0.2;markDirty();autoSave();rC();};
   var seasAcc=document.getElementById("seas_accTarget");
-  if(seasAcc)seasAcc.onchange=function(){SEAS_CFG.accTarget=parseFloat(this.value)/100||0.99;markDirty();autoSave();rC();rA();};
+  if(seasAcc)seasAcc.onchange=function(){SEAS_CFG.accTarget=parseFloat(this.value)/100||0.99;markDirty();autoSave();rC();};
   document.querySelectorAll(".seas-kw").forEach(function(inp){inp.onchange=function(){
     var ki=parseInt(inp.getAttribute("data-ki"));
     if(!SEAS_CFG.kpi[ki])return;
@@ -7121,13 +6791,13 @@ function rT(){try{
     if(el){el.textContent=sp+"%";el.style.color=sp===100?"#2d7a3a":"#c0392b";}
     var disp=document.getElementById("seas_kw_disp_"+ki);
     if(disp)disp.textContent=(SEAS_CFG.kpi[ki].weight*100).toFixed(0)+"%";
-    rC();rA();
+    rC();
   };});
   document.querySelectorAll(".seas-ks").forEach(function(inp){inp.onchange=function(){
     var ki=parseInt(inp.getAttribute("data-ki"));
     if(!SEAS_CFG.kpi[ki])return;
     SEAS_CFG.kpi[ki].threshold=parseFloat(inp.value)/100||0.995;
-    markDirty();autoSave();rC();rA();
+    markDirty();autoSave();rC();
   };});
   // Molt table cell bindings
   document.querySelectorAll(".seas-molt-coeff").forEach(function(inp){inp.onchange=function(){
@@ -7307,7 +6977,7 @@ function rCSeasMid(){
   h+='<div style="font-size:20px;font-weight:800;color:#c9a96e">'+fc(grandTotal,'EUR')+'</div>';
   h+='</div>';
 
-  document.getElementById('p0').innerHTML=h;
+  document.getElementById('p0').innerHTML=h+monitorBlockHtml();
 
   var qEl=document.getElementById('seasQ');
   if(qEl){qEl.oninput=function(){_seasF.q=this.value;var pos=this.selectionStart;rCSeasMid();var el2=document.getElementById('seasQ');if(el2){el2.focus();el2.selectionStart=el2.selectionEnd=pos;}};}
@@ -7670,7 +7340,7 @@ function rCSeasonal(){
   h+='<div style="font-size:20px;font-weight:800;color:#c9a96e" id="seasGrandTotal">'+fc(grandTotal,'EUR')+'</div>';
   h+='</div>';
 
-  document.getElementById('p0').innerHTML=h;
+  document.getElementById('p0').innerHTML=h+monitorBlockHtml();
 
   var qEl=document.getElementById('seasQ');
   if(qEl){qEl.oninput=function(){_seasF.q=this.value;var pos=this.selectionStart;rCSeasonal();var el2=document.getElementById('seasQ');if(el2){el2.focus();el2.selectionStart=el2.selectionEnd=pos;}};}
@@ -8131,7 +7801,7 @@ function cfgRatesBind(){
     var emps=(E||[]).filter(function(e){return String(e.en)===k&&e.cu===ENTE_CU[k].cu&&e.ex!==v;});
     if(emps.length&&confirm("Applicare il cambio "+v+" "+ENTE_CU[k].cu+"\u2192EUR ai "+emps.length+" dipendenti dell'ente "+k+" gi\u00e0 caricati?\n\nSe scegli Annulla il nuovo cambio vale solo per i prossimi import."))
       emps.forEach(function(e){e.ex=v;});
-    markDirty();autoSave();rC();rA();rT();
+    markDirty();autoSave();rC();rT();
   };});
   document.querySelectorAll("input[data-cu-from]").forEach(function(inp){inp.onchange=function(){
     var k=inp.getAttribute("data-cu-from");if(!ENTE_CU[k])return;
@@ -8166,7 +7836,7 @@ function _subNormalize(){
   PARAMS.subBands=b;
 }
 function cfgSubMatrixBind(){
-  function after(){markDirty();autoSave();rC();rA();rT();}
+  function after(){markDirty();autoSave();rC();rT();}
   document.querySelectorAll("input[data-subf]").forEach(function(inp){inp.onchange=function(){
     var i=parseInt(inp.getAttribute("data-subf"),10),v=parseFloat(String(inp.value).replace(",","."));
     if(isNaN(v)){rT();return;}PARAMS.subBands[i].f=v/100;_subNormalize();after();};});
@@ -8215,7 +7885,7 @@ function cfgRulesBind(){
     if(!m||!y)return;var o={};o[id]=[parseInt(y.value,10),parseInt(m.value,10)];
     var before=JSON.stringify(_ruleCfgGet());_applyRuleCfg(o);
     if(JSON.stringify(_ruleCfgGet())===before){alert("Data non valida (anno 2020-2100).");}
-    markDirty();autoSave();rC();rA();rT();
+    markDirty();autoSave();rC();rT();
   }
   ["sas","usa","sub","demolt","demoltFc","demoltDept"].forEach(function(id){
     var m=document.querySelector('[data-rule-m="'+id+'"]'),y=document.querySelector('[data-rule-y="'+id+'"]');
@@ -8225,7 +7895,7 @@ function cfgRulesBind(){
     var k=inp.getAttribute("data-seas-coef"),v=parseFloat(String(inp.value).replace(",","."));
     if(isNaN(v)){rT();return;}
     if(inp.getAttribute("data-pct"))v=v/100;
-    SEAS_CFG[k]=v;markDirty();autoSave();rC();rA();rT();
+    SEAS_CFG[k]=v;markDirty();autoSave();rC();rT();
   };});
 }
 
@@ -9713,7 +9383,7 @@ function applyImportedAnagrafica(){
   var manCount=manEmpReapplyE(manualEmps);
   // Rebuild all tabs
   updateHeaderCount();
-  rC();rA();rSources();rDist();rAgg();rT();autoSave();
+  rC();rSources();rDist();rAgg();rT();autoSave();
   alert(importDone("anagrafica","Anagrafica",(window._pendingFile||""),"Anagrafica aggiornata: "+E.length+" dipendenti"+(dup2Count>0?" (di cui "+dup2Count+" secondo-negozio)":"")+(manCount>0?" (di cui "+manCount+" inseriti manualmente mantenuti)":"")+" (precedenti: "+oldLen+").\n\nTarget, consuntivo e KPI azzerati. Ricarica i dati per "+getMonthYearLabel()+"."));
 }
 
@@ -10032,7 +9702,7 @@ function applyImportedUSAAnagrafica(){
   window._pendingImportUSA=null;
   window._pendingNewStoresUSA=null;
   var el=document.getElementById("scanResults");if(el)el.innerHTML="";
-  rC();rA();rSources();rAgg();autoSave();
+  rC();rSources();rAgg();autoSave();
   alert(importDone("anagrafica_usa","Anagrafica USA",(window._pendingFileUSA||""),"\u2705 Anagrafica USA applicata: "+imported.length+" dipendenti USA aggiornati."));
 }
 
@@ -10090,7 +9760,7 @@ function resetEverything(){
   FC_EMP={};FC_MAP={};FC_TARGETS={};FC_RESULTS={};FC_SYLY={};FC_STORE_FLAGS={};AGG_FCVM={};FC_OVERRIDES={};FC_PREV_RESULTS={};FC_AREA_SAS={};
   MONTHLY_SYLY={};
   // Svuota DOM di tutti i pannelli immediatamente (evita dati residui visibili)
-  ["p0","p1","p2","p3","p4","p5","p6","p7"].forEach(function(id){
+  ["p0","p1","p3","p4","p5","p6","p7"].forEach(function(id){
     var el=document.getElementById(id);
     if(el)el.innerHTML="";
   });
@@ -10110,7 +9780,7 @@ function resetAllData(){
   resetEverything();
   // Forza re-render di tutti i pannelli indipendentemente dal tab attivo
   try{rC();}catch(ex){}
-  try{rA();}catch(ex){}
+  
   try{rSources();}catch(ex){}
   try{if(typeof rDist==="function")rDist();}catch(ex){}
   try{if(typeof rAgg==="function")rAgg();}catch(ex){}
@@ -10280,7 +9950,7 @@ function loadTargetExcel(file){
 
         var seasLabel={seas_pivot:"Target KPI Seasonal (Fatturato + SY"+(cUptCol>=0?" + UPT":"")+")",seas_fidelity:"Target Subscription Rate Seasonal",seas_qty_dept:"Target QTY Dept Store Seasonal",seas_upt:"Target UPT Seasonal (Brian & Barry)"}[seasFormat]||"Target Seasonal";
         alert(importDone("target_seas","Target seasonal",(file&&file.name),seasLabel+"\n\nNegozi aggiornati in SEAS_TARGETS: "+imported+"\nNegozi totali in SEAS_TARGETS: "+Object.keys(SEAS_TARGETS).length));
-        rC();rA();rSources();autoSave();
+        rC();rSources();autoSave();
         return;
       }
 
@@ -10365,7 +10035,7 @@ function loadTargetExcel(file){
           if(!isNaN(val)){MONTHLY_SYLY[sid]=val;syLyImported++;}
         }
         alert(importDone("syly","SY LY mensile",(file&&file.name),"\u2705 SY LY mensile importata:\n\u2022 "+syLyImported+" store caricati\n\u2022 Colonna: "+headers[cSyLy]));
-        rSources();rC();rA();return;
+        rSources();rC();return;
       }
 
       var imported=0,skipped=0,overwritten=0,newStores=[];
@@ -10405,7 +10075,7 @@ function loadTargetExcel(file){
 
       alert(importDone("target_"+type,"Target ("+type+")",(file&&file.name),msg));
       try{usaApplyStoreNames()}catch(exn){}
-      rC();rA();rSources();autoSave();
+      rC();rSources();autoSave();
 
     }catch(ex){alert("Errore lettura target: "+ex.message)}
   },50)};
@@ -10567,7 +10237,7 @@ function loadResultsExcel(file){
 
         var seasLabels={"seas_main":"Fatturato + SY + Subscription Rate"+(cUpt>=0?" + UPT":""),"seas_upt":"UPT (Brian & Barry)"+(uptFromQO?" — calcolato Qty / Orders":""),"seas_inv_acc":"Inventario (% su COGS) + Accuracy","seas_sas":"SAS (ore medie)","seas_inv_abs":"Inventario/Esubero (valore assoluto)","seas_qty_dept":"QTY Dept Store"};
         alert(importDone("cons_seas_"+seasConsType,"Consuntivo seasonal ("+seasLabels[seasConsType]+")",(file&&file.name),"Consuntivo Seasonal: "+seasLabels[seasConsType]+"\n\nNegozi aggiornati in D.c: "+imported));
-        rC();rA();rSources();autoSave();
+        rC();rSources();autoSave();
         return;
       }
 
@@ -11037,7 +10707,7 @@ function loadResultsExcel(file){
 
       alert(importDone("cons_"+type,"Consuntivo ("+type+")",(file&&file.name),report));
       LOAD_RESULTS._lastCons=type;
-      rC();rA();rSources();autoSave();
+      rC();rSources();autoSave();
 
     }catch(ex){alert("Errore lettura consuntivo: "+ex.message)}
   },50)};
@@ -11084,7 +10754,7 @@ function loadUSAPrevResults(file){
       }
       break; // primo foglio con store trovato è sufficiente
     }
-    autoSave();rC();rA();rSources();
+    autoSave();rC();rSources();
     alert(importDone("usa_prev","Esubero precedente USA",(file&&file.name),'Esubero precedente USA: '+updated+' negozi aggiornati'+(skipped>0?' ('+skipped+' negozi non-USA ignorati)':'')+'.'));
   }catch(ex){alert('Errore lettura esubero precedente USA:\n'+ex.message);}},50);};
   reader.readAsArrayBuffer(file);
@@ -11193,7 +10863,7 @@ function manEmpSave(){
   if(!ok)return;
   manEmpClose();
   updateHeaderCount();
-  try{rC()}catch(ex){}try{rA()}catch(ex){}try{rSources()}catch(ex){}
+  try{rC()}catch(ex){}try{rSources()}catch(ex){}
   try{if(typeof rDist==="function")rDist()}catch(ex){}
   try{if(typeof rAgg==="function")rAgg()}catch(ex){}
   try{rT()}catch(ex){}
@@ -11309,7 +10979,7 @@ function manEmpRemove(m){
     delete AGG[m];if(D.v)delete D.v[m];
   }
   updateHeaderCount();
-  try{rC()}catch(ex){}try{rA()}catch(ex){}try{rSources()}catch(ex){}
+  try{rC()}catch(ex){}try{rSources()}catch(ex){}
   try{if(typeof rDist==="function")rDist()}catch(ex){}
   try{if(typeof rAgg==="function")rAgg()}catch(ex){}
   try{rT()}catch(ex){}
@@ -11837,7 +11507,7 @@ function rStores(){
     // Clean up: remove entry if all defaults
     var sf=STORE_FLAGS[sid];
     if(!sf.dept&&!sf.noSas&&!sf.noDig&&!sf.noSy&&!sf.noPriv&&(!sf.digType||sf.digType==="classic"))delete STORE_FLAGS[sid];
-    markDirty();rStores();rC();rA();rT();autoSave();
+    markDirty();rStores();rC();rT();autoSave();
     var sw2=document.querySelector("#p7 .scroll-wrap");if(sw2)sw2.scrollTop=scrollTop;
   }});
 }
@@ -12122,7 +11792,7 @@ function saveZipPerFC(){
         document.body.removeChild(wrap);
         document.body.removeChild(ov);
         // Aggiorna UI distribuzione per mostrare i bottoni email
-        rA();
+        
         var _nSplit=units.length-fcKeys.length;
         var _splitNote=_nSplit>0?'\n\nAlcuni Field Coach superano '+Math.round(FC_ZIP_MAX_BYTES/1048576)+' MB: i loro PDF sono divisi in più ZIP (uno per mail, «parte 1/N»).':'';
         if(_dirHandle==='__csharp__')alert('✅ '+units.length+' ZIP salvati in:\n📁 '+_zipSaveFolderPath+_splitNote+'\n\nTorna al tab Distribuzione e clicca "📧 Apri email" per ogni FC.');
@@ -13433,7 +13103,7 @@ function rCFcvm(){
     h+='<div style="font-size:32px;margin-bottom:12px">&#128084;</div>';
     h+='<div style="font-weight:700;font-size:14px;margin-bottom:8px">Nessun dato FC+VM caricato</div>';
     h+='<div style="font-size:11px">Vai al tab <b>Fonti Dati</b> per caricare l\'anagrafica FC+VM.</div></div>';
-    document.getElementById("p0").innerHTML=h;
+    document.getElementById("p0").innerHTML=h+monitorBlockHtml();
     return;
   }
 
@@ -13573,7 +13243,7 @@ function rCFcvm(){
 
   updateHeaderCount();
   updateHeaderCount();
-  document.getElementById("p0").innerHTML=h;
+  document.getElementById("p0").innerHTML=h+monitorBlockHtml();
 
   // Bindings
   document.querySelectorAll('.fcvm-row').forEach(function(tr){
@@ -13591,7 +13261,7 @@ function rCFcvm(){
     ev.stopPropagation();var m=btn.getAttribute("data-fcvm-ps");
     var sw=document.querySelector(".scroll-wrap");var scrollTop=sw?sw.scrollTop:0;
     if(FC_EMP[m])FC_EMP[m].ps=FC_EMP[m].ps==="SI"?"NO":"SI";
-    autoSave();rCFcvm();if(typeof rAFcvm==='function')rAFcvm();
+    autoSave();rCFcvm();
     var sw2=document.querySelector(".scroll-wrap");if(sw2)sw2.scrollTop=scrollTop;
   };});
 }
@@ -13641,7 +13311,7 @@ function setFcVmOverride(matr,pct){
   else FC_OVERRIDES[matr]=pct;
   autoSave();
   rCFcvm();
-  if(typeof rAFcvm==='function')rAFcvm();
+  
 }
 
 // ── Tab Lettera ───────────────────────────────────────────────
@@ -13976,145 +13646,6 @@ h+='<div class="lt-total">';
 }
 
 // ── Tab Analisi ───────────────────────────────────────────────
-function rAFcvm(){
-  var pool=getFcVmPool();
-  var isP=MODE==='preventivo';
-  if(!pool.length){
-    document.getElementById('p2').innerHTML='<div class="wg" style="text-align:center;padding:40px;color:#a09a92"><div style="font-size:32px;margin-bottom:12px">&#128202;</div><div>Carica i dati FC+VM per vedere le analisi.</div></div>'+renderMonitorSection();
-    return;
-  }
-  var totEur=0,nFull=0,nPartial=0,nPartialNosy=0,nNone=0,nPrev=0,nSospesi=0;
-  var totTargetEur=0,totConsEur=0,totEsuberoEur=0;
-  var totSasRecEur=0,totSasUsedEur=0,totSasReserveEur=0,nSasFC=0;
-  var fcData=[],vmData=[];
-  pool.forEach(function(emp){
-    var r=calcFcVmPremio(emp.m);
-    var exR=getFcVmExRate(emp.cu);
-    var aggFcvmRow=AGG_FCVM[emp.m]||0;var aggFcvmEurRow=Math.round(aggFcvmRow*getFcVmExRate(emp.cu)*100)/100;totEur+=(r.hasBdg?r.totalPremioEur:r.premio_eur)+aggFcvmEurRow;
-    totTargetEur+=r.totTarget;
-    totConsEur+=(!isP?r.totCons:r.totTarget);
-    totEsuberoEur+=(!isP?r.totEsubero:0);
-    if(!isP){totSasRecEur+=r.totSasRec||0;totSasUsedEur+=r.totSasUsed||0;totSasReserveEur+=r.totSasReserveOut||0;if((r.totSasRec||0)>0||(r.totSasUsed||0)>0)nSasFC++;}
-    if(r.esito==='sospeso')nSospesi++;
-    else if(r.esito==='full')nFull++;
-    else if(r.esito==='partial')nPartial++;
-    else if(r.esito==='partial_nosy')nPartialNosy++;
-    else if(r.esito==='none')nNone++;
-    else nPrev++;
-    if(emp.ps!=="SI"&&emp.ml>0&&r.sm<1&&r.esito!=='sospeso'){if(r.esito==='full'||r.esito==='partial')r.esito='malattia';}
-    var row={m:emp.m,c:emp.c,n:emp.n,j:emp.j,cu:emp.cu,ib:emp.ib,r:r,exR:exR,ml:emp.ml||0,ps:emp.ps};
-    if(emp.j==='FC')fcData.push(row);else vmData.push(row);
-  });
-  var areaPct=totTargetEur>0?totConsEur/totTargetEur:null;
-
-  var h='<div class="wg" style="margin-bottom:16px"><div class="wg-title">&#128202; FC + VM — Riepilogo '+MONTH_NAMES.IT[CFG_MONTH]+' '+CFG_YEAR+(isP?' — PREVENTIVO':' — CONSUNTIVO')+'</div>';
-
-  // KPI cards
-  h+='<div style="display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-bottom:16px">';
-  [{l:'Dipendenti',v:pool.length,c:'#5b6abf'},{l:'Premio pieno',v:nFull,c:'#2d7a3a'},{l:'Premio ridotto',v:nPartial,c:'#cf8b4e'},{l:'Soglia/no SY',v:nPartialNosy,c:'#856404'},{l:'Nessun premio',v:nNone,c:'#cf5b5b'},{l:'Sospesi',v:nSospesi,c:'#b0a99f'}].forEach(function(s){
-    h+='<div style="background:#faf9f7;border:1px solid #e5e1db;border-radius:8px;padding:12px;text-align:center">';
-    h+='<div style="font-size:22px;font-weight:800;color:'+s.c+'">'+s.v+'</div>';
-    h+='<div style="font-size:10px;color:#8a8680;margin-top:3px">'+s.l+'</div></div>';
-  });
-  h+='</div>';
-
-  // Riepilogo SAS → fatturato (da Luglio 2026, consuntivo). Aggregato per area Field Coach/VM
-  // (dato QWRT per field_coach, non più per negozio — vedi FC_AREA_SAS).
-  if(typeof sasNewActive==='function'&&sasNewActive()&&!isP&&nSasFC>0){
-    h+='<div style="margin-bottom:16px"><div style="font-size:11px;font-weight:700;color:#a07d2c;margin-bottom:8px;text-transform:uppercase;letter-spacing:1px">Valore SAS → Fatturato (EUR) — '+nSasFC+' aree</div>';
-    h+='<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px">';
-    [{l:'Riconosciuto',v:totSasRecEur,c:'#c9a96e'},{l:'Applicato al fatturato',v:totSasUsedEur,c:'#2d7a3a'},{l:'Riserva riportata',v:totSasReserveEur,c:'#5ba4cf'}].forEach(function(s){
-      h+='<div style="background:#faf9f7;border:1px solid #e5e1db;border-radius:8px;padding:12px;text-align:center"><div style="font-size:18px;font-weight:800;color:'+s.c+'">'+fc(s.v,"EUR")+'</div><div style="font-size:10px;color:#8a8680;margin-top:3px">'+s.l+'</div></div>';
-    });
-    h+='</div></div>';
-  }
-
-  // Totali fatturato + premi
-  h+='<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:16px">';
-  // Target area totale
-  h+='<div style="background:#2c2925;border-radius:8px;padding:14px">';
-  h+='<div style="font-size:9px;text-transform:uppercase;letter-spacing:1px;color:#a09a92;margin-bottom:4px">TARGET AREA TOT.</div>';
-  h+='<div style="font-size:18px;font-weight:800;color:#c9a96e">'+fc(Math.round(totTargetEur),'EUR')+'</div></div>';
-  // Consuntivo (o potenziale)
-  h+='<div style="background:#2c2925;border-radius:8px;padding:14px">';
-  h+='<div style="font-size:9px;text-transform:uppercase;letter-spacing:1px;color:#a09a92;margin-bottom:4px">'+(isP?'POTENZIALE':'CONSUNTIVO AREA TOT.')+'</div>';
-  var totConsConEsub=totConsEur+totEsuberoEur;
-  var areaPctWithEsub=totTargetEur>0?totConsConEsub/totTargetEur:null;
-  var consColor=areaPctWithEsub===null?'#a09a92':areaPctWithEsub>=FCVM_PARAMS.soglia100?'#5bb98c':areaPctWithEsub>=FCVM_PARAMS.soglia60?'#c9a96e':'#e07b4e';
-  h+='<div style="font-size:18px;font-weight:800;color:'+consColor+'">'+fc(Math.round(totConsEur),'EUR')+(areaPctWithEsub!==null?' <span style="font-size:12px;color:'+consColor+';">('+fPct(areaPctWithEsub)+')</span>':'')+'</div>';
-  if(!isP&&totEsuberoEur>0)h+='<div style="font-size:10px;color:#5b6abf;margin-top:2px">+'+fc(Math.round(totEsuberoEur),'EUR')+' esub. → Tot. '+fc(Math.round(totConsConEsub),'EUR')+'</div>';
-  h+='</div>';
-  // Totale premi
-  h+='<div style="background:#2c2925;border-radius:8px;padding:14px">';
-  h+='<div style="font-size:9px;text-transform:uppercase;letter-spacing:1px;color:#a09a92;margin-bottom:4px">TOTALE PREMI EUR</div>';
-  h+='<div style="font-size:18px;font-weight:800;color:#c9a96e">'+fc(Math.round(totEur),'EUR')+'</div></div>';
-  h+='</div>';
-  h+='</div>';
-
-  // Dettaglio per ruolo FC / VM
-  [{label:'&#128084; Field Coach',data:fcData},{label:'&#128241; Visual Merchandiser',data:vmData}].forEach(function(group){
-    if(!group.data.length)return;
-    h+='<div class="wg" style="margin-bottom:16px"><div class="wg-title">'+group.label+'</div>';
-    h+='<div class="scroll-wrap"><table style="width:100%;border-collapse:collapse;font-size:10px">';
-    h+='<thead><tr style="background:#2c2925;color:#c9a96e">';
-    h+='<th style="padding:6px 10px;text-align:left">Matricola</th><th style="text-align:left;padding:6px 8px">Cognome Nome</th>';
-    h+='<th style="text-align:right;padding:6px 8px">Target EUR</th>';
-    if(!isP)h+='<th style="text-align:right;padding:6px 8px">Cons. EUR</th>';
-    if(!isP&&totEsuberoEur>0)h+='<th style="text-align:right;padding:6px 8px;color:#c7d2fe">Esubero</th><th style="text-align:right;padding:6px 8px;color:#c7d2fe">Cons. Tot.</th>';
-    h+='<th style="text-align:right;padding:6px 8px">% Area</th>';
-    h+='<th style="text-align:right;padding:6px 8px">SY LY</th>';
-    if(!isP)h+='<th style="text-align:right;padding:6px 8px">SY CY</th>';
-    h+='<th style="text-align:right;padding:6px 8px">Premio LC</th>';
-    h+='<th style="text-align:right;padding:6px 8px">Premio EUR</th>';
-    h+='<th style="text-align:center;padding:6px 8px">Esito</th>';
-    if(!isP)h+='<th style="text-align:center;padding:6px 8px">Mal.</th>';
-    h+='</tr></thead><tbody>';
-    var totTgt=0,totCns=0,totEsub=0,totPremEur=0;
-    group.data.forEach(function(row,i){
-      var r=row.r;
-      var ec2={full:'#2d7a3a',partial:'#cf8b4e',partial_nosy:'#856404',none:'#cf5b5b',preventivo:'#c9a96e',sospeso:'#b0a99f',malattia:'#c9a96e'}[r.esito]||'#a09a92';
-      var el2={full:'✓ Pieno',partial:fPct(FCVM_PARAMS.pct60),partial_nosy:'Soglia/—SY',none:'✗',preventivo:'Max',sospeso:'Sospeso',malattia:'Ridotto'}[r.esito]||r.esito;
-      var pc=r.totTarget>0?r.pct:null;
-      var bg=i%2===0?'#fff':'#faf9f7';
-      var rowOpacity=row.ps==="SI"?'opacity:.45;':'';
-      totTgt+=r.totTarget; totCns+=(!isP?r.totCons:r.totTarget); totEsub+=(!isP?r.totEsubero:0); var aggRowEur2=Math.round((AGG_FCVM[row.m]||0)*getFcVmExRate(row.cu)*100)/100;totPremEur+=(r.hasBdg?r.totalPremioEur:r.premio_eur)+aggRowEur2;
-      h+='<tr style="background:'+bg+';'+rowOpacity+'">';
-      h+='<td style="padding:4px 10px;font-family:monospace;color:#8a8680">'+esc(String(row.m))+'</td>';
-      h+='<td style="padding:4px 8px;font-weight:600">'+esc(row.c)+' '+esc(row.n)+'</td>';
-      h+='<td style="padding:4px 8px;text-align:right">'+fc(r.totTarget,'EUR')+'</td>';
-      if(!isP)h+='<td style="padding:4px 8px;text-align:right">'+fc(r.totCons,'EUR')+'</td>';
-      if(!isP&&totEsuberoEur>0){
-        h+='<td style="padding:4px 8px;text-align:right;color:#5b6abf">'+(r.totEsubero>0?'+'+fc(Math.round(r.totEsubero),'EUR'):'—')+'</td>';
-        h+='<td style="padding:4px 8px;text-align:right;font-weight:600">'+fc(Math.round(r.totConsWithEsub),'EUR')+'</td>';
-      }
-      h+='<td style="padding:4px 8px;text-align:right;font-weight:700;color:'+(pc===null?'#a09a92':pc>=FCVM_PARAMS.soglia100?'#2d7a3a':pc>=FCVM_PARAMS.soglia60?'#cf8b4e':'#cf5b5b')+'">'+(pc!==null?fPct(pc):'—')+'</td>';
-      h+='<td style="padding:4px 8px;text-align:right;color:#6b6560">'+(r.syLyArea!=null?fDec(r.syLyArea,2):'—')+'</td>';
-      if(!isP)h+='<td style="padding:4px 8px;text-align:right;font-weight:600;color:'+(r.syAreaCy!=null?(r.syOk?'#2d7a3a':'#cf5b5b'):'#a09a92')+'">'+(r.syAreaCy!=null?fDec(r.syAreaCy,2):'—')+'</td>';
-      var finalRowLC=(r.hasBdg?r.totalPremioLC:r.premio)+(AGG_FCVM[row.m]||0);
-      var finalRowEur=(r.hasBdg?r.totalPremioEur:r.premio_eur)+Math.round((AGG_FCVM[row.m]||0)*getFcVmExRate(row.cu)*100)/100;
-      h+='<td style="padding:4px 8px;text-align:right;font-weight:700;color:'+ec2+'">'+fc(finalRowLC,row.cu||'EUR')+(AGG_FCVM[row.m]?'<span style="font-size:8px;color:#c9a96e"> +'+fc(AGG_FCVM[row.m],row.cu||'EUR')+'</span>':'')+'</td>';
-      h+='<td style="padding:4px 8px;text-align:right;font-weight:700;color:'+ec2+'">'+fc(finalRowEur,'EUR')+'</td>';
-      h+='<td style="padding:4px 8px;text-align:center;font-weight:700;color:'+ec2+'">'+el2+'</td>';
-      if(!isP){var mlA=row.ml||0;var mlcA=mlA===0?'ml-0':mlA<SICK_50?'ml-0':mlA<SICK_0?'ml-low':'ml-high';h+='<td style="padding:4px 8px;text-align:center"><span class="ml-dot '+mlcA+'"></span>'+(mlA>0?mlA:'—')+'</td>';}
-      h+='</tr>';
-    });
-    // Totale gruppo
-    h+='<tr style="background:#3d3a36">';
-    h+='<td colspan="2" style="padding:5px 10px;font-weight:700;color:#c9a96e;font-size:10px">TOTALE '+group.data.length+' dipendenti</td>';
-    h+='<td style="padding:5px 8px;text-align:right;font-weight:700;color:#f5f4f1">'+fc(Math.round(totTgt),'EUR')+'</td>';
-    if(!isP)h+='<td style="padding:5px 8px;text-align:right;font-weight:700;color:#f5f4f1">'+fc(Math.round(totCns),'EUR')+'</td>';
-    if(!isP&&totEsuberoEur>0)h+='<td style="padding:5px 8px;text-align:right;font-weight:700;color:#c7d2fe">'+fc(Math.round(totEsub),'EUR')+'</td><td style="padding:5px 8px;text-align:right;font-weight:700;color:#c7d2fe">'+fc(Math.round(totCns+totEsub),'EUR')+'</td>';
-    h+='<td></td><td></td>';
-    if(!isP)h+='<td></td>';
-    h+='<td colspan="2" style="padding:5px 8px;text-align:right;font-weight:800;color:#c9a96e">'+fc(Math.round(totPremEur),'EUR')+'</td>';
-    h+='<td></td>';
-    if(!isP)h+='<td></td>';
-    h+='</tr>';
-    h+='</tbody></table></div></div>';
-  });
-
-  document.getElementById('p2').innerHTML=h+renderMonitorSection();
-}
 
 // ── Fonti Dati ────────────────────────────────────────────────
 function rSourcesFcvm(){
@@ -14288,7 +13819,7 @@ function loadFcVmMalattie(file){
         if(matrFound!=null){FC_EMP[matrFound].ml=days;matched++;}else notFound++;
       }
     }
-    autoSave();rCFcvm();rAFcvm();rSources();
+    autoSave();rCFcvm();rSources();
     alert('Malattie FC/VM: '+matched+' abbinate'+(notFound>0?', '+notFound+' non trovate':'')+'.\n\n'+SICK_50+' gg → 50% · '+SICK_0+' gg → 0%');
   }catch(ex){alert('Errore lettura malattie:\n'+ex.message);}},50);};
   reader.readAsArrayBuffer(file);
@@ -14511,7 +14042,7 @@ function applyFcVmAnagrafica(){
   syncFcExRates();
   // Aggiorna header contatore
   updateHeaderCount();
-  rC();rA();rSources();autoSave();
+  rC();rSources();autoSave();
   alert(importDone("fc_anagrafica","Anagrafica FC+VM","",'✅ Anagrafica FC+VM applicata: '+list.length+' dipendenti, '+Object.keys(FC_MAP).length+' negozi.'+(nManFc?'\n('+nManFc+' inseriti manualmente mantenuti)':'')));
 }
 
@@ -14586,7 +14117,7 @@ function loadFcVmTarget(file){
     var msg='✅ Target FC+VM importato:\n• '+imported+' store caricati';
     if(ratesFound>0)msg+='\n• '+ratesFound+' cambi valuta derivati da EUR/LC';
     if(useFallback)msg+='\n⚠ Usata colonna LC come fallback (cambi non derivabili)';
-    rC();rA();rSources();autoSave();
+    rC();rSources();autoSave();
     alert(importDone("fc_target","Target FC+VM",(file&&file.name),msg));
   }catch(ex){alert('Errore: '+ex.message);}},50);};
   reader.readAsArrayBuffer(file);
@@ -14617,7 +14148,7 @@ function loadMonthlySyLyExcel(file){
         if(sid&&!isNaN(val)){MONTHLY_SYLY[sid]=val;imported++;}
       });
       alert(importDone("syly","SY LY mensile",(file&&file.name),'\u2705 SY LY mensile importata:\n\u2022 '+imported+' store caricati\n\u2022 Colonna: '+syCol));
-      rSources();rC();rA();
+      rSources();rC();
     }catch(ex){alert('Errore lettura file SY LY: '+ex.message);}
   };
   reader.readAsArrayBuffer(file);
@@ -14688,7 +14219,7 @@ function loadFcVmSyLy(file){
 
     var msg='✅ SY LY importata:\n• '+imported+' store caricati\n• SY LY = Fatturato LY / Traffico LY (aggregato per area in calcolo)';
     if(noTraffic>0)msg+='\n⚠ '+noTraffic+' store senza traffico — SY non usata per quelle aree';
-    rC();rA();rSources();autoSave();
+    rC();rSources();autoSave();
     alert(importDone("fc_syly","SY LY FC+VM",(file&&file.name),msg));
   }catch(ex){alert('Errore: '+ex.message);}},50);};
   reader.readAsArrayBuffer(file);
@@ -14736,7 +14267,7 @@ function loadFcVmSas(file){
       imported++;
     }
     alert(importDone("fc_sas","SAS FC+VM",(file&&file.name),'✅ SAS FC+VM importati: '+imported+' negozi'+(withVal>0?(' · '+withVal+' con valore'):'')+'.'));
-    rC();rA();rSources();autoSave();
+    rC();rSources();autoSave();
   }catch(ex){alert('Errore import SAS FC+VM:\n'+ex.message);}},50);};
   reader.readAsArrayBuffer(file);
 }
@@ -14808,7 +14339,7 @@ function loadFcVmSasArea(file){
       if(dupMatr.length>10)msg+='\n...';
     }
     alert(importDone("fc_sas_area","SAS Area FC",(file&&file.name),msg));
-    rC();rA();rSources();autoSave();
+    rC();rSources();autoSave();
   }catch(ex){alert('Errore import SAS Area:\n'+ex.message);}},50);};
   reader.readAsArrayBuffer(file);
 }
@@ -14857,7 +14388,7 @@ function loadFcVmSasRiserva(file){
     var msg='✅ Riserva SAS FC/VM mese precedente importata: '+parsed.length+' aree · totale '+tot.toLocaleString('it-IT',{minimumFractionDigits:2,maximumFractionDigits:2})+' EUR.';
     if(notFound.length)msg+='\n\n⚠ Non abbinati ('+notFound.length+'):\n'+notFound.slice(0,10).join('\n')+(notFound.length>10?'\n...':'');
     alert(importDone("fc_sas_riserva","Riserva SAS FC",(file&&file.name),msg));
-    rC();rA();rSources();autoSave();
+    rC();rSources();autoSave();
   }catch(ex){alert('Errore import Riserva SAS FC/VM:\n'+ex.message);}},50);};
   reader.readAsArrayBuffer(file);
 }
@@ -14933,7 +14464,7 @@ function loadFcVmResults(file){
 
     var msg='✅ Risultati FC+VM importati:\n• '+imported+' store caricati\n• SY CY = Gross Sales / Traffico';
     if(noTraffic>0)msg+='\n⚠ '+noTraffic+' store senza traffico';
-    rC();rA();rSources();autoSave();
+    rC();rSources();autoSave();
     alert(importDone("fc_results","Consuntivo FC+VM",(file&&file.name),msg));
   }catch(ex){alert('Errore: '+ex.message);}},50);};
   reader.readAsArrayBuffer(file);
@@ -14992,7 +14523,7 @@ function loadFcVmPrevResults(file){
       var p=FC_PREV_RESULTS[sid];
       if(p.to_eur>0)totEsub+=Math.max(0,p.sc_eur-p.to_eur);
     });
-    rC();rA();rSources();autoSave();
+    rC();rSources();autoSave();
     var nStore=Object.keys(FC_PREV_RESULTS).length;
     var colInfo='Colonne rilevate:\n• Target (col.'+(hdr.to>=0?hdr.to+1:'—')+'): '+(hdr.to>=0?'✓':'non trovata')+'\n• Consuntivo (col.'+(hdr.sc+1)+'): ✓';
     alert(importDone("fc_prev","Risultati mese precedente FC+VM",(file&&file.name),'✅ Risultati mese precedente caricati:\n• '+imported+' righe, '+nStore+' store\n• Esubero area totale: € '+Math.round(totEsub).toLocaleString()+'\n\n'+colInfo));
@@ -15183,13 +14714,13 @@ function toggleFcVmStoreFlag(input){
   }
 
   // Aggiorna calcolo premi e analisi in background (senza toccare il DOM del tab negozi)
-  rC();rA();
+  rC();
   autoSave();
 }
 
 function clearFcVmFlags(){
   FC_STORE_FLAGS={};
-  rC();rA();rStoresFcvm();autoSave();
+  rC();rStoresFcvm();autoSave();
 }
 
 // ── Tab Aggiunte FC+VM ───────────────────────────────────────────────────
@@ -15262,7 +14793,7 @@ function clearFcVmData(){
   resetEverything();
   // Forza re-render di tutti i pannelli indipendentemente dal tab attivo
   try{rC();}catch(ex){}
-  try{rA();}catch(ex){}
+  
   try{rSources();}catch(ex){}
   try{if(typeof rDist==="function")rDist();}catch(ex){}
   try{if(typeof rAgg==="function")rAgg();}catch(ex){}
@@ -15378,7 +14909,7 @@ function saveMonitorSnap(){
   }
   autoSave();
   alert("Snapshot salvato: "+snap.label+" ("+snap.employees.length+" dipendenti)");
-  rA();
+  rC();
 }
 
 function _buildMensileSnap(){
@@ -15516,7 +15047,7 @@ function _buildSeasonalSnap(){
 function deleteMonitorSnap(id){
   if(!confirm("Eliminare questo snapshot?"))return;
   MONITOR_SNAPS=MONITOR_SNAPS.filter(function(s){return s.id!==id;});
-  autoSave();rA();
+  autoSave();rC();
 }
 
 function _mSum(rows,f){return rows.reduce(function(a,r){return a+(r[f]||0);},0);}
@@ -15657,15 +15188,24 @@ function exportMonitorExcel(){
   XLSX.writeFile(wb,"IncentiveMonitor_"+CFG_YEAR+".xlsx");
 }
 
+// Incentive Monitor dentro Calcolo Premi (ex tab Analisi): sezione comprimibile in fondo alla tabella.
+// Lo stato aperto/chiuso sopravvive ai re-render di rC (che riscrive tutto il pannello).
+var _monOpen=false;
+function monitorBlockHtml(){
+  var n=MONITOR_SNAPS.length;
+  return '<details id="monDetails" style="margin-top:16px"'+(_monOpen?' open':'')+' ontoggle="_monOpen=this.open">'
+    +'<summary style="cursor:pointer;font-size:13px;font-weight:700;color:#2c2925;padding:8px 0">&#128200; Incentive Monitor <span style="font-weight:500;color:#a09a92;font-size:11px">('+n+' snapshot salvati)</span></summary>'
+    +renderMonitorSection()+'</details>';
+}
 function renderMonitorSection(){
   var typeBadge={
     mensile:'<span style="background:#e8f4fd;color:#1a6da3;border-radius:4px;padding:1px 7px;font-size:10px;font-weight:700">MENSILE</span>',
     fcvm:'<span style="background:#fdf0e8;color:#a34f1a;border-radius:4px;padding:1px 7px;font-size:10px;font-weight:700">FC+VM</span>',
     seasonal:'<span style="background:#e8f5e9;color:#2d7a3a;border-radius:4px;padding:1px 7px;font-size:10px;font-weight:700">SEASONAL</span>'
   };
-  var h='<div class="wg" style="margin-top:16px;border-top:2px solid #c9a96e;padding-top:16px">';
+  var h='<div class="wg" style="margin-top:4px">';
   h+='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">';
-  h+='<div style="font-size:15px;font-weight:700;color:#2c2925">&#128200; Incentive Monitor</div>';
+  h+='<div style="font-size:11px;color:#8a8680">Snapshot consuntivo salvati con «Salva per Monitor», da esportare in un unico Excel.</div>';
   h+='<div style="display:flex;gap:8px">';
   h+='<button class="exp-btn btn-amber" onclick="document.querySelectorAll(\'.mon-snap-cb\').forEach(function(c){c.checked=true;});exportMonitorExcel();" style="font-size:10px;padding:4px 14px">&#9776; Seleziona tutto ed esporta</button>';
   h+='<button class="exp-btn btn-green" onclick="exportMonitorExcel()" style="font-size:10px;padding:4px 14px">&#9989; Genera Excel selezionati</button>';
@@ -16175,578 +15715,10 @@ _afterScripts(function(){
   try{document.getElementById("tabs").addEventListener("click",stepBarSoon);}catch(_e){}
 });
 
-// ── #10 SIMULATORE WHAT-IF ────────────────────────────────────────────────
-"use strict";
-
-// ── Parametri slider mensile ──────────────────────────────────────────────
-var SIM_PARAM_DEFS=[
-  {k:"bdg100",    label:"Soglia BDG 100%",         min:0.90, max:1.05, step:0.001,  suffix:"",  decimals:3, group:"BDG"},
-  {k:"bdg60",     label:"Soglia BDG ridotto",      min:0.80, max:1.00, step:0.001,  suffix:"",  decimals:3, group:"BDG"},
-  {k:"bdg60mult", label:"Molt. BDG ridotto",       min:0.30, max:0.90, step:0.05,   suffix:"",  decimals:2, group:"BDG"},
-  {k:"workgamePct",label:"% Workgame",             min:0.00, max:0.50, step:0.01,   suffix:"",  decimals:2, group:"BDG"},
-  {k:"digPct",    label:"% Digital",               min:0.10, max:0.60, step:0.01,   suffix:"",  decimals:2, group:"KPI"},
-  {k:"syPct",     label:"% Shopper Yield",         min:0.01, max:0.10, step:0.005,  suffix:"",  decimals:3, group:"KPI"},
-  {k:"privPct",   label:"% Privilege",             min:0.00, max:0.10, step:0.005,  suffix:"",  decimals:3, group:"KPI"},
-  {k:"qtyPct",    label:"% QTY",                   min:0.10, max:1.00, step:0.05,   suffix:"",  decimals:2, group:"KPI"},
-  {k:"artPct",    label:"% Articoli",              min:0.10, max:0.60, step:0.01,   suffix:"",  decimals:2, group:"KPI"},
-  {k:"sasRate",   label:"SAS rate (€/SAS)",        min:0.5,  max:5.0,  step:0.1,    suffix:"€", decimals:1, group:"SAS/DCC"},
-  {k:"sasMax",    label:"SAS max (€)",             min:50,   max:500,  step:10,     suffix:"€", decimals:0, group:"SAS/DCC"},
-  {k:"dccRate",   label:"DCC rate (%)",            min:0.001,max:0.01, step:0.0005, suffix:"",  decimals:4, group:"SAS/DCC"},
-  {k:"dccMax",    label:"DCC max (€)",             min:25,   max:300,  step:5,      suffix:"€", decimals:0, group:"SAS/DCC"}
-];
-
-// ── Parametri slider FC+VM ────────────────────────────────────────────────
-var SIM_FCVM_PARAM_DEFS=[
-  {k:"soglia100", label:"Soglia premio pieno (%)",   min:0.85, max:1.00, step:0.005, suffix:"%", decimals:1, group:"Soglie", scale:100},
-  {k:"soglia60",  label:"Soglia premio ridotto (%)", min:0.80, max:1.00, step:0.005, suffix:"%", decimals:1, group:"Soglie", scale:100},
-  {k:"pct60",     label:"% premio ridotto",          min:0.30, max:0.90, step:0.05,  suffix:"%", decimals:0, group:"Soglie", scale:100}
-];
-
-var _SIM_ORIG_PARAMS=null, _SIM_CURRENT=null;
-var _SIM_FCVM_ORIG=null,   _SIM_FCVM_CUR=null;
-var _SIM_SEAS_ORIG=null,   _SIM_SEAS_CUR=null;
-var _SIM_DEBOUNCE_TIMER=null;
-
-// ── Calc mensile ──────────────────────────────────────────────────────────
-function _simComputePayout(simParams){
-  if(typeof PARAMS==="undefined"||!Array.isArray(E))return null;
-  // slider delle fasce Subscription (subC0..): riportati sulle fasce della copia di parametri simulata
-  if(simParams.subBands)for(var _bi=0;_bi<simParams.subBands.length;_bi++){if(simParams["subC"+_bi]!==undefined)simParams.subBands[_bi].c=simParams["subC"+_bi];}
-  var orig=PARAMS; try{ PARAMS=simParams;
-    var tot=0,n=0,byR={};
-    E.forEach(function(e){
-      var v=0;try{v=(typeof calcEUR==="function")?(calcEUR(e)||0):0;}catch(ex){}
-      tot+=v;if(v>0.01)n++;
-      var r=e.j||"(altro)";if(!byR[r])byR[r]={tot:0,n:0};byR[r].tot+=v;byR[r].n++;
-    });
-    return{totEur:tot,nWithPremio:n,byRole:byR};
-  }finally{PARAMS=orig;}
-}
-function _simCountChanges(origP,simP){
-  if(typeof PARAMS==="undefined"||!Array.isArray(E))return 0;
-  var orig=PARAMS;try{
-    PARAMS=origP;var o=E.map(function(e){try{return calcEUR(e)||0}catch(ex){return 0}});
-    PARAMS=simP; var s=E.map(function(e){try{return calcEUR(e)||0}catch(ex){return 0}});
-    var n=0;for(var i=0;i<o.length;i++){if(Math.abs(s[i]-o[i])>0.01)n++;}return n;
-  }finally{PARAMS=orig;}
-}
-
-// ── Calc FC+VM ────────────────────────────────────────────────────────────
-function _simComputePayoutFcvm(simFcvmP){
-  if(typeof FCVM_PARAMS==="undefined")return null;
-  var pool=Object.values(FC_EMP||{});
-  if(!pool.length)return null;
-  var orig=FCVM_PARAMS;try{FCVM_PARAMS=simFcvmP;
-    var tot=0,n=0,byR={};
-    pool.forEach(function(emp){
-      var r=calcFcVmPremio(emp.m);
-      var exR=getFcVmExRate(emp.cu);
-      var v=(r.hasBdg?r.totalPremioEur:r.premio_eur)+Math.round((AGG_FCVM[emp.m]||0)*exR*100)/100;
-      tot+=v;if(v>0.01)n++;
-      var role=emp.j||"(altro)";if(!byR[role])byR[role]={tot:0,n:0};byR[role].tot+=v;byR[role].n++;
-    });
-    return{totEur:tot,nWithPremio:n,byRole:byR};
-  }finally{FCVM_PARAMS=orig;}
-}
-function _simCountChangesFcvm(origP,simP){
-  if(typeof FCVM_PARAMS==="undefined")return 0;
-  var pool=Object.values(FC_EMP||{});
-  var orig=FCVM_PARAMS;try{
-    FCVM_PARAMS=origP;var o=pool.map(function(emp){var r=calcFcVmPremio(emp.m);return r.hasBdg?r.totalPremioEur:r.premio_eur;});
-    FCVM_PARAMS=simP; var s=pool.map(function(emp){var r=calcFcVmPremio(emp.m);return r.hasBdg?r.totalPremioEur:r.premio_eur;});
-    var n=0;for(var i=0;i<o.length;i++){if(Math.abs(s[i]-o[i])>0.01)n++;}return n;
-  }finally{FCVM_PARAMS=orig;}
-}
-
-// ── Calc Seasonal ─────────────────────────────────────────────────────────
-// Clone profondo di SEAS_CFG che preserva i valori Infinity (non serializzabili via JSON)
-function _simCloneSeasCfg(cfg){
-  return {
-    basePct:cfg.basePct,
-    sasMaxHours:cfg.sasMaxHours,
-    accTarget:cfg.accTarget,
-    kpi:cfg.kpi.map(function(k){return{k:k.k,label:k.label,weight:k.weight,threshold:k.threshold};}),
-    kpi_nosas:cfg.kpi_nosas.map(function(k){return{k:k.k,label:k.label,weight:k.weight,threshold:k.threshold};}),
-    kpi_noacc:cfg.kpi_noacc.map(function(k){return{k:k.k,label:k.label,weight:k.weight,threshold:k.threshold};}),
-    kpi_bb:(cfg.kpi_bb||[]).map(function(k){return{k:k.k,label:k.label,weight:k.weight,threshold:k.threshold};}),
-    bbFrom:cfg.bbFrom,
-    bbTo:cfg.bbTo,
-    dbFrom:cfg.dbFrom,
-    dbTo:cfg.dbTo,
-    molt_turnover:cfg.molt_turnover.map(function(r){return{from:r.from,to:r.to,coeff:r.coeff,label:r.label||""};}),
-    molt_inventario:cfg.molt_inventario.map(function(r){return{from:r.from,to:r.to,coeff:r.coeff,label:r.label||""};})
-  };
-}
-function _simComputePayoutSeasonal(simCfg){
-  if(typeof SEAS_CFG==="undefined"||!Array.isArray(E)||!E.length)return null;
-  var pool=E.filter(isSMVSM);
-  if(!pool.length)return null;
-  var orig=SEAS_CFG;
-  try{
-    SEAS_CFG=simCfg;
-    var tot=0,n=0,byR={};
-    var isMid=SEASON_PERIOD==="mid";
-    pool.forEach(function(e){
-      if(SEAS[e.m]&&SEAS[e.m].excluded)return;
-      var v=0;try{v=(isMid?calcMidSeason(e):calcSeasonal(e))*(e.ex||1);}catch(ex){}
-      tot+=v;if(v>0.01)n++;
-      var r=e.f||e.j||"(altro)";if(!byR[r])byR[r]={tot:0,n:0};byR[r].tot+=v;byR[r].n++;
-    });
-    return{totEur:tot,nWithPremio:n,byRole:byR};
-  }finally{SEAS_CFG=orig;}
-}
-function _simCountChangesSeasonal(origCfg,simCfg){
-  if(!Array.isArray(E)||!E.length)return 0;
-  var pool=E.filter(isSMVSM);
-  var orig=SEAS_CFG;
-  try{
-    var isMid=SEASON_PERIOD==="mid";
-    SEAS_CFG=origCfg;
-    var o=pool.map(function(e){if(SEAS[e.m]&&SEAS[e.m].excluded)return 0;try{return(isMid?calcMidSeason(e):calcSeasonal(e))*(e.ex||1);}catch(ex){return 0;}});
-    SEAS_CFG=simCfg;
-    var s=pool.map(function(e){if(SEAS[e.m]&&SEAS[e.m].excluded)return 0;try{return(isMid?calcMidSeason(e):calcSeasonal(e))*(e.ex||1);}catch(ex){return 0;}});
-    var n=0;for(var i=0;i<o.length;i++){if(Math.abs(s[i]-o[i])>0.01)n++;}return n;
-  }finally{SEAS_CFG=orig;}
-}
-
-// ── Helpers render comuni ─────────────────────────────────────────────────
-function _simFmt(v,p){
-  if(typeof v!=="number")return String(v);
-  var disp=(p.scale?v*p.scale:v);
-  return disp.toFixed(p.decimals).replace(".",",")+(p.suffix?(" "+p.suffix):"");
-}
-function _simCard(label,val,color,sub){
-  return '<div class="cd" style="text-align:left">'
-    +'<div style="font-size:10px;color:#8a8680;text-transform:uppercase;letter-spacing:0.5px;font-weight:600">'+esc(label)+'</div>'
-    +'<div style="font-size:20px;font-weight:700;color:'+(color||"#2c2925")+';margin-top:4px;font-family:\'DM Sans\',monospace">'+val+'</div>'
-    +(sub?'<div style="font-size:10px;color:#8a8680;margin-top:2px">'+sub+'</div>':'')
-    +'</div>';
-}
-function _simRenderImpact(origData,simData,nChanged,poolLen){
-  var dE=simData.totEur-origData.totEur;
-  var dP=origData.totEur>0?dE/origData.totEur:0;
-  var dc=dE>0.5?"#2d7a3a":(dE<-0.5?"#c0392b":"#8a8680");
-  var ih='<div class="cg" style="margin-bottom:16px">';
-  ih+=_simCard("Payout Originale","€"+Math.round(origData.totEur).toLocaleString("it-IT"),"#c9a96e",origData.nWithPremio+" dip. con premio");
-  ih+=_simCard("Payout Simulato","€"+Math.round(simData.totEur).toLocaleString("it-IT"),"#2d7a3a",simData.nWithPremio+" dip. con premio");
-  ih+=_simCard("Delta €",(dE>=0?"+":"")+"€"+Math.round(dE).toLocaleString("it-IT"),dc);
-  ih+=_simCard("Delta %",(dP>=0?"+":"")+(dP*100).toFixed(2)+"%",dc);
-  ih+=_simCard("Dip. con cambio",nChanged+"/"+poolLen,"#c9a96e",(poolLen>0?(nChanged/poolLen*100).toFixed(1)+"% del totale":""));
-  ih+='</div>';
-  document.getElementById("simImpactCards").innerHTML=ih;
-
-  var roles=Object.keys(origData.byRole).sort(function(a,b){return (origData.byRole[b].tot||0)-(origData.byRole[a].tot||0);});
-  var bh='<div style="background:#fff;border:1px solid #e5e1db;border-radius:6px;padding:14px;margin-bottom:16px">';
-  bh+='<div style="font-size:11px;color:#6b6560;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px">Impatto per ruolo</div>';
-  bh+='<div class="scroll-wrap" style="max-height:340px;border:none"><table style="font-size:11px">';
-  bh+='<thead><tr><th style="cursor:default">Ruolo</th><th style="cursor:default;text-align:center">N</th>';
-  bh+='<th style="cursor:default;text-align:right">Orig €</th><th style="cursor:default;text-align:right">Sim €</th>';
-  bh+='<th style="cursor:default;text-align:right">Δ €</th><th style="cursor:default;text-align:right">Δ %</th></tr></thead><tbody>';
-  roles.forEach(function(r){
-    var or=origData.byRole[r],sr=simData.byRole[r]||{tot:0,n:or.n};
-    var dEr=sr.tot-or.tot,dPr=or.tot>0?dEr/or.tot:0;
-    var dCr=dEr>0.5?"#2d7a3a":(dEr<-0.5?"#c0392b":"#8a8680");
-    bh+='<tr><td style="font-weight:600">'+esc(r)+'</td><td style="text-align:center;color:#8a8680">'+or.n+'</td>';
-    bh+='<td class="r mn" style="color:#c9a96e">€'+Math.round(or.tot).toLocaleString("it-IT")+'</td>';
-    bh+='<td class="r mn" style="color:#2d7a3a">€'+Math.round(sr.tot).toLocaleString("it-IT")+'</td>';
-    bh+='<td class="r mn" style="color:'+dCr+';font-weight:600">'+(dEr>=0?"+":"")+'€'+Math.round(dEr).toLocaleString("it-IT")+'</td>';
-    bh+='<td class="r mn" style="color:'+dCr+';font-weight:600">'+(dPr>=0?"+":"")+(dPr*100).toFixed(1)+'%</td></tr>';
-  });
-  bh+='</tbody></table></div></div>';
-  document.getElementById("simRoleBreakdown").innerHTML=bh;
-}
-
-// ── Render principale ─────────────────────────────────────────────────────
-function rSimulatore(){
-  var p10=document.getElementById("p10");
-  if(!p10)return;
-
-  // Dispatcher per modalità
-  if(PRIZE_MODE==="fcvm"){_rSimulatoreFcvm(p10);return;}
-  if(PRIZE_MODE==="seasonal"){_rSimulatoreSeasonal(p10);return;}
-
-  // Mensile
-  if(typeof PARAMS==="undefined"||!Array.isArray(E)||E.length===0){
-    p10.innerHTML='<div style="padding:24px;color:#8a8680">Caricare prima l\'anagrafica dipendenti (tab Fonti Dati).</div>';
-    return;
-  }
-  _SIM_ORIG_PARAMS=JSON.parse(JSON.stringify(PARAMS));
-  _SIM_CURRENT=JSON.parse(JSON.stringify(PARAMS));
-  (PARAMS.subBands||[]).forEach(function(b,i){_SIM_ORIG_PARAMS["subC"+i]=b.c;_SIM_CURRENT["subC"+i]=b.c;});
-
-  var h='<div style="padding:12px">';
-  h+='<div style="background:#faf9f7;border:1px solid #e5e1db;border-radius:6px;padding:12px 16px;margin-bottom:16px;font-size:12px;color:#6b6560;line-height:1.5">';
-  h+='<b style="color:#2c2925">Simulatore What-If — Mensile.</b> Muovi gli slider per vedere come cambia il payout totale e la distribuzione per ruolo. ';
-  h+='<b>Le modifiche sono solo di anteprima</b> — non vengono salvate nei PARAMS.';
-  h+='</div>';
-  h+='<div id="simImpactCards"></div>';
-  h+='<div style="background:#fff;border:1px solid #e5e1db;border-radius:6px;padding:16px;margin-bottom:16px">';
-  h+='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">';
-  h+='<div style="font-size:11px;color:#6b6560;font-weight:700;text-transform:uppercase;letter-spacing:0.5px">Parametri (anteprima)</div>';
-  h+='<button id="simResetBtn" class="exp-btn btn-grey" style="padding:4px 12px;font-size:11px">↺ Reset</button>';
-  h+='</div>';
-  h+='<div style="margin-bottom:14px;display:flex;align-items:center;gap:8px">';
-  h+='<input type="checkbox" id="sim_artEnabled" '+(PARAMS.artEnabled?'checked':'')+'>';
-  h+='<label for="sim_artEnabled" style="font-size:12px;color:#4e4b48;cursor:pointer">Articoli incentivati abilitati</label>';
-  h+='</div>';
-  // Da luglio 2026 il vecchio premio SAS (rate/max) è sostituito dalla policy SAS→Fatturato:
-  // gli slider non hanno più alcun effetto sul payout (isOn disattiva quel KPI), quindi li
-  // togliamo dal simulatore invece di lasciarli come controlli morti.
-  var simDefs=SIM_PARAM_DEFS.filter(function(p){return !(sasNewActive()&&(p.k==="sasRate"||p.k==="sasMax"));})
-    .map(function(p){return(sasNewActive()&&p.group==="SAS/DCC")?Object.assign({},p,{group:"DCC"}):p;});
-  // Da gen. 2027 Digital, SY e Privilege non sono piu' premi: al posto dei loro slider ci sono i coefficienti delle fasce Subscription
-  if(subNewActive()){
-    simDefs=simDefs.filter(function(p){return !(p.k==="digPct"||p.k==="syPct"||p.k==="privPct");});
-    (PARAMS.subBands||[]).forEach(function(b,i){simDefs.push({k:"subC"+i,label:"Subscription \u2014 fascia "+String.fromCharCode(65+i)+" ("+subBandLbl(i)+"): % BDG",min:0,max:1,step:0.05,suffix:"",decimals:2,group:"Subscription"});});
-  }
-  var groups={};
-  simDefs.forEach(function(p){if(!groups[p.group])groups[p.group]=[];groups[p.group].push(p);});
-  Object.keys(groups).forEach(function(g){
-    h+='<div style="margin-bottom:14px"><div style="font-size:10px;color:#8a8680;font-weight:600;text-transform:uppercase;letter-spacing:0.3px;margin-bottom:6px">'+esc(g)+'</div>';
-    h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px">';
-    groups[g].forEach(function(p){
-      var v=(PARAMS[p.k]!==undefined)?PARAMS[p.k]:_SIM_CURRENT[p.k];
-      h+='<div style="background:#faf9f7;border:1px solid #e5e1db;border-radius:4px;padding:8px 10px">';
-      h+='<div style="display:flex;justify-content:space-between;font-size:11px;color:#6b6560;margin-bottom:4px">';
-      h+='<span>'+esc(p.label)+'</span><span id="simVal_'+p.k+'" style="font-family:\'DM Sans\',monospace;color:#2c2925;font-weight:600">'+_simFmt(v,p)+'</span></div>';
-      h+='<input type="range" id="simRng_'+p.k+'" min="'+p.min+'" max="'+p.max+'" step="'+p.step+'" value="'+v+'" style="width:100%;accent-color:#c9a96e"></div>';
-    });
-    h+='</div></div>';
-  });
-  h+='</div><div id="simRoleBreakdown"></div></div>';
-  p10.innerHTML=h;
-
-  simDefs.forEach(function(p){
-    var el=document.getElementById("simRng_"+p.k);if(!el)return;
-    el.oninput=function(){var v=parseFloat(this.value);_SIM_CURRENT[p.k]=v;var lab=document.getElementById("simVal_"+p.k);if(lab)lab.textContent=_simFmt(v,p);_simScheduleRecalc();};
-  });
-  var cb=document.getElementById("sim_artEnabled");
-  if(cb)cb.onchange=function(){_SIM_CURRENT.artEnabled=this.checked;_simScheduleRecalc();};
-  document.getElementById("simResetBtn").onclick=function(){
-    _SIM_CURRENT=JSON.parse(JSON.stringify(_SIM_ORIG_PARAMS));
-    simDefs.forEach(function(p){var el=document.getElementById("simRng_"+p.k);var lab=document.getElementById("simVal_"+p.k);var v=_SIM_CURRENT[p.k];if(el)el.value=v;if(lab)lab.textContent=_simFmt(v,p);});
-    var cb2=document.getElementById("sim_artEnabled");if(cb2)cb2.checked=!!_SIM_CURRENT.artEnabled;
-    _simRecalc();
-  };
-  _simRecalc();
-}
-
-// ── Render FC+VM ──────────────────────────────────────────────────────────
-function _rSimulatoreFcvm(p10){
-  var pool=Object.values(FC_EMP||{});
-  if(!pool.length){
-    p10.innerHTML='<div style="padding:24px;color:#8a8680">Caricare prima l\'anagrafica FC+VM (tab Fonti Dati).</div>';
-    return;
-  }
-  _SIM_FCVM_ORIG=JSON.parse(JSON.stringify(FCVM_PARAMS));
-  _SIM_FCVM_CUR =JSON.parse(JSON.stringify(FCVM_PARAMS));
-
-  var h='<div style="padding:12px">';
-  h+='<div style="background:#faf9f7;border:1px solid #e5e1db;border-radius:6px;padding:12px 16px;margin-bottom:16px;font-size:12px;color:#6b6560;line-height:1.5">';
-  h+='<b style="color:#2c2925">Simulatore What-If — FC + VM.</b> Muovi le soglie per vedere l\'impatto sul payout area (FC e VM). ';
-  h+='<b>Le modifiche sono solo di anteprima</b> — non vengono salvate.';
-  h+='</div>';
-  h+='<div id="simImpactCards"></div>';
-  h+='<div style="background:#fff;border:1px solid #e5e1db;border-radius:6px;padding:16px;margin-bottom:16px">';
-  h+='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">';
-  h+='<div style="font-size:11px;color:#6b6560;font-weight:700;text-transform:uppercase;letter-spacing:0.5px">Soglie premio (anteprima)</div>';
-  h+='<button id="simFcvmResetBtn" class="exp-btn btn-grey" style="padding:4px 12px;font-size:11px">↺ Reset</button>';
-  h+='</div>';
-  h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px">';
-  SIM_FCVM_PARAM_DEFS.forEach(function(p){
-    var v=FCVM_PARAMS[p.k];
-    h+='<div style="background:#faf9f7;border:1px solid #e5e1db;border-radius:4px;padding:8px 10px">';
-    h+='<div style="display:flex;justify-content:space-between;font-size:11px;color:#6b6560;margin-bottom:4px">';
-    h+='<span>'+esc(p.label)+'</span><span id="simFcvmVal_'+p.k+'" style="font-family:\'DM Sans\',monospace;color:#2c2925;font-weight:600">'+_simFmt(v,p)+'</span></div>';
-    h+='<input type="range" id="simFcvmRng_'+p.k+'" min="'+p.min+'" max="'+p.max+'" step="'+p.step+'" value="'+v+'" style="width:100%;accent-color:#5b6abf"></div>';
-  });
-  h+='</div>';
-  // Tabella esito per dipendente
-  h+='<div style="margin-top:16px;font-size:10px;color:#8a8680;font-weight:600;text-transform:uppercase;letter-spacing:0.3px;margin-bottom:6px">Impatto per dipendente</div>';
-  h+='<div id="simFcvmDetail" class="scroll-wrap" style="max-height:320px;border:none"></div>';
-  h+='</div>';
-  h+='<div id="simRoleBreakdown"></div></div>';
-  p10.innerHTML=h;
-
-  SIM_FCVM_PARAM_DEFS.forEach(function(p){
-    var el=document.getElementById("simFcvmRng_"+p.k);if(!el)return;
-    el.oninput=function(){var v=parseFloat(this.value);_SIM_FCVM_CUR[p.k]=v;var lab=document.getElementById("simFcvmVal_"+p.k);if(lab)lab.textContent=_simFmt(v,p);_simScheduleRecalcFcvm();};
-  });
-  document.getElementById("simFcvmResetBtn").onclick=function(){
-    _SIM_FCVM_CUR=JSON.parse(JSON.stringify(_SIM_FCVM_ORIG));
-    SIM_FCVM_PARAM_DEFS.forEach(function(p){var el=document.getElementById("simFcvmRng_"+p.k);var lab=document.getElementById("simFcvmVal_"+p.k);var v=_SIM_FCVM_CUR[p.k];if(el)el.value=v;if(lab)lab.textContent=_simFmt(v,p);});
-    _simRecalcFcvm();
-  };
-  _simRecalcFcvm();
-}
-
-function _simScheduleRecalc(){
-  if(_SIM_DEBOUNCE_TIMER)clearTimeout(_SIM_DEBOUNCE_TIMER);
-  _SIM_DEBOUNCE_TIMER=setTimeout(_simRecalc,150);
-}
-function _simScheduleRecalcFcvm(){
-  if(_SIM_DEBOUNCE_TIMER)clearTimeout(_SIM_DEBOUNCE_TIMER);
-  _SIM_DEBOUNCE_TIMER=setTimeout(_simRecalcFcvm,150);
-}
-function _simScheduleRecalcSeasonal(){
-  if(_SIM_DEBOUNCE_TIMER)clearTimeout(_SIM_DEBOUNCE_TIMER);
-  _SIM_DEBOUNCE_TIMER=setTimeout(_simRecalcSeasonal,150);
-}
-
-function _simRecalc(){
-  var orig=_simComputePayout(_SIM_ORIG_PARAMS);
-  var sim=_simComputePayout(_SIM_CURRENT);
-  if(!orig||!sim)return;
-  var nChanged=_simCountChanges(_SIM_ORIG_PARAMS,_SIM_CURRENT);
-  _simRenderImpact(orig,sim,nChanged,E.length);
-}
-
-// ── Render Seasonal ───────────────────────────────────────────────────────
-function _rSimulatoreSeasonal(p10){
-  if(!Array.isArray(E)||!E.length){
-    p10.innerHTML='<div style="padding:24px;color:#8a8680">Caricare prima l\'anagrafica dipendenti (tab Fonti Dati).</div>';
-    return;
-  }
-  var pool=E.filter(isSMVSM);
-  if(!pool.length){
-    p10.innerHTML='<div style="padding:24px;color:#8a8680">Nessun SM/VSM trovato nell\'anagrafica.</div>';
-    return;
-  }
-  _SIM_SEAS_ORIG=_simCloneSeasCfg(SEAS_CFG);
-  _SIM_SEAS_CUR =_simCloneSeasCfg(SEAS_CFG);
-  var isMid=SEASON_PERIOD==="mid";
-  var modeLabel=isMid?"Mid-Season (30% KPI — no moltiplicatori)":"Full Season";
-  var activeKpis=seasKpiCols(true);
-
-  var h='<div style="padding:12px">';
-  h+='<div style="background:#faf9f7;border:1px solid #e5e1db;border-radius:6px;padding:12px 16px;margin-bottom:16px;font-size:12px;color:#6b6560;line-height:1.5">';
-  h+='<b style="color:#2c2925">Simulatore What-If — Seasonal ('+modeLabel+').</b> Muovi gli slider per vedere come cambia il payout SM/VSM. ';
-  h+='<b>Le modifiche sono solo di anteprima</b> — non vengono salvate in SEAS_CFG.';
-  h+='</div>';
-  h+='<div id="simImpactCards"></div>';
-  h+='<div style="background:#fff;border:1px solid #e5e1db;border-radius:6px;padding:16px;margin-bottom:16px">';
-  h+='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">';
-  h+='<div style="font-size:11px;color:#6b6560;font-weight:700;text-transform:uppercase;letter-spacing:0.5px">Parametri SEAS_CFG (anteprima)</div>';
-  h+='<button id="simSeasResetBtn" class="exp-btn btn-grey" style="padding:4px 12px;font-size:11px">↺ Reset</button>';
-  h+='</div>';
-
-  // ── Gruppo: Base ────────────────────────────────────────────────────────
-  h+='<div style="margin-bottom:14px"><div style="font-size:10px;color:#8a8680;font-weight:600;text-transform:uppercase;letter-spacing:0.3px;margin-bottom:6px">Base</div>';
-  h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px">';
-  h+='<div style="background:#faf9f7;border:1px solid #e5e1db;border-radius:4px;padding:8px 10px">';
-  h+='<div style="display:flex;justify-content:space-between;font-size:11px;color:#6b6560;margin-bottom:4px">';
-  h+='<span>% Retribuzione semestrale (base)</span><span id="simSeasBpVal" style="font-family:\'DM Sans\',monospace;color:#2c2925;font-weight:600">'+(SEAS_CFG.basePct*100).toFixed(1)+'%</span></div>';
-  h+='<input type="range" id="simSeasBp" min="0.10" max="0.35" step="0.005" value="'+SEAS_CFG.basePct+'" style="width:100%;accent-color:#c9a96e"></div>';
-  h+='</div></div>';
-
-  // ── Gruppo: Soglie KPI ──────────────────────────────────────────────────
-  if(activeKpis.length){
-    h+='<div style="margin-bottom:14px"><div style="font-size:10px;color:#8a8680;font-weight:600;text-transform:uppercase;letter-spacing:0.3px;margin-bottom:6px">Soglie KPI</div>';
-    h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px">';
-    activeKpis.forEach(function(kd){
-      h+='<div style="background:#faf9f7;border:1px solid #e5e1db;border-radius:4px;padding:8px 10px">';
-      h+='<div style="display:flex;justify-content:space-between;font-size:11px;color:#6b6560;margin-bottom:4px">';
-      h+='<span>Soglia '+esc(kd.label)+'</span><span id="simSeasKpiVal_'+kd.k+'" style="font-family:\'DM Sans\',monospace;color:#2c2925;font-weight:600">'+(kd.threshold*100).toFixed(1)+'%</span></div>';
-      h+='<input type="range" id="simSeasKpi_'+kd.k+'" min="0.90" max="1.05" step="0.005" value="'+kd.threshold+'" style="width:100%;accent-color:#c9a96e"></div>';
-    });
-    h+='</div></div>';
-  }
-
-  // ── Gruppo: Moltiplicatori Fatturato M1 (solo full season) ──────────────
-  if(!isMid){
-    h+='<div style="margin-bottom:14px"><div style="font-size:10px;color:#8a8680;font-weight:600;text-transform:uppercase;letter-spacing:0.3px;margin-bottom:6px">Moltiplicatori Fatturato M1</div>';
-    h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px">';
-    SEAS_CFG.molt_turnover.forEach(function(r,i){
-      h+='<div style="background:#faf9f7;border:1px solid #e5e1db;border-radius:4px;padding:8px 10px">';
-      h+='<div style="display:flex;justify-content:space-between;font-size:11px;color:#6b6560;margin-bottom:4px">';
-      h+='<span>'+esc(r.label||"Fascia "+i)+'</span><span id="simSeasTurnVal_'+i+'" style="font-family:\'DM Sans\',monospace;color:#2c2925;font-weight:600">'+r.coeff.toFixed(2)+'</span></div>';
-      h+='<input type="range" id="simSeasTurn_'+i+'" min="0" max="2.0" step="0.05" value="'+r.coeff+'" style="width:100%;accent-color:#c9a96e"></div>';
-    });
-    h+='</div></div>';
-
-    // ── Gruppo: Moltiplicatori Inventario M2 (solo full season) ────────────
-    h+='<div style="margin-bottom:14px"><div style="font-size:10px;color:#8a8680;font-weight:600;text-transform:uppercase;letter-spacing:0.3px;margin-bottom:6px">Moltiplicatori Inventario M2</div>';
-    h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px">';
-    SEAS_CFG.molt_inventario.forEach(function(r,i){
-      h+='<div style="background:#faf9f7;border:1px solid #e5e1db;border-radius:4px;padding:8px 10px">';
-      h+='<div style="display:flex;justify-content:space-between;font-size:11px;color:#6b6560;margin-bottom:4px">';
-      h+='<span>'+esc(r.label||"Fascia "+i)+'</span><span id="simSeasInvVal_'+i+'" style="font-family:\'DM Sans\',monospace;color:#2c2925;font-weight:600">'+r.coeff.toFixed(2)+'</span></div>';
-      h+='<input type="range" id="simSeasInv_'+i+'" min="0" max="1.5" step="0.05" value="'+r.coeff+'" style="width:100%;accent-color:#c9a96e"></div>';
-    });
-    h+='</div></div>';
-  }
-
-  h+='<div style="margin-top:16px;font-size:10px;color:#8a8680;font-weight:600;text-transform:uppercase;letter-spacing:0.3px;margin-bottom:6px">Impatto per SM/VSM</div>';
-  h+='<div id="simSeasDetail" class="scroll-wrap" style="max-height:320px;border:none"></div>';
-  h+='</div>';
-  h+='<div id="simRoleBreakdown"></div></div>';
-  p10.innerHTML=h;
-
-  // ── Wire-up eventi ──────────────────────────────────────────────────────
-  var bpEl=document.getElementById("simSeasBp");
-  if(bpEl)bpEl.oninput=function(){
-    var v=parseFloat(this.value);_SIM_SEAS_CUR.basePct=v;
-    var lab=document.getElementById("simSeasBpVal");if(lab)lab.textContent=(v*100).toFixed(1)+"%";
-    _simScheduleRecalcSeasonal();
-  };
-  activeKpis.forEach(function(kd){
-    var el=document.getElementById("simSeasKpi_"+kd.k);if(!el)return;
-    el.oninput=function(){
-      var v=parseFloat(this.value);
-      ["kpi","kpi_nosas","kpi_noacc","kpi_bb"].forEach(function(sk){
-        _SIM_SEAS_CUR[sk].forEach(function(k2){if(k2.k===kd.k)k2.threshold=v;});
-      });
-      var lab=document.getElementById("simSeasKpiVal_"+kd.k);if(lab)lab.textContent=(v*100).toFixed(1)+"%";
-      _simScheduleRecalcSeasonal();
-    };
-  });
-  if(!isMid){
-    SEAS_CFG.molt_turnover.forEach(function(r,i){
-      var el=document.getElementById("simSeasTurn_"+i);if(!el)return;
-      el.oninput=function(){
-        var v=parseFloat(this.value);_SIM_SEAS_CUR.molt_turnover[i].coeff=v;
-        var lab=document.getElementById("simSeasTurnVal_"+i);if(lab)lab.textContent=v.toFixed(2);
-        _simScheduleRecalcSeasonal();
-      };
-    });
-    SEAS_CFG.molt_inventario.forEach(function(r,i){
-      var el=document.getElementById("simSeasInv_"+i);if(!el)return;
-      el.oninput=function(){
-        var v=parseFloat(this.value);_SIM_SEAS_CUR.molt_inventario[i].coeff=v;
-        var lab=document.getElementById("simSeasInvVal_"+i);if(lab)lab.textContent=v.toFixed(2);
-        _simScheduleRecalcSeasonal();
-      };
-    });
-  }
-  document.getElementById("simSeasResetBtn").onclick=function(){
-    _SIM_SEAS_CUR=_simCloneSeasCfg(_SIM_SEAS_ORIG);
-    // Reset basePct
-    var bpEl2=document.getElementById("simSeasBp"),bpLab=document.getElementById("simSeasBpVal");
-    if(bpEl2)bpEl2.value=_SIM_SEAS_CUR.basePct;if(bpLab)bpLab.textContent=(_SIM_SEAS_CUR.basePct*100).toFixed(1)+"%";
-    // Reset KPI thresholds
-    activeKpis.forEach(function(kd){
-      var origThr=kd.threshold;
-      ["kpi_bb","kpi"].forEach(function(sk){_SIM_SEAS_ORIG[sk].forEach(function(k3){if(k3.k===kd.k){origThr=k3.threshold;}});});
-      var el2=document.getElementById("simSeasKpi_"+kd.k),lab2=document.getElementById("simSeasKpiVal_"+kd.k);
-      if(el2)el2.value=origThr;if(lab2)lab2.textContent=(origThr*100).toFixed(1)+"%";
-    });
-    // Reset turnover + inventory
-    if(!isMid){
-      _SIM_SEAS_ORIG.molt_turnover.forEach(function(r,i){
-        var el2=document.getElementById("simSeasTurn_"+i),lab2=document.getElementById("simSeasTurnVal_"+i);
-        if(el2)el2.value=r.coeff;if(lab2)lab2.textContent=r.coeff.toFixed(2);
-      });
-      _SIM_SEAS_ORIG.molt_inventario.forEach(function(r,i){
-        var el2=document.getElementById("simSeasInv_"+i),lab2=document.getElementById("simSeasInvVal_"+i);
-        if(el2)el2.value=r.coeff;if(lab2)lab2.textContent=r.coeff.toFixed(2);
-      });
-    }
-    _simRecalcSeasonal();
-  };
-  _simRecalcSeasonal();
-}
-
-function _simRecalcSeasonal(){
-  var orig=_simComputePayoutSeasonal(_SIM_SEAS_ORIG);
-  var sim=_simComputePayoutSeasonal(_SIM_SEAS_CUR);
-  if(!orig||!sim)return;
-  var pool=E.filter(isSMVSM);
-  var nChanged=_simCountChangesSeasonal(_SIM_SEAS_ORIG,_SIM_SEAS_CUR);
-  _simRenderImpact(orig,sim,nChanged,pool.length);
-
-  var isMid=SEASON_PERIOD==="mid";
-  var showExtras=!isMid&&MODE==="consuntivo";
-  var origRef=SEAS_CFG;
-  var detH='<table style="font-size:10px;width:100%"><thead><tr style="background:#f0ede8">';
-  detH+='<th style="padding:4px 8px;text-align:left">Matr.</th><th style="padding:4px 8px;text-align:left">Cognome Nome</th>';
-  detH+='<th style="padding:4px 8px;text-align:left">Negozio</th><th style="padding:4px 8px;text-align:center">Ruolo</th>';
-  if(showExtras){detH+='<th style="padding:4px 8px;text-align:right">Scost.%</th><th style="padding:4px 8px;text-align:center">M1</th><th style="padding:4px 8px;text-align:center">M2</th>';}
-  detH+='<th style="padding:4px 8px;text-align:right">Premio orig. €</th><th style="padding:4px 8px;text-align:right">Premio sim. €</th>';
-  detH+='<th style="padding:4px 8px;text-align:right">Δ €</th></tr></thead><tbody>';
-  pool.forEach(function(e,i){
-    var excl=SEAS[e.m]&&SEAS[e.m].excluded;
-    SEAS_CFG=_SIM_SEAS_ORIG; var pO=excl?0:(isMid?calcMidSeason(e):calcSeasonal(e))*(e.ex||1);
-    SEAS_CFG=_SIM_SEAS_CUR;  var pS=excl?0:(isMid?calcMidSeason(e):calcSeasonal(e))*(e.ex||1);
-    SEAS_CFG=origRef;
-    var dE=pS-pO;
-    var dc=dE>0.5?"#2d7a3a":(dE<-0.5?"#c0392b":"#8a8680");
-    var changed=Math.abs(dE)>0.01;
-    var bg=changed?"#fffbf0":(i%2===0?"#fff":"#faf9f7");
-    detH+='<tr style="background:'+bg+'">';
-    detH+='<td style="padding:3px 8px;font-family:monospace;color:#8a8680">'+esc(String(e.m))+'</td>';
-    detH+='<td style="padding:3px 8px;font-weight:600">'+esc(e.c)+' '+esc(e.n)+'</td>';
-    detH+='<td style="padding:3px 8px;color:#6b6560">'+esc(e.s)+'</td>';
-    detH+='<td style="padding:3px 8px;text-align:center"><span class="bg" style="background:'+(e.f==="SM"?"#c9a96e":"#8a8680")+';color:#fff;padding:1px 5px;border-radius:3px;font-size:9px">'+esc(e.f||e.j)+'</span></td>';
-    if(showExtras){
-      var autoD=seasAutoData(e);
-      var m1=seasMoltTurnover(autoD.scost);
-      var m2=seasMoltInventarioV(autoD.inv);
-      var sc=autoD.scost>=0?"#2d7a3a":"#c0392b";
-      detH+='<td style="padding:3px 8px;text-align:right;font-weight:600;color:'+sc+'">'+autoD.scost.toFixed(1)+'%</td>';
-      detH+='<td style="padding:3px 8px;text-align:center;color:#8a8680">'+m1.toFixed(2)+'</td>';
-      detH+='<td style="padding:3px 8px;text-align:center;color:#8a8680">'+m2.toFixed(2)+'</td>';
-    }
-    detH+='<td style="padding:3px 8px;text-align:right">€'+Math.round(pO).toLocaleString("it-IT")+'</td>';
-    detH+='<td style="padding:3px 8px;text-align:right;font-weight:700;color:#2d7a3a">€'+Math.round(pS).toLocaleString("it-IT")+'</td>';
-    detH+='<td style="padding:3px 8px;text-align:right;font-weight:700;color:'+dc+'">'+(dE>=0?"+":"")+'€'+Math.round(dE).toLocaleString("it-IT")+'</td>';
-    detH+='</tr>';
-  });
-  detH+='</tbody></table>';
-  var el=document.getElementById("simSeasDetail");if(el)el.innerHTML=detH;
-}
-
-function _simRecalcFcvm(){
-  var orig=_simComputePayoutFcvm(_SIM_FCVM_ORIG);
-  var sim=_simComputePayoutFcvm(_SIM_FCVM_CUR);
-  if(!orig||!sim)return;
-  var pool=Object.values(FC_EMP||{});
-  var nChanged=_simCountChangesFcvm(_SIM_FCVM_ORIG,_SIM_FCVM_CUR);
-  _simRenderImpact(orig,sim,nChanged,pool.length);
-
-  // Tabella dettaglio per dipendente
-  var origRef=FCVM_PARAMS;
-  var detH='<table style="font-size:10px;width:100%"><thead><tr style="background:#f0f4ff">';
-  detH+='<th style="padding:4px 8px;text-align:left">Matricola</th><th style="padding:4px 8px;text-align:left">Nome</th>';
-  detH+='<th style="padding:4px 8px;text-align:center">Ruolo</th><th style="padding:4px 8px;text-align:right">% Area</th>';
-  detH+='<th style="padding:4px 8px;text-align:center">Esito orig.</th><th style="padding:4px 8px;text-align:center">Esito sim.</th>';
-  detH+='<th style="padding:4px 8px;text-align:right">Premio orig. €</th><th style="padding:4px 8px;text-align:right">Premio sim. €</th>';
-  detH+='<th style="padding:4px 8px;text-align:right">Δ €</th></tr></thead><tbody>';
-  pool.forEach(function(emp,i){
-    FCVM_PARAMS=_SIM_FCVM_ORIG; var rO=calcFcVmPremio(emp.m);
-    FCVM_PARAMS=_SIM_FCVM_CUR;  var rS=calcFcVmPremio(emp.m);
-    FCVM_PARAMS=origRef;
-    var exR=getFcVmExRate(emp.cu);
-    var pO=rO.hasBdg?rO.totalPremioEur:rO.premio_eur;
-    var pS=rS.hasBdg?rS.totalPremioEur:rS.premio_eur;
-    var dE=pS-pO;
-    var dc=dE>0.5?"#2d7a3a":(dE<-0.5?"#c0392b":"#8a8680");
-    var esitoLabel={"full":"✓ Pieno","partial":"Ridotto","partial_nosy":"Soglia/–SY","none":"✗","preventivo":"Max"};
-    var bg=i%2===0?"#fff":"#faf9f7";
-    var esitoChanged=rO.esito!==rS.esito;
-    detH+='<tr style="background:'+bg+'">';
-    detH+='<td style="padding:3px 8px;font-family:monospace;color:#8a8680">'+esc(String(emp.m))+'</td>';
-    detH+='<td style="padding:3px 8px;font-weight:600">'+esc(emp.c)+' '+esc(emp.n)+'</td>';
-    detH+='<td style="padding:3px 8px;text-align:center"><span class="bg" style="background:'+(emp.j==="FC"?"#5b6abf":"#5bb98c")+';color:#fff">'+esc(emp.j)+'</span></td>';
-    detH+='<td style="padding:3px 8px;text-align:right;font-weight:700">'+(rO.totTarget>0?fPct(rO.pct):"—")+'</td>';
-    detH+='<td style="padding:3px 8px;text-align:center;font-size:9px;color:'+(esitoChanged?"#c9a96e":"#6b6560")+'">'+(esitoLabel[rO.esito]||rO.esito)+'</td>';
-    detH+='<td style="padding:3px 8px;text-align:center;font-size:9px;font-weight:'+(esitoChanged?"700":"400")+';color:'+(esitoChanged?"#2d7a3a":"#6b6560")+'">'+(esitoLabel[rS.esito]||rS.esito)+'</td>';
-    detH+='<td style="padding:3px 8px;text-align:right">€'+Math.round(pO).toLocaleString("it-IT")+'</td>';
-    detH+='<td style="padding:3px 8px;text-align:right;font-weight:700;color:#2d7a3a">€'+Math.round(pS).toLocaleString("it-IT")+'</td>';
-    detH+='<td style="padding:3px 8px;text-align:right;font-weight:700;color:'+dc+'">'+(dE>=0?"+":"")+'€'+Math.round(dE).toLocaleString("it-IT")+'</td>';
-    detH+='</tr>';
-  });
-  detH+='</tbody></table>';
-  var el=document.getElementById("simFcvmDetail");
-  if(el)el.innerHTML=detH;
-}
-
-// ── #9 STORICO: snapshot builder + tab UI ─────────────────────────────────
+// ── SNAPSHOT per statistiche.html: builder (dal v9.152 i tab Storico e Confronto non esistono piu') ─────────────────────────────────
 // Salva snapshot dei calcoli correnti quando l'utente esegue "Salva Tutti i PDF".
-// Visualizza il trend per matricola nel tab "📈 Storico".
+// I file vengono letti dal tab "Snapshot" di statistiche.html (Prev vs Cons e Storico dipendente).
 //
-// Persistenza: %LOCALAPPDATA%\BoggiIncentivi\snapshots\snapshot_<ts>_<mode>_<prize>.json
-// Bridge: postMessage(listSnapshots) -> "snapshotsList:<json>"
-//         postMessage(readSnapshot)  -> "snapshotData:<filename>:<json>"
 //
 // Chiamato dal wrapper C# (BtnSaveAllPDF_Click) dopo che almeno un PDF e` stato salvato.
 // Ritorna stringa JSON con meta + array employees con dettagli calcolo.
@@ -16829,478 +15801,6 @@ function buildSnapshotForHistory(){
     console.error("buildSnapshotForHistory:",ex);
     return null;
   }
-}
-
-// Costruisce una label compatta per il periodo dello snapshot.
-function makePeriodKey(snap){
-  var mode=snap.mode==="consuntivo"?"C":"P";
-  if(snap.prize_mode==="seasonal"){
-    var sn=(snap.period && snap.period.season) || "SEAS";
-    return sn+" "+(snap.period && snap.period.year || "")+" ("+mode+")";
-  }
-  var mm=String((snap.period && snap.period.month)||"").padStart(2,"0");
-  var yy=(snap.period && snap.period.year)||"";
-  var tag=snap.prize_mode==="fcvm"?("FC"+mode):mode;
-  return mm+"/"+yy+" ("+tag+")";
-}
-
-// Render del tab Storico. Asincrono: postMessage al C# -> handler -> render finale.
-function rStorico(){
-  var p8=document.getElementById("p8");
-  if(!p8)return;
-  if(!window.chrome||!window.chrome.webview){
-    p8.innerHTML='<div style="padding:24px;color:#a09a92">Lo storico e` disponibile solo dentro l\'app Windows (richiede il wrapper C#).</div>';
-    return;
-  }
-  p8.innerHTML='<div style="padding:24px;color:#a09a92">Caricamento storico...</div>';
-
-  var pending=0, snapshots={};
-  function onMsg(ev){
-    if(typeof ev.data!=="string")return;
-    if(ev.data.indexOf("snapshotsList:")===0){
-      var list;
-      try{list=JSON.parse(ev.data.slice("snapshotsList:".length));}
-      catch(ex){list=[];}
-      if(!list.length){
-        window.chrome.webview.removeEventListener("message",onMsg);
-        p8.innerHTML='<div style="padding:24px;color:#a09a92">Nessuno snapshot salvato.<br><br>Lo storico si popola automaticamente dopo ogni "Salva Tutti i PDF". Esegui la generazione PDF per il mese corrente e torna qui.</div>';
-        return;
-      }
-      pending=list.length;
-      list.forEach(function(meta){
-        window.chrome.webview.postMessage({type:"readSnapshot",filename:meta.filename});
-      });
-    } else if(ev.data.indexOf("snapshotData:")===0){
-      var rest=ev.data.slice("snapshotData:".length);
-      var sep=rest.indexOf(":");
-      if(sep<0){pending--;}
-      else{
-        var fn=rest.slice(0,sep), js=rest.slice(sep+1);
-        try{snapshots[fn]=JSON.parse(js);}catch(ex){}
-        pending--;
-      }
-      if(pending<=0){window.chrome.webview.removeEventListener("message",onMsg);renderStoricoTable(p8,snapshots);}
-    } else if(ev.data.indexOf("snapshotError:")===0){
-      pending--;
-      if(pending<=0){window.chrome.webview.removeEventListener("message",onMsg);renderStoricoTable(p8,snapshots);}
-    }
-  }
-  window.chrome.webview.addEventListener("message",onMsg);
-  window.chrome.webview.postMessage({type:"listSnapshots"});
-}
-
-// Aggrega gli snapshot filtrati per modalità corrente (PRIZE_MODE) e renderizza
-// una tabella dipendenti x periodi con delta % rispetto al periodo precedente.
-function renderStoricoTable(container, snapshots){
-  var fileNames=Object.keys(snapshots).sort();
-
-  // ── Filtra per modalità corrente ────────────────────────────────────────
-  var currentMode=PRIZE_MODE||"mensile";
-  var filtered={};
-  var modesAvail=[];
-  fileNames.forEach(function(fn){
-    var s=snapshots[fn];
-    if(!s)return;
-    var pm=s.prize_mode||"mensile";
-    if(modesAvail.indexOf(pm)<0)modesAvail.push(pm);
-    if(pm===currentMode)filtered[fn]=s;
-  });
-  var filteredNames=Object.keys(filtered).sort();
-
-  if(!filteredNames.length){
-    var modeLabel={"mensile":"Mensile","fcvm":"FC+VM","seasonal":"Seasonal Bonus"};
-    var others=modesAvail.filter(function(m){return m!==currentMode;})
-      .map(function(m){return modeLabel[m]||m;}).join(", ");
-    container.innerHTML='<div style="padding:24px;color:#a09a92">'
-      +'Nessuno snapshot in modalità <b>'+(modeLabel[currentMode]||currentMode)+'</b>.<br>'
-      +(others?'Snapshot disponibili per: <b>'+esc(others)+'</b>. Cambia modalità o genera i PDF in questa modalità.<br>':'')
-      +'<br>Lo storico si popola automaticamente dopo ogni "Salva Tutti i PDF".</div>';
-    return;
-  }
-
-  // ── Aggregazione ────────────────────────────────────────────────────────
-  var byMatr={};
-  var periodKeys=[];
-  var seen={};
-  filteredNames.forEach(function(fn){
-    var s=filtered[fn];
-    if(!s||!s.employees)return;
-    var pk=makePeriodKey(s);
-    if(!seen[pk]){seen[pk]=true;periodKeys.push(pk);}
-    s.employees.forEach(function(emp){
-      if(!byMatr[emp.m]){
-        byMatr[emp.m]={m:emp.m,c:emp.c||"",n:emp.n||"",j:emp.j||"",s:emp.s||"",cu:emp.cu||"EUR",periods:{}};
-      }
-      byMatr[emp.m].periods[pk]={tl:emp.tl||0,ml:emp.ml||0,ps:!!emp.ps,cu:emp.cu||"EUR"};
-    });
-  });
-
-  var rows=Object.keys(byMatr).map(function(k){return byMatr[k];})
-    .sort(function(a,b){return (a.c||"").localeCompare(b.c||"");});
-
-  // ── Render ──────────────────────────────────────────────────────────────
-  var modeLabels={"mensile":"Mensile","fcvm":"FC+VM","seasonal":"Seasonal Bonus"};
-  var h='<div style="padding:12px">';
-  // Badge modalità
-  h+='<div style="margin-bottom:10px;display:inline-flex;align-items:center;gap:6px;padding:4px 12px;background:#f0ede8;border:1px solid #e5e1db;border-radius:6px;font-size:11px;color:#6b6560">';
-  h+='Storico modalità: <b style="color:#2c2925">'+(modeLabels[currentMode]||currentMode)+'</b>';
-  if(modesAvail.length>1){
-    var oth=modesAvail.filter(function(m){return m!==currentMode;}).map(function(m){return modeLabels[m]||m;}).join(", ");
-    h+='<span style="color:#a09a92;font-size:10px">(altri disponibili: '+esc(oth)+')</span>';
-  }
-  h+='</div>';
-  h+='<div class="flt">';
-  h+='<input id="storicoSearch" placeholder="Cerca matricola / cognome / nome...">';
-  h+='<span style="font-size:11px;color:#8a8680;white-space:nowrap">'+rows.length+' dipendenti · '+periodKeys.length+' periodi · '+filteredNames.length+' snapshot</span>';
-  h+='</div>';
-  if(periodKeys.length===0){
-    h+='<div style="padding:20px;color:#8a8680">Nessun periodo disponibile.</div></div>';
-    container.innerHTML=h;return;
-  }
-  h+='<div class="scroll-wrap" style="max-height:calc(100vh - 240px)">';
-  h+='<table style="min-width:900px">';
-  h+='<thead><tr>';
-  ["Matr.","Cognome","Nome","Ruolo","Store"].forEach(function(c){
-    h+='<th style="cursor:default">'+c+'</th>';
-  });
-  periodKeys.forEach(function(p){
-    h+='<th style="cursor:default;text-align:right;font-family:\'DM Sans\',monospace">'+esc(p)+'</th>';
-  });
-  h+='</tr></thead><tbody id="storicoTbody">';
-  rows.forEach(function(r){
-    var search=((r.m||"")+" "+(r.c||"")+" "+(r.n||"")).toLowerCase();
-    h+='<tr class="storico-row ck" data-search="'+esc(search)+'">';
-    h+='<td class="mn">'+esc(r.m)+'</td>';
-    h+='<td>'+esc(r.c)+'</td>';
-    h+='<td>'+esc(r.n)+'</td>';
-    h+='<td style="font-size:10px;color:#8a8680">'+esc(r.j)+'</td>';
-    h+='<td style="font-size:10px;color:#8a8680">'+esc(r.s)+'</td>';
-    var prevVal=null;
-    periodKeys.forEach(function(p){
-      var pd=r.periods[p];
-      if(!pd){
-        h+='<td class="r mn" style="color:#b0a99f">—</td>';
-        prevVal=null;
-      } else {
-        var v=pd.tl||0;
-        var deltaHtml="";
-        if(prevVal!==null && prevVal>0){
-          var diff=(v-prevVal)/prevVal;
-          var c2=diff>0.001?"#2d7a3a":(diff<-0.001?"#c0392b":"#8a8680");
-          var sign=diff>0?"+":"";
-          deltaHtml='<br><span style="font-size:9px;color:'+c2+'">'+sign+(diff*100).toFixed(0)+'%</span>';
-        }
-        var color=v>0?"#2c2925":"#b0a99f";
-        h+='<td class="r mn" style="color:'+color+';font-weight:'+(v>0?"600":"400")+'">'+fc(v,pd.cu||r.cu)+deltaHtml+'</td>';
-        prevVal=v;
-      }
-    });
-    h+='</tr>';
-  });
-  h+='</tbody></table></div></div>';
-  container.innerHTML=h;
-
-  // Filtro testuale live
-  var inp=document.getElementById("storicoSearch");
-  if(inp){
-    inp.oninput=function(){
-      var q=this.value.toLowerCase().trim();
-      document.querySelectorAll(".storico-row").forEach(function(tr){
-        var s=tr.getAttribute("data-search")||"";
-        tr.style.display=(!q || s.indexOf(q)>=0)?"":"none";
-      });
-    };
-  }
-}
-
-// ── #15 CONFRONTO PREVENTIVO ↔ CONSUNTIVO ────────────────────────────────
-// Per ogni periodo (mese/anno) con almeno uno snapshot, confronta
-// l'ultimo snapshot mode=preventivo con l'ultimo mode=consuntivo.
-// Mostra delta per dipendente + aggregati.
-//
-// Sfrutta gli snapshot prodotti da #9 (buildSnapshotForHistory).
-// Bridge identico a #9: postMessage(listSnapshots) / readSnapshot.
-
-function rConfronto(){
-  var p9=document.getElementById("p9");
-  if(!p9)return;
-  if(!window.chrome||!window.chrome.webview){
-    p9.innerHTML='<div style="padding:24px;color:#a09a92">Il confronto e` disponibile solo dentro l\'app Windows.</div>';
-    return;
-  }
-  p9.innerHTML='<div style="padding:24px;color:#a09a92">Caricamento snapshot...</div>';
-
-  var pending=0, snapshots={};
-  function onMsg(ev){
-    if(typeof ev.data!=="string")return;
-    if(ev.data.indexOf("snapshotsList:")===0){
-      var list;
-      try{list=JSON.parse(ev.data.slice("snapshotsList:".length));}catch(ex){list=[];}
-      if(!list.length){
-        window.chrome.webview.removeEventListener("message",onMsg);
-        p9.innerHTML='<div style="padding:24px;color:#a09a92">Nessuno snapshot disponibile.<br><br>Per usare il confronto preventivo/consuntivo serve almeno:<br>• 1 snapshot con MODE=preventivo (genera con Salva Tutti PDF in modalita` Preventivo)<br>• 1 snapshot con MODE=consuntivo (idem in Consuntivo)<br>per lo stesso mese/anno.</div>';
-        return;
-      }
-      pending=list.length;
-      list.forEach(function(meta){
-        window.chrome.webview.postMessage({type:"readSnapshot",filename:meta.filename});
-      });
-    } else if(ev.data.indexOf("snapshotData:")===0){
-      var rest=ev.data.slice("snapshotData:".length);
-      var sep=rest.indexOf(":");
-      if(sep>=0){
-        var fn=rest.slice(0,sep), js=rest.slice(sep+1);
-        try{snapshots[fn]=JSON.parse(js);}catch(ex){}
-      }
-      pending--;
-      if(pending<=0){window.chrome.webview.removeEventListener("message",onMsg);renderConfrontoUI(p9,snapshots);}
-    } else if(ev.data.indexOf("snapshotError:")===0){
-      pending--;
-      if(pending<=0){window.chrome.webview.removeEventListener("message",onMsg);renderConfrontoUI(p9,snapshots);}
-    }
-  }
-  window.chrome.webview.addEventListener("message",onMsg);
-  window.chrome.webview.postMessage({type:"listSnapshots"});
-}
-
-// Costruisce label periodo "MM/YYYY" (mensile/fcvm) o "SS YYYY" (seasonal).
-function _periodLabelConfronto(snap){
-  if(snap.prize_mode==="seasonal"){
-    return ((snap.period && snap.period.season) || "SEAS")+" "+((snap.period && snap.period.year) || "");
-  }
-  var mm=String((snap.period && snap.period.month)||"").padStart(2,"0");
-  return mm+"/"+((snap.period && snap.period.year) || "");
-}
-function _periodKeyConfronto(snap){
-  // Stesso label per filtraggio (no mode tag)
-  return _periodLabelConfronto(snap);
-}
-
-// Render UI completa del tab confronto.
-function renderConfrontoUI(container, snapshots){
-  // Raggruppo gli snapshot per periodo. Per ogni periodo trovo l'ultimo
-  // (per saved_at) snapshot di mode=preventivo e di mode=consuntivo.
-  var byPeriod={};
-  Object.keys(snapshots).forEach(function(fn){
-    var s=snapshots[fn];
-    if(!s||!s.mode||!s.employees)return;
-    var pkey=_periodKeyConfronto(s);
-    if(!byPeriod[pkey])byPeriod[pkey]={periodLabel:_periodLabelConfronto(s),preventivo:null,consuntivo:null};
-    var cur=byPeriod[pkey][s.mode];
-    var savedAt=s.saved_at||"1970-01-01";
-    if(!cur || (cur.saved_at||"") < savedAt){
-      byPeriod[pkey][s.mode]=s;
-      byPeriod[pkey][s.mode]._filename=fn;
-    }
-  });
-
-  // Ordino i periodi (anno-mese decrescente, seasonal alla fine)
-  var periods=Object.keys(byPeriod).sort(function(a,b){
-    return b.localeCompare(a);
-  });
-
-  if(!periods.length){
-    container.innerHTML='<div style="padding:24px;color:#a09a92">Snapshot trovati ma nessun periodo valido. Probabile mismatch del formato dati.</div>';
-    return;
-  }
-
-  // Render: selettore periodo in alto + corpo (stile chiaro coerente)
-  var h='<div style="padding:12px">';
-  h+='<div class="flt" style="margin-bottom:16px">';
-  h+='<label style="color:#6b6560;font-size:12px;font-weight:600;margin-right:4px">Periodo:</label>';
-  h+='<select id="cfPeriodSel">';
-  periods.forEach(function(pk,i){
-    var pd=byPeriod[pk];
-    var marker=(pd.preventivo&&pd.consuntivo)?"✓":(pd.preventivo?"P":"C");
-    h+='<option value="'+esc(pk)+'"'+(i===0?" selected":"")+'>'+esc(pd.periodLabel)+' ['+marker+']</option>';
-  });
-  h+='</select>';
-  h+='<span style="font-size:11px;color:#8a8680">[✓] entrambi presenti · [P] solo preventivo · [C] solo consuntivo</span>';
-  h+='</div>';
-  h+='<div id="cfBody"></div>';
-  h+='</div>';
-  container.innerHTML=h;
-
-  function renderForPeriod(pk){
-    var body=document.getElementById("cfBody");
-    var pd=byPeriod[pk];
-    if(!pd){body.innerHTML='<div style="color:#cf5b5b">Periodo non trovato.</div>';return;}
-    var prev=pd.preventivo, cons=pd.consuntivo;
-    var html="";
-    if(!prev && !cons){
-      body.innerHTML='<div style="color:#c0392b;padding:12px">Nessuno snapshot per questo periodo.</div>';return;
-    }
-    if(!prev){
-      html+='<div style="padding:12px 14px;background:#fff3cd;border-left:3px solid #c0392b;margin-bottom:12px;color:#856404;border-radius:4px"><b>Manca lo snapshot di preventivo</b> per '+esc(pd.periodLabel)+'.<br>Per fare il confronto, passa in modalita` Preventivo e fai "Salva Tutti i PDF".</div>';
-    } else if(!cons){
-      html+='<div style="padding:12px 14px;background:#fff3cd;border-left:3px solid #c9a96e;margin-bottom:12px;color:#856404;border-radius:4px"><b>Manca lo snapshot di consuntivo</b> per '+esc(pd.periodLabel)+'.<br>Quando avrai i dati finali, passa in Consuntivo e fai "Salva Tutti i PDF".</div>';
-    }
-
-    // Costruisco la mappa matricola -> {prev, cons}
-    var byMatr={};
-    function addEmployees(snap, side){
-      (snap.employees||[]).forEach(function(e){
-        if(!byMatr[e.m])byMatr[e.m]={m:e.m,c:e.c||"",n:e.n||"",j:e.j||"",s:e.s||"",cu:e.cu||"EUR"};
-        byMatr[e.m][side]=e;
-      });
-    }
-    if(prev)addEmployees(prev,"prev");
-    if(cons)addEmployees(cons,"cons");
-
-    var rows=Object.keys(byMatr).map(function(k){return byMatr[k];})
-      .sort(function(a,b){return (a.c||"").localeCompare(b.c||"");});
-
-    // Helper: ritorna il totale in EUR per un employee dello snapshot.
-    // Preferisce tl_eur (presente in snapshot v2+); fallback per snapshot
-    // vecchi: tl * ex (se ex e` salvato) altrimenti tl raw (con warning visivo).
-    function eurOf(emp){
-      if(!emp)return null;
-      if(typeof emp.tl_eur==="number")return emp.tl_eur;
-      if(typeof emp.tl==="number" && typeof emp.ex==="number")return emp.tl*emp.ex;
-      if(typeof emp.tl==="number" && (emp.cu==="EUR"||!emp.cu))return emp.tl;
-      return null; // impossibile convertire
-    }
-
-    // Aggregati in EUR (corretti) e nelle valute miste (legacy, solo per debug).
-    var totPrev=0,totCons=0,nWithBoth=0,nOnlyPrev=0,nOnlyCons=0,nUnconverted=0;
-    rows.forEach(function(r){
-      var pE=eurOf(r.prev), cE=eurOf(r.cons);
-      var hasP=pE!==null, hasC=cE!==null;
-      if(hasP)totPrev+=pE;
-      if(hasC)totCons+=cE;
-      if(hasP&&hasC)nWithBoth++;
-      else if(hasP)nOnlyPrev++;
-      else if(hasC)nOnlyCons++;
-      // Conta dipendenti per i quali la conversione e` mancante
-      if((r.prev && eurOf(r.prev)===null) || (r.cons && eurOf(r.cons)===null)) nUnconverted++;
-    });
-    var deltaEur=totCons-totPrev;
-    var deltaPct=totPrev>0?(deltaEur/totPrev):0;
-    var accuracy=totPrev>0?(1-Math.abs(deltaEur)/totPrev):0;
-
-    // Card riassuntiva — stile chiaro coerente con .cd esistente
-    html+='<div class="cg" style="margin-bottom:16px">';
-    function card(label,val,color,sub){
-      return '<div class="cd" style="text-align:left">'
-        +'<div style="font-size:10px;color:#8a8680;text-transform:uppercase;letter-spacing:0.5px;font-weight:600">'+esc(label)+'</div>'
-        +'<div style="font-size:20px;font-weight:700;color:'+(color||"#2c2925")+';margin-top:4px;font-family:\'DM Sans\',monospace">'+val+'</div>'
-        +(sub?'<div style="font-size:10px;color:#8a8680;margin-top:2px">'+sub+'</div>':'')
-        +'</div>';
-    }
-    html+=card("Totale Preventivo", "€"+Math.round(totPrev).toLocaleString("it-IT"), "#c9a96e", (prev?prev.n_employees+" dip.":"n.d."));
-    html+=card("Totale Consuntivo", "€"+Math.round(totCons).toLocaleString("it-IT"), "#2d7a3a", (cons?cons.n_employees+" dip.":"n.d."));
-    var dColor=deltaEur>0?"#2d7a3a":(deltaEur<0?"#c0392b":"#8a8680");
-    html+=card("Delta €", (deltaEur>=0?"+":"")+"€"+Math.round(deltaEur).toLocaleString("it-IT"), dColor);
-    html+=card("Delta %", (deltaPct>=0?"+":"")+(deltaPct*100).toFixed(1)+"%", dColor);
-    html+=card("Accuratezza", (accuracy*100).toFixed(1)+"%", "#c9a96e", "100% = previsto perfetto");
-    html+='</div>';
-
-    if(nOnlyPrev>0 || nOnlyCons>0 || nUnconverted>0){
-      html+='<div style="font-size:11px;color:#8a8680;margin-bottom:8px">'
-        +nWithBoth+' dipendenti con dati su entrambi'
-        +(nOnlyPrev>0?' · '+nOnlyPrev+' solo preventivo':'')
-        +(nOnlyCons>0?' · '+nOnlyCons+' solo consuntivo':'')
-        +(nUnconverted>0?' · <span style="color:#c9a96e">'+nUnconverted+' senza tasso di cambio (snapshot pre-v8.25)</span>':'')
-        +'</div>';
-    }
-
-    // Filtri — stile chiaro coerente
-    html+='<div class="flt">';
-    html+='<input id="cfSearch" placeholder="Cerca matricola / cognome / nome...">';
-    html+='<select id="cfDeltaFilter">';
-    html+='<option value="all">Tutti</option>';
-    html+='<option value="diff">Solo con varianza</option>';
-    html+='<option value="positive">Solo Δ positivi (cons > prev)</option>';
-    html+='<option value="negative">Solo Δ negativi (cons < prev)</option>';
-    html+='<option value="big">|Δ%| ≥ 20%</option>';
-    html+='</select>';
-    html+='</div>';
-
-    // Tabella — stile chiaro coerente con Calcolo Premi
-    if(prev || cons){
-      html+='<div class="scroll-wrap" style="max-height:calc(100vh - 380px)">';
-      html+='<table style="min-width:800px">';
-      html+='<thead><tr>';
-      ["Matr.","Cognome","Nome","Ruolo","Store"].forEach(function(c){
-        html+='<th style="cursor:default">'+c+'</th>';
-      });
-      html+='<th style="cursor:default;text-align:right" title="Premio nella valuta locale del dipendente">Preventivo</th>';
-      html+='<th style="cursor:default;text-align:right" title="Premio nella valuta locale del dipendente">Consuntivo</th>';
-      html+='<th style="cursor:default;text-align:right" title="Differenza nella valuta locale">Δ loc</th>';
-      html+='<th style="cursor:default;text-align:right;background:#dcd6cc" title="Preventivo convertito in EUR">Prev €</th>';
-      html+='<th style="cursor:default;text-align:right;background:#dcd6cc" title="Consuntivo convertito in EUR">Cons €</th>';
-      html+='<th style="cursor:default;text-align:right;background:#dcd6cc" title="Differenza in EUR (confrontabile cross-valuta)">Δ €</th>';
-      html+='<th style="cursor:default;text-align:right">Δ %</th>';
-      html+='</tr></thead><tbody id="cfTbody">';
-      rows.forEach(function(r){
-        // Valori nella valuta locale
-        var vp=(r.prev && typeof r.prev.tl==="number")?r.prev.tl:null;
-        var vc=(r.cons && typeof r.cons.tl==="number")?r.cons.tl:null;
-        var dLoc=null;
-        if(vp!==null && vc!==null) dLoc=vc-vp;
-        // Valori convertiti in EUR
-        var vpE=eurOf(r.prev), vcE=eurOf(r.cons);
-        var dE=null, dP=null;
-        if(vpE!==null && vcE!==null){ dE=vcE-vpE; dP=vpE>0?(dE/vpE):null; }
-        var search=((r.m||"")+" "+(r.c||"")+" "+(r.n||"")).toLowerCase();
-        var dEnum=dE!==null?dE:0, dPnum=dP!==null?dP:0;
-        var dataAttr='data-search="'+esc(search)+'" data-de="'+dEnum+'" data-dp="'+dPnum+'" data-hasdiff="'+(dE!==null&&Math.abs(dE)>0.01?"1":"0")+'"';
-        html+='<tr class="cf-row ck" '+dataAttr+'>';
-        html+='<td class="mn">'+esc(r.m)+'</td>';
-        html+='<td>'+esc(r.c)+'</td>';
-        html+='<td>'+esc(r.n)+'</td>';
-        html+='<td style="font-size:10px;color:#8a8680">'+esc(r.j)+'</td>';
-        html+='<td style="font-size:10px;color:#8a8680">'+esc(r.s)+'</td>';
-        // Colonne valuta locale
-        html+='<td class="r mn" style="color:'+(vp!==null && vp>0?"#c9a96e":"#b0a99f")+';font-weight:'+(vp!==null && vp>0?"600":"400")+'">'+(vp===null?"—":fc(vp,r.cu))+'</td>';
-        html+='<td class="r mn" style="color:'+(vc!==null && vc>0?"#2d7a3a":"#b0a99f")+';font-weight:'+(vc!==null && vc>0?"600":"400")+'">'+(vc===null?"—":fc(vc,r.cu))+'</td>';
-        if(dLoc===null){
-          html+='<td class="r mn" style="color:#b0a99f">—</td>';
-        } else {
-          var dLocColor=dLoc>0.01?"#2d7a3a":(dLoc<-0.01?"#c0392b":"#8a8680");
-          html+='<td class="r mn" style="color:'+dLocColor+';font-weight:600">'+(dLoc>0?"+":"")+fc(dLoc,r.cu)+'</td>';
-        }
-        // Colonne EUR — sfondo beige lievemente piu` evidente
-        html+='<td class="r mn" style="background:#f5efe5;color:'+(vpE!==null && vpE>0?"#c9a96e":"#b0a99f")+';font-weight:'+(vpE!==null && vpE>0?"600":"400")+'">'+(vpE===null?"—":fcEUR(vpE))+'</td>';
-        html+='<td class="r mn" style="background:#f5efe5;color:'+(vcE!==null && vcE>0?"#2d7a3a":"#b0a99f")+';font-weight:'+(vcE!==null && vcE>0?"600":"400")+'">'+(vcE===null?"—":fcEUR(vcE))+'</td>';
-        if(dE===null){
-          html+='<td class="r mn" style="background:#f5efe5;color:#b0a99f">—</td>';
-          html+='<td class="r mn" style="color:#b0a99f">—</td>';
-        } else {
-          var dColor2=dE>0.01?"#2d7a3a":(dE<-0.01?"#c0392b":"#8a8680");
-          html+='<td class="r mn" style="background:#f5efe5;color:'+dColor2+';font-weight:600">'+(dE>0?"+":"")+fcEUR(dE)+'</td>';
-          html+='<td class="r mn" style="color:'+dColor2+';font-weight:600">'+(dP===null?"—":((dP>0?"+":"")+(dP*100).toFixed(1)+"%"))+'</td>';
-        }
-        html+='</tr>';
-      });
-      html+='</tbody></table></div>';
-    }
-    body.innerHTML=html;
-
-    // Hook filtri
-    function applyFilters(){
-      var q=(document.getElementById("cfSearch").value||"").toLowerCase().trim();
-      var df=document.getElementById("cfDeltaFilter").value;
-      document.querySelectorAll(".cf-row").forEach(function(tr){
-        var s=tr.getAttribute("data-search")||"";
-        var de=parseFloat(tr.getAttribute("data-de"))||0;
-        var dp=parseFloat(tr.getAttribute("data-dp"))||0;
-        var hasdiff=tr.getAttribute("data-hasdiff")==="1";
-        var matchQ=!q || s.indexOf(q)>=0;
-        var matchD=true;
-        if(df==="diff")matchD=hasdiff;
-        else if(df==="positive")matchD=de>0.01;
-        else if(df==="negative")matchD=de<-0.01;
-        else if(df==="big")matchD=Math.abs(dp)>=0.2;
-        tr.style.display=(matchQ && matchD)?"":"none";
-      });
-    }
-    var i=document.getElementById("cfSearch"); if(i)i.oninput=applyFilters;
-    var f=document.getElementById("cfDeltaFilter"); if(f)f.onchange=applyFilters;
-  }
-
-  document.getElementById("cfPeriodSel").onchange=function(){renderForPeriod(this.value);};
-  renderForPeriod(periods[0]);
 }
 
 </script>

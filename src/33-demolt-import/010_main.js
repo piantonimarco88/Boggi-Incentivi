@@ -184,10 +184,10 @@ function loadDemoltInventario(file){
     autoSave();
     if(typeof rSources==="function")rSources();
     if(typeof rC==="function")rC();
-    if(typeof rA==="function")rA();
+    
     if(typeof PRIZE_MODE!=="undefined"&&PRIZE_MODE==="fcvm"){
       if(typeof rCFcvm==="function")rCFcvm();
-      if(typeof rAFcvm==="function")rAFcvm();
+      
     }
     var nW=res.items.filter(function(i){return i.lvl==="warn";}).length,nE=res.items.filter(function(i){return i.lvl==="err";}).length;
     alert(importDone("inventari","Inventari + Accuracy",(file&&file.name),"Inventari + Accuracy: "+res.nStore+" negozi"+(res.nFc>0?", "+res.nFc+" Field Coach":"")+" valorizzati.\n"+(nE+nW>0?"⚠ "+nE+" errori, "+nW+" avvisi: vedi il pannello «Controllo Inventari + Accuracy» in Fonti Dati.":"Controlli di coerenza: tutti superati.")));

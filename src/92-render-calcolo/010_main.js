@@ -104,7 +104,7 @@ function rC(){
     h+='<td style="text-align:center;padding:1px">'+pdfRowBtn(e,psOn)+'</td>';
     h+="</tr>"});
   h+="</tbody></table></div><div id='cd'></div>";
-  document.getElementById("p0").innerHTML=h;
+  document.getElementById("p0").innerHTML=h+monitorBlockHtml();
   document.getElementById("cq").oninput=function(){cF.q=this.value;var el=this,pos=el.selectionStart;rC();var el2=document.getElementById("cq");if(el2){el2.focus();el2.selectionStart=el2.selectionEnd=pos}};
   document.getElementById("cj").onchange=function(){cF.j=this.value;rC()};
   document.getElementById("cs").onchange=function(){cF.s=this.value;rC()};
@@ -120,9 +120,9 @@ function rC(){
     ev.stopPropagation();var m=btn.getAttribute("data-ps");
     var sw=document.querySelector(".scroll-wrap");var scrollTop=sw?sw.scrollTop:0;
     for(var j=0;j<E.length;j++){if(E[j].m===m){E[j].ps=E[j].ps==="SI"?"NO":"SI";break}}
-    rC();rA();
+    rC();
     var sw2=document.querySelector(".scroll-wrap");if(sw2)sw2.scrollTop=scrollTop}});
-  function _ovToggle(attr,prop){document.querySelectorAll("button["+attr+"]").forEach(function(btn){btn.onclick=function(ev){ev.stopPropagation();var m=btn.getAttribute(attr);var sw=document.querySelector(".scroll-wrap");var scrollTop=sw?sw.scrollTop:0;for(var j=0;j<E.length;j++){if(E[j].m===m){E[j][prop]=E[j][prop]==="SI"?"NO":"SI";break}}rC();rA();var sw2=document.querySelector(".scroll-wrap");if(sw2)sw2.scrollTop=scrollTop}});}
+  function _ovToggle(attr,prop){document.querySelectorAll("button["+attr+"]").forEach(function(btn){btn.onclick=function(ev){ev.stopPropagation();var m=btn.getAttribute(attr);var sw=document.querySelector(".scroll-wrap");var scrollTop=sw?sw.scrollTop:0;for(var j=0;j<E.length;j++){if(E[j].m===m){E[j][prop]=E[j][prop]==="SI"?"NO":"SI";break}}rC();var sw2=document.querySelector(".scroll-wrap");if(sw2)sw2.scrollTop=scrollTop}});}
   _ovToggle("data-ov-b100","ov_b100");
   _ovToggle("data-ov-rid","ov_rid");
   _ovToggle("data-ov-wg","ov_wg");

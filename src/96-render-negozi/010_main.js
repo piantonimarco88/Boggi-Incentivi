@@ -139,7 +139,7 @@ function rStores(){
     // Clean up: remove entry if all defaults
     var sf=STORE_FLAGS[sid];
     if(!sf.dept&&!sf.noSas&&!sf.noDig&&!sf.noSy&&!sf.noPriv&&(!sf.digType||sf.digType==="classic"))delete STORE_FLAGS[sid];
-    markDirty();rStores();rC();rA();rT();autoSave();
+    markDirty();rStores();rC();rT();autoSave();
     var sw2=document.querySelector("#p7 .scroll-wrap");if(sw2)sw2.scrollTop=scrollTop;
   }});
 }

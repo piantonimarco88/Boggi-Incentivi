@@ -19,7 +19,7 @@ function saveMonitorSnap(){
   }
   autoSave();
   alert("Snapshot salvato: "+snap.label+" ("+snap.employees.length+" dipendenti)");
-  rA();
+  rC();
 }
 
 function _buildMensileSnap(){
@@ -157,7 +157,7 @@ function _buildSeasonalSnap(){
 function deleteMonitorSnap(id){
   if(!confirm("Eliminare questo snapshot?"))return;
   MONITOR_SNAPS=MONITOR_SNAPS.filter(function(s){return s.id!==id;});
-  autoSave();rA();
+  autoSave();rC();
 }
 
 function _mSum(rows,f){return rows.reduce(function(a,r){return a+(r[f]||0);},0);}
@@ -298,15 +298,24 @@ function exportMonitorExcel(){
   XLSX.writeFile(wb,"IncentiveMonitor_"+CFG_YEAR+".xlsx");
 }
 
+// Incentive Monitor dentro Calcolo Premi (ex tab Analisi): sezione comprimibile in fondo alla tabella.
+// Lo stato aperto/chiuso sopravvive ai re-render di rC (che riscrive tutto il pannello).
+var _monOpen=false;
+function monitorBlockHtml(){
+  var n=MONITOR_SNAPS.length;
+  return '<details id="monDetails" style="margin-top:16px"'+(_monOpen?' open':'')+' ontoggle="_monOpen=this.open">'
+    +'<summary style="cursor:pointer;font-size:13px;font-weight:700;color:#2c2925;padding:8px 0">&#128200; Incentive Monitor <span style="font-weight:500;color:#a09a92;font-size:11px">('+n+' snapshot salvati)</span></summary>'
+    +renderMonitorSection()+'</details>';
+}
 function renderMonitorSection(){
   var typeBadge={
     mensile:'<span style="background:#e8f4fd;color:#1a6da3;border-radius:4px;padding:1px 7px;font-size:10px;font-weight:700">MENSILE</span>',
     fcvm:'<span style="background:#fdf0e8;color:#a34f1a;border-radius:4px;padding:1px 7px;font-size:10px;font-weight:700">FC+VM</span>',
     seasonal:'<span style="background:#e8f5e9;color:#2d7a3a;border-radius:4px;padding:1px 7px;font-size:10px;font-weight:700">SEASONAL</span>'
   };
-  var h='<div class="wg" style="margin-top:16px;border-top:2px solid #c9a96e;padding-top:16px">';
+  var h='<div class="wg" style="margin-top:4px">';
   h+='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">';
-  h+='<div style="font-size:15px;font-weight:700;color:#2c2925">&#128200; Incentive Monitor</div>';
+  h+='<div style="font-size:11px;color:#8a8680">Snapshot consuntivo salvati con «Salva per Monitor», da esportare in un unico Excel.</div>';
   h+='<div style="display:flex;gap:8px">';
   h+='<button class="exp-btn btn-amber" onclick="document.querySelectorAll(\'.mon-snap-cb\').forEach(function(c){c.checked=true;});exportMonitorExcel();" style="font-size:10px;padding:4px 14px">&#9776; Seleziona tutto ed esporta</button>';
   h+='<button class="exp-btn btn-green" onclick="exportMonitorExcel()" style="font-size:10px;padding:4px 14px">&#9989; Genera Excel selezionati</button>';

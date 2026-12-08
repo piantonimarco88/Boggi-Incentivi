@@ -16,7 +16,7 @@ function rCFcvm(){
     h+='<div style="font-size:32px;margin-bottom:12px">&#128084;</div>';
     h+='<div style="font-weight:700;font-size:14px;margin-bottom:8px">Nessun dato FC+VM caricato</div>';
     h+='<div style="font-size:11px">Vai al tab <b>Fonti Dati</b> per caricare l\'anagrafica FC+VM.</div></div>';
-    document.getElementById("p0").innerHTML=h;
+    document.getElementById("p0").innerHTML=h+monitorBlockHtml();
     return;
   }
 
@@ -156,7 +156,7 @@ function rCFcvm(){
 
   updateHeaderCount();
   updateHeaderCount();
-  document.getElementById("p0").innerHTML=h;
+  document.getElementById("p0").innerHTML=h+monitorBlockHtml();
 
   // Bindings
   document.querySelectorAll('.fcvm-row').forEach(function(tr){
@@ -174,7 +174,7 @@ function rCFcvm(){
     ev.stopPropagation();var m=btn.getAttribute("data-fcvm-ps");
     var sw=document.querySelector(".scroll-wrap");var scrollTop=sw?sw.scrollTop:0;
     if(FC_EMP[m])FC_EMP[m].ps=FC_EMP[m].ps==="SI"?"NO":"SI";
-    autoSave();rCFcvm();if(typeof rAFcvm==='function')rAFcvm();
+    autoSave();rCFcvm();
     var sw2=document.querySelector(".scroll-wrap");if(sw2)sw2.scrollTop=scrollTop;
   };});
 }
@@ -224,7 +224,7 @@ function setFcVmOverride(matr,pct){
   else FC_OVERRIDES[matr]=pct;
   autoSave();
   rCFcvm();
-  if(typeof rAFcvm==='function')rAFcvm();
+  
 }
 
 // ── Tab Lettera ───────────────────────────────────────────────

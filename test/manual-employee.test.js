@@ -118,7 +118,7 @@ test("FC+VM: AREA su più store, rimozione e riapplicazione dopo re-import", () 
   assert.strictEqual(vm.runInContext("manEmpReapplyFcvm", c)(manual), 1);
   assert.deepStrictEqual(Array.from(c.FC_MAP["11"].fc), ["F9"]);
   // rimozione
-  c.confirm = () => true; c.rC = c.rA = c.rSources = c.rT = c.autoSave = () => {};
+  c.confirm = () => true; c.rC = c.rSources = c.rT = c.autoSave = () => {};
   vm.runInContext("manEmpRemove('F9')", c);
   assert.strictEqual(c.FC_EMP.F9, undefined);
   assert.deepStrictEqual(Array.from(c.FC_MAP["11"].fc), []);

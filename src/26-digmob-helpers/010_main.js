@@ -3,7 +3,7 @@ function resetDigMob(sid){
   if(STORE_FLAGS[sid])delete STORE_FLAGS[sid].digMinMob;
   var inp=document.querySelector('input[data-digmob="'+sid+'"]');
   if(inp){inp.value='';inp.style.borderColor='#d5d0c8';}
-  markDirty();autoSave();rC();rA();
+  markDirty();autoSave();rC();
 }
 
 function setDigMobStd(sid){
@@ -11,7 +11,7 @@ function setDigMobStd(sid){
   STORE_FLAGS[sid].digMinMob=0.10;
   var inp=document.querySelector('input[data-digmob="'+sid+'"]');
   if(inp){inp.value='10.00';inp.style.borderColor='#8b7ec8';inp.style.background='#f5f0ff';}
-  markDirty();autoSave();rC();rA();rT();
+  markDirty();autoSave();rC();rT();
 }
 
 function toggleDigMob(){

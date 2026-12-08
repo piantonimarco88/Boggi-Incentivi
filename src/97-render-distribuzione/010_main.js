@@ -277,7 +277,7 @@ function saveZipPerFC(){
         document.body.removeChild(wrap);
         document.body.removeChild(ov);
         // Aggiorna UI distribuzione per mostrare i bottoni email
-        rA();
+        
         var _nSplit=units.length-fcKeys.length;
         var _splitNote=_nSplit>0?'\n\nAlcuni Field Coach superano '+Math.round(FC_ZIP_MAX_BYTES/1048576)+' MB: i loro PDF sono divisi in più ZIP (uno per mail, «parte 1/N»).':'';
         if(_dirHandle==='__csharp__')alert('✅ '+units.length+' ZIP salvati in:\n📁 '+_zipSaveFolderPath+_splitNote+'\n\nTorna al tab Distribuzione e clicca "📧 Apri email" per ogni FC.');

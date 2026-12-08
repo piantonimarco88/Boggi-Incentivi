@@ -196,7 +196,7 @@ td{padding:4px 5px;border-bottom:1px solid #eae7e1}
   </div>
 </div>
 <div class="cnt"><div id="stepBar"></div><div class="tabs" id="tabs"></div>
-<div class="pnl on" id="p0"></div><div class="pnl" id="p1"></div><div class="pnl" id="p2"></div><div class="pnl" id="p5"></div><div class="pnl" id="p7"></div><div class="pnl" id="p6"></div><div class="pnl" id="p3"></div><div class="pnl" id="p4"></div><div class="pnl" id="p8"></div><div class="pnl" id="p9"></div><div class="pnl" id="p10"></div>
+<div class="pnl on" id="p0"></div><div class="pnl" id="p1"></div><div class="pnl" id="p5"></div><div class="pnl" id="p7"></div><div class="pnl" id="p6"></div><div class="pnl" id="p3"></div><div class="pnl" id="p4"></div>
 </div>
 <!-- Save bar (hidden until changes) -->
 <div class="save-bar" id="saveBar">
@@ -216,12 +216,13 @@ td{padding:4px 5px;border-bottom:1px solid #eae7e1}
 /*BUNDLE_INSERT:60-fcvm-state*/
 /*BUNDLE_INSERT:70-fcvm-calc*//*BUNDLE_INSERT:80-roles-config*/var SICK_50=1,SICK_0=2;
 // Month/Year config (1-12)
-var APP_VERSION='9.151'; // Auto-update: il wrapper .exe legge questa riga per confrontare versioni
+var APP_VERSION='9.152'; // Auto-update: il wrapper .exe legge questa riga per confrontare versioni
 // Changelog breve mostrato IN-APP (banner a comparsa quando la versione cambia rispetto
 // all'ultima vista su questo PC — vedi _showChangelogBanner più sotto). Si aggiorna da solo
 // col resto di app.html, nessun rebuild/reinstall del wrapper .exe necessario.
 // Aggiungere UNA riga in cima ad ogni bump di APP_VERSION; tenere solo le ultime ~8 per restare corti.
 var APP_CHANGELOG=[
+  "9.152: App alleggerita — i tab Analisi, Storico, Confronto e Simulatore sono usciti dall'app: ora si consultano in statistiche.html (nuovo tab «Snapshot» con Prev vs Cons e Storico dipendente, grafico per Field Coach nella Dashboard). L'Incentive Monitor (Salva per Monitor ed export Excel) è passato in fondo a Calcolo Premi. L'app continua a salvare gli snapshot ad ogni «Salva Tutti i PDF» per statistiche.",
   "9.151: Connettore Qlik — correzioni dai test: lo stato salvato in automatico ora conserva anche i timbri ⚡ e l'esubero congelato (prima si perdevano alla riapertura); dataset senza righe (mese non ancora disponibile) segnalati con chiarezza invece di «Foglio vuoto»; messaggi d'errore dell'estrattore con la causa reale e un suggerimento (credenziali, rete/VPN, periodo non chiuso); «Annulla» dice «Estrazione annullata»",
   "9.150: Connettore Qlik — abilitato anche per l'Italia (premi mensili e FC+VM): per l'Italia il consuntivo mensile non carica le vendite personali USA. Provato con le sessioni italiane di settembre e ottobre; seasonal e mid-season non ancora",
   "9.149: Fonti Dati — tolta la tabella «Connettori Dati» (sostituita dal pannello «Scarica da Qlik»). Connettore Qlik: la Subscription Rate si importa solo se l'estrazione porta la marcatura \"week\" dell'estrattore 1.4 (estrazioni 1.3 o precedenti: avviso e Subscription dal file manuale); il collegamento con l'exe si verifica solo dove il pannello è attivo (Italia e altre modalità non lo toccano)",
@@ -321,11 +322,6 @@ var CFG_MONTH=new Date().getMonth()+1,CFG_YEAR=new Date().getFullYear(),CFG_PDF_
 // ==== TAB 1: LETTERA + SAVE ALL PDFs ====
 /*BUNDLE_INSERT:45-letter-print*//*BUNDLE_INSERT:46-letter-builder-mensile*/// Helper: sceglie lettera giusta per seasonal (dept vs SM/VSM)
 /*BUNDLE_INSERT:47-letter-builder-seasonal*/
-// ==== TAB 2: ANALISI SEASONAL ====
-/*BUNDLE_INSERT:93c-render-analisi-seasonal*/
-// ==== TAB 2: ANALISI ====
-var aG="role",aSort={col:"t",dir:-1};
-/*BUNDLE_INSERT:93-render-analisi*/
 // ==== TAB 5: AGGIUNTE (editable manual adjustments) ====
 var aggFilter="";
 var _aggCF={m:'',c:'',n:'',s:'',j:''}; // filtri per colonna nel tab Aggiunte
@@ -414,9 +410,7 @@ getLetterHtmlForPrint=function(i){
 };
 /*BUNDLE_INSERT:35-validation*/
 /*BUNDLE_INSERT:96b-step-bar*/
-/*BUNDLE_INSERT:85-tab-simulatore*/
-/*BUNDLE_INSERT:90-tab-storico*/
-/*BUNDLE_INSERT:95-tab-confronto*/
+/*BUNDLE_INSERT:90-snapshot-history*/
 </script>
 
 </body>

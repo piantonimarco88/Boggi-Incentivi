@@ -21,14 +21,14 @@ document.getElementById("modeC").className="gbtn"+(MODE==="consuntivo"?" on":"")
 document.getElementById("regInt").className="gbtn"+(REGION==="international"?" on":"");
 document.getElementById("regIt").className="gbtn"+(REGION==="italia"?" on":"");
 
-// 11 TABS (k=8 #9b Storico, k=9 #15 Confronto, k=10 #10 Simulatore what-if)
-var TD=[{k:"0",l:"\ud83d\udcca Calcolo Premi"},{k:"1",l:"\ud83d\udcc4 Lettera"},{k:"2",l:"\ud83d\udcc8 Analisi"},{k:"5",l:"\u270f\ufe0f Aggiunte"},{k:"7",l:"\ud83c\udfea Negozi"},{k:"6",l:"\ud83d\udce7 Distribuzione"},{k:"8",l:"\ud83d\uddd3\ufe0f Storico"},{k:"9",l:"\u2696\ufe0f Confronto"},{k:"10",l:"\ud83c\udf9a\ufe0f Simulatore"},{k:"3",l:"\u2699\ufe0f Configurazione"},{k:"4",l:"\ud83d\uddc2\ufe0f Fonti Dati"}];
+// 7 TABS: Analisi, Storico, Confronto e Simulatore sono passati a statistiche.html (v9.152)
+var TD=[{k:"0",l:"\ud83d\udcca Calcolo Premi"},{k:"1",l:"\ud83d\udcc4 Lettera"},{k:"5",l:"\u270f\ufe0f Aggiunte"},{k:"7",l:"\ud83c\udfea Negozi"},{k:"6",l:"\ud83d\udce7 Distribuzione"},{k:"3",l:"\u2699\ufe0f Configurazione"},{k:"4",l:"\ud83d\uddc2\ufe0f Fonti Dati"}];
 var tbE=document.getElementById("tabs");
 TD.forEach(function(td,i){var b=document.createElement("button");b.className="tab"+(i===0?" on":"");b.textContent=td.l;
   if(td.k==="5")b.id="tab-aggiunte";
   b.onclick=function(){document.querySelectorAll(".tab").forEach(function(t){t.className="tab"});b.className="tab on";
     document.querySelectorAll(".pnl").forEach(function(p){p.className="pnl"});document.getElementById("p"+td.k).className="pnl on";
-    if(td.k==="0")rC();if(td.k==="2")rA();if(td.k==="3")rT();if(td.k==="4")rSources();if(td.k==="5")rAgg();if(td.k==="6")rDist();if(td.k==="7")rStores();if(td.k==="8")rStorico();if(td.k==="9")rConfronto();if(td.k==="10")rSimulatore()};tbE.appendChild(b)});
+    if(td.k==="0")rC();if(td.k==="3")rT();if(td.k==="4")rSources();if(td.k==="5")rAgg();if(td.k==="6")rDist();if(td.k==="7")rStores();};tbE.appendChild(b)});
 function updateAggiunteTabVisibility(){
   var t=document.getElementById("tab-aggiunte");
   if(!t)return;
@@ -79,7 +79,7 @@ function changeEmployeeStore(matr,newSi){
   if(_mp){var _fa=Array.isArray(_mp.fc)?_mp.fc[0]:_mp.fc;if(_fa&&FC_EMP[_fa]){var _fe=FC_EMP[_fa];_newMf=(_fe.n+" "+_fe.c).toLowerCase().replace(/ /g,".")+"@boggi.com";}}
   emp.mf=_newMf;
   _storeEditMatr=null;
-  rebuildFilters();autoSave();rC();rA();rSources();
+  rebuildFilters();autoSave();rC();rSources();
 }
 
 // Store flags: modifiers applied to all employees in a store

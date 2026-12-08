@@ -286,7 +286,7 @@ function loadAggiunteExcel(input){
     IMPORT_STAMPS.aggiunte={label:"Aggiunte",file:f.name,m:CFG_MONTH,y:CFG_YEAR,fm:0,ts:new Date().toISOString()};
     var tot=Object.keys(r.tot).map(function(c){return c+" "+r.tot[c].toLocaleString("it-IT",{minimumFractionDigits:2,maximumFractionDigits:2});}).join(" · ");
     var warn=p.problems.concat(r.skipped);
-    rAgg();if(typeof rC==="function")rC();if(typeof rA==="function")rA();autoSave();
+    rAgg();if(typeof rC==="function")rC();autoSave();
     alert("Aggiunte importate: "+r.n+" dipendenti.\nTotale (valuta locale): "+tot+
       (warn.length?"\n\n\u26a0 "+warn.length+" righe non importate o con avvisi:\n\u2022 "+warn.slice(0,15).join("\n\u2022 ")+(warn.length>15?"\n\u2026 e altre "+(warn.length-15):""):""));
   }catch(ex){alert("Errore lettura aggiunte: "+ex.message);}};reader.readAsArrayBuffer(f);

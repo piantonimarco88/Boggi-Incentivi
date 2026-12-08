@@ -169,7 +169,7 @@ function loadFcVmMalattie(file){
         if(matrFound!=null){FC_EMP[matrFound].ml=days;matched++;}else notFound++;
       }
     }
-    autoSave();rCFcvm();rAFcvm();rSources();
+    autoSave();rCFcvm();rSources();
     alert('Malattie FC/VM: '+matched+' abbinate'+(notFound>0?', '+notFound+' non trovate':'')+'.\n\n'+SICK_50+' gg → 50% · '+SICK_0+' gg → 0%');
   }catch(ex){alert('Errore lettura malattie:\n'+ex.message);}},50);};
   reader.readAsArrayBuffer(file);
@@ -392,7 +392,7 @@ function applyFcVmAnagrafica(){
   syncFcExRates();
   // Aggiorna header contatore
   updateHeaderCount();
-  rC();rA();rSources();autoSave();
+  rC();rSources();autoSave();
   alert(importDone("fc_anagrafica","Anagrafica FC+VM","",'✅ Anagrafica FC+VM applicata: '+list.length+' dipendenti, '+Object.keys(FC_MAP).length+' negozi.'+(nManFc?'\n('+nManFc+' inseriti manualmente mantenuti)':'')));
 }
 
@@ -467,7 +467,7 @@ function loadFcVmTarget(file){
     var msg='✅ Target FC+VM importato:\n• '+imported+' store caricati';
     if(ratesFound>0)msg+='\n• '+ratesFound+' cambi valuta derivati da EUR/LC';
     if(useFallback)msg+='\n⚠ Usata colonna LC come fallback (cambi non derivabili)';
-    rC();rA();rSources();autoSave();
+    rC();rSources();autoSave();
     alert(importDone("fc_target","Target FC+VM",(file&&file.name),msg));
   }catch(ex){alert('Errore: '+ex.message);}},50);};
   reader.readAsArrayBuffer(file);
@@ -498,7 +498,7 @@ function loadMonthlySyLyExcel(file){
         if(sid&&!isNaN(val)){MONTHLY_SYLY[sid]=val;imported++;}
       });
       alert(importDone("syly","SY LY mensile",(file&&file.name),'\u2705 SY LY mensile importata:\n\u2022 '+imported+' store caricati\n\u2022 Colonna: '+syCol));
-      rSources();rC();rA();
+      rSources();rC();
     }catch(ex){alert('Errore lettura file SY LY: '+ex.message);}
   };
   reader.readAsArrayBuffer(file);
@@ -569,7 +569,7 @@ function loadFcVmSyLy(file){
 
     var msg='✅ SY LY importata:\n• '+imported+' store caricati\n• SY LY = Fatturato LY / Traffico LY (aggregato per area in calcolo)';
     if(noTraffic>0)msg+='\n⚠ '+noTraffic+' store senza traffico — SY non usata per quelle aree';
-    rC();rA();rSources();autoSave();
+    rC();rSources();autoSave();
     alert(importDone("fc_syly","SY LY FC+VM",(file&&file.name),msg));
   }catch(ex){alert('Errore: '+ex.message);}},50);};
   reader.readAsArrayBuffer(file);
@@ -617,7 +617,7 @@ function loadFcVmSas(file){
       imported++;
     }
     alert(importDone("fc_sas","SAS FC+VM",(file&&file.name),'✅ SAS FC+VM importati: '+imported+' negozi'+(withVal>0?(' · '+withVal+' con valore'):'')+'.'));
-    rC();rA();rSources();autoSave();
+    rC();rSources();autoSave();
   }catch(ex){alert('Errore import SAS FC+VM:\n'+ex.message);}},50);};
   reader.readAsArrayBuffer(file);
 }
@@ -689,7 +689,7 @@ function loadFcVmSasArea(file){
       if(dupMatr.length>10)msg+='\n...';
     }
     alert(importDone("fc_sas_area","SAS Area FC",(file&&file.name),msg));
-    rC();rA();rSources();autoSave();
+    rC();rSources();autoSave();
   }catch(ex){alert('Errore import SAS Area:\n'+ex.message);}},50);};
   reader.readAsArrayBuffer(file);
 }
@@ -738,7 +738,7 @@ function loadFcVmSasRiserva(file){
     var msg='✅ Riserva SAS FC/VM mese precedente importata: '+parsed.length+' aree · totale '+tot.toLocaleString('it-IT',{minimumFractionDigits:2,maximumFractionDigits:2})+' EUR.';
     if(notFound.length)msg+='\n\n⚠ Non abbinati ('+notFound.length+'):\n'+notFound.slice(0,10).join('\n')+(notFound.length>10?'\n...':'');
     alert(importDone("fc_sas_riserva","Riserva SAS FC",(file&&file.name),msg));
-    rC();rA();rSources();autoSave();
+    rC();rSources();autoSave();
   }catch(ex){alert('Errore import Riserva SAS FC/VM:\n'+ex.message);}},50);};
   reader.readAsArrayBuffer(file);
 }
@@ -814,7 +814,7 @@ function loadFcVmResults(file){
 
     var msg='✅ Risultati FC+VM importati:\n• '+imported+' store caricati\n• SY CY = Gross Sales / Traffico';
     if(noTraffic>0)msg+='\n⚠ '+noTraffic+' store senza traffico';
-    rC();rA();rSources();autoSave();
+    rC();rSources();autoSave();
     alert(importDone("fc_results","Consuntivo FC+VM",(file&&file.name),msg));
   }catch(ex){alert('Errore: '+ex.message);}},50);};
   reader.readAsArrayBuffer(file);
@@ -873,7 +873,7 @@ function loadFcVmPrevResults(file){
       var p=FC_PREV_RESULTS[sid];
       if(p.to_eur>0)totEsub+=Math.max(0,p.sc_eur-p.to_eur);
     });
-    rC();rA();rSources();autoSave();
+    rC();rSources();autoSave();
     var nStore=Object.keys(FC_PREV_RESULTS).length;
     var colInfo='Colonne rilevate:\n• Target (col.'+(hdr.to>=0?hdr.to+1:'—')+'): '+(hdr.to>=0?'✓':'non trovata')+'\n• Consuntivo (col.'+(hdr.sc+1)+'): ✓';
     alert(importDone("fc_prev","Risultati mese precedente FC+VM",(file&&file.name),'✅ Risultati mese precedente caricati:\n• '+imported+' righe, '+nStore+' store\n• Esubero area totale: € '+Math.round(totEsub).toLocaleString()+'\n\n'+colInfo));
@@ -1064,12 +1064,12 @@ function toggleFcVmStoreFlag(input){
   }
 
   // Aggiorna calcolo premi e analisi in background (senza toccare il DOM del tab negozi)
-  rC();rA();
+  rC();
   autoSave();
 }
 
 function clearFcVmFlags(){
   FC_STORE_FLAGS={};
-  rC();rA();rStoresFcvm();autoSave();
+  rC();rStoresFcvm();autoSave();
 }
 

@@ -297,11 +297,11 @@ test("Monitor: lo snapshot registra la riduzione Subscription (e Digital/SY/Priv
   assert.strictEqual(emp.rp_eur, 0);
 });
 
-test("schermate in modalita' 2027 (Calcolo, Dettaglio riga, Configurazione, Negozi, Fonti Dati, Analisi, Simulatore) si disegnano senza errori", () => {
+test("schermate in modalita' 2027 (Calcolo, Dettaglio riga, Configurazione, Negozi, Fonti Dati) si disegnano senza errori", () => {
   for (const mode of ["consuntivo", "preventivo"]) {
     const a = app_(2027, 1, mode);
     a.run('DEMOLT_RESULT_STORE={"1201":{pct:0.8}};VL={"S01":[{sid:"1201",amt:100}]};');
-    a.run('["rC","rA","rT","rStores","rSources","rSimulatore"].forEach(function(f){try{window[f]&&window[f]()}catch(ex){throw new Error(f+": "+ex.message)}});');
+    a.run('["rC","rT","rStores","rSources"].forEach(function(f){try{window[f]&&window[f]()}catch(ex){throw new Error(f+": "+ex.message)}});');
     a.run('E.forEach(function(e){var r=gR(e);if(!Array.isArray(r))throw new Error("gR")});');
     assert.deepStrictEqual(a.errors, [], mode);
   }

@@ -171,7 +171,7 @@ function loadSession(input){
     if(state.demolt_result_store)DEMOLT_RESULT_STORE=state.demolt_result_store;
     if(state.demolt_result_fc)DEMOLT_RESULT_FC=state.demolt_result_fc;
     if(state.demolt_check)DEMOLT_CHECK=state.demolt_check;
-    // Ripristina FC+VM prima di setPrizeMode: rAFcvm() gira con i dati già pronti (inclusa lang)
+    // Ripristina FC+VM prima di setPrizeMode:  gira con i dati già pronti (inclusa lang)
     if(state.fc_emp)FC_EMP=state.fc_emp;
     if(state.fc_map)FC_MAP=state.fc_map;
     if(state.fc_targets)FC_TARGETS=state.fc_targets;
@@ -281,6 +281,6 @@ function loadConfig(evt){var f=evt.target.files[0];if(!f)return;var reader=new F
     // Always sync preventivo/consuntivo buttons
     if(cfg.mode){document.getElementById("modeP").className="gbtn"+(cfg.mode==="preventivo"?" on":"");document.getElementById("modeC").className="gbtn"+(cfg.mode==="consuntivo"?" on":"");}
     _origTC=JSON.stringify(TC);_origS50=SICK_50;_origS0=SICK_0;_origP=JSON.stringify(PARAMS);_origUSA=JSON.stringify(USA_P);_origMonth=CFG_MONTH;_origYear=CFG_YEAR;_origPdfPath=CFG_PDF_PATH;_origSeason=CFG_SEASON;_origSF=JSON.stringify(STORE_FLAGS);_origCU=JSON.stringify(ENTE_CU);_origRC=JSON.stringify(_ruleCfgGet());_origSeasCfg=JSON.stringify(SEAS_CFG);_origPrizeMode=PRIZE_MODE;_origSeasonPeriod=SEASON_PERIOD;_origSasMatrix=JSON.stringify(SAS_MATRIX);_origDemoltMatrixStore=JSON.stringify(DEMOLT_MATRIX_STORE);_origDemoltMatrixFc=JSON.stringify(DEMOLT_MATRIX_FC);
-    document.getElementById("saveBar").className="save-bar";updateHeader();rT();rC();rA();rSources();rAgg();if(typeof rStores==="function")rStores();autoSave();alert("Configurazione caricata!");
+    document.getElementById("saveBar").className="save-bar";updateHeader();rT();rC();rSources();rAgg();if(typeof rStores==="function")rStores();autoSave();alert("Configurazione caricata!");
   }catch(ex){alert("Errore nel file: "+ex.message)}};reader.readAsText(f)}
 

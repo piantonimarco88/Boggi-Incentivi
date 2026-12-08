@@ -932,7 +932,7 @@ function applyImportedAnagrafica(){
   var manCount=manEmpReapplyE(manualEmps);
   // Rebuild all tabs
   updateHeaderCount();
-  rC();rA();rSources();rDist();rAgg();rT();autoSave();
+  rC();rSources();rDist();rAgg();rT();autoSave();
   alert(importDone("anagrafica","Anagrafica",(window._pendingFile||""),"Anagrafica aggiornata: "+E.length+" dipendenti"+(dup2Count>0?" (di cui "+dup2Count+" secondo-negozio)":"")+(manCount>0?" (di cui "+manCount+" inseriti manualmente mantenuti)":"")+" (precedenti: "+oldLen+").\n\nTarget, consuntivo e KPI azzerati. Ricarica i dati per "+getMonthYearLabel()+"."));
 }
 
@@ -1251,7 +1251,7 @@ function applyImportedUSAAnagrafica(){
   window._pendingImportUSA=null;
   window._pendingNewStoresUSA=null;
   var el=document.getElementById("scanResults");if(el)el.innerHTML="";
-  rC();rA();rSources();rAgg();autoSave();
+  rC();rSources();rAgg();autoSave();
   alert(importDone("anagrafica_usa","Anagrafica USA",(window._pendingFileUSA||""),"\u2705 Anagrafica USA applicata: "+imported.length+" dipendenti USA aggiornati."));
 }
 
@@ -1309,7 +1309,7 @@ function resetEverything(){
   FC_EMP={};FC_MAP={};FC_TARGETS={};FC_RESULTS={};FC_SYLY={};FC_STORE_FLAGS={};AGG_FCVM={};FC_OVERRIDES={};FC_PREV_RESULTS={};FC_AREA_SAS={};
   MONTHLY_SYLY={};
   // Svuota DOM di tutti i pannelli immediatamente (evita dati residui visibili)
-  ["p0","p1","p2","p3","p4","p5","p6","p7"].forEach(function(id){
+  ["p0","p1","p3","p4","p5","p6","p7"].forEach(function(id){
     var el=document.getElementById(id);
     if(el)el.innerHTML="";
   });
@@ -1329,7 +1329,7 @@ function resetAllData(){
   resetEverything();
   // Forza re-render di tutti i pannelli indipendentemente dal tab attivo
   try{rC();}catch(ex){}
-  try{rA();}catch(ex){}
+  
   try{rSources();}catch(ex){}
   try{if(typeof rDist==="function")rDist();}catch(ex){}
   try{if(typeof rAgg==="function")rAgg();}catch(ex){}
@@ -1499,7 +1499,7 @@ function loadTargetExcel(file){
 
         var seasLabel={seas_pivot:"Target KPI Seasonal (Fatturato + SY"+(cUptCol>=0?" + UPT":"")+")",seas_fidelity:"Target Subscription Rate Seasonal",seas_qty_dept:"Target QTY Dept Store Seasonal",seas_upt:"Target UPT Seasonal (Brian & Barry)"}[seasFormat]||"Target Seasonal";
         alert(importDone("target_seas","Target seasonal",(file&&file.name),seasLabel+"\n\nNegozi aggiornati in SEAS_TARGETS: "+imported+"\nNegozi totali in SEAS_TARGETS: "+Object.keys(SEAS_TARGETS).length));
-        rC();rA();rSources();autoSave();
+        rC();rSources();autoSave();
         return;
       }
 
@@ -1584,7 +1584,7 @@ function loadTargetExcel(file){
           if(!isNaN(val)){MONTHLY_SYLY[sid]=val;syLyImported++;}
         }
         alert(importDone("syly","SY LY mensile",(file&&file.name),"\u2705 SY LY mensile importata:\n\u2022 "+syLyImported+" store caricati\n\u2022 Colonna: "+headers[cSyLy]));
-        rSources();rC();rA();return;
+        rSources();rC();return;
       }
 
       var imported=0,skipped=0,overwritten=0,newStores=[];
@@ -1624,7 +1624,7 @@ function loadTargetExcel(file){
 
       alert(importDone("target_"+type,"Target ("+type+")",(file&&file.name),msg));
       try{usaApplyStoreNames()}catch(exn){}
-      rC();rA();rSources();autoSave();
+      rC();rSources();autoSave();
 
     }catch(ex){alert("Errore lettura target: "+ex.message)}
   },50)};
@@ -1786,7 +1786,7 @@ function loadResultsExcel(file){
 
         var seasLabels={"seas_main":"Fatturato + SY + Subscription Rate"+(cUpt>=0?" + UPT":""),"seas_upt":"UPT (Brian & Barry)"+(uptFromQO?" — calcolato Qty / Orders":""),"seas_inv_acc":"Inventario (% su COGS) + Accuracy","seas_sas":"SAS (ore medie)","seas_inv_abs":"Inventario/Esubero (valore assoluto)","seas_qty_dept":"QTY Dept Store"};
         alert(importDone("cons_seas_"+seasConsType,"Consuntivo seasonal ("+seasLabels[seasConsType]+")",(file&&file.name),"Consuntivo Seasonal: "+seasLabels[seasConsType]+"\n\nNegozi aggiornati in D.c: "+imported));
-        rC();rA();rSources();autoSave();
+        rC();rSources();autoSave();
         return;
       }
 
@@ -2256,7 +2256,7 @@ function loadResultsExcel(file){
 
       alert(importDone("cons_"+type,"Consuntivo ("+type+")",(file&&file.name),report));
       LOAD_RESULTS._lastCons=type;
-      rC();rA();rSources();autoSave();
+      rC();rSources();autoSave();
 
     }catch(ex){alert("Errore lettura consuntivo: "+ex.message)}
   },50)};
@@ -2303,7 +2303,7 @@ function loadUSAPrevResults(file){
       }
       break; // primo foglio con store trovato è sufficiente
     }
-    autoSave();rC();rA();rSources();
+    autoSave();rC();rSources();
     alert(importDone("usa_prev","Esubero precedente USA",(file&&file.name),'Esubero precedente USA: '+updated+' negozi aggiornati'+(skipped>0?' ('+skipped+' negozi non-USA ignorati)':'')+'.'));
   }catch(ex){alert('Errore lettura esubero precedente USA:\n'+ex.message);}},50);};
   reader.readAsArrayBuffer(file);

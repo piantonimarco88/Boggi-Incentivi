@@ -67,7 +67,7 @@ function clearFcVmData(){
   resetEverything();
   // Forza re-render di tutti i pannelli indipendentemente dal tab attivo
   try{rC();}catch(ex){}
-  try{rA();}catch(ex){}
+  
   try{rSources();}catch(ex){}
   try{if(typeof rDist==="function")rDist();}catch(ex){}
   try{if(typeof rAgg==="function")rAgg();}catch(ex){}

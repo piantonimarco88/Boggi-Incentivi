@@ -101,7 +101,7 @@ function manEmpSave(){
   if(!ok)return;
   manEmpClose();
   updateHeaderCount();
-  try{rC()}catch(ex){}try{rA()}catch(ex){}try{rSources()}catch(ex){}
+  try{rC()}catch(ex){}try{rSources()}catch(ex){}
   try{if(typeof rDist==="function")rDist()}catch(ex){}
   try{if(typeof rAgg==="function")rAgg()}catch(ex){}
   try{rT()}catch(ex){}
@@ -217,7 +217,7 @@ function manEmpRemove(m){
     delete AGG[m];if(D.v)delete D.v[m];
   }
   updateHeaderCount();
-  try{rC()}catch(ex){}try{rA()}catch(ex){}try{rSources()}catch(ex){}
+  try{rC()}catch(ex){}try{rSources()}catch(ex){}
   try{if(typeof rDist==="function")rDist()}catch(ex){}
   try{if(typeof rAgg==="function")rAgg()}catch(ex){}
   try{rT()}catch(ex){}

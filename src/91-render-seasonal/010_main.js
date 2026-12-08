@@ -132,7 +132,7 @@ function rCSeasMid(){
   h+='<div style="font-size:20px;font-weight:800;color:#c9a96e">'+fc(grandTotal,'EUR')+'</div>';
   h+='</div>';
 
-  document.getElementById('p0').innerHTML=h;
+  document.getElementById('p0').innerHTML=h+monitorBlockHtml();
 
   var qEl=document.getElementById('seasQ');
   if(qEl){qEl.oninput=function(){_seasF.q=this.value;var pos=this.selectionStart;rCSeasMid();var el2=document.getElementById('seasQ');if(el2){el2.focus();el2.selectionStart=el2.selectionEnd=pos;}};}
@@ -495,7 +495,7 @@ function rCSeasonal(){
   h+='<div style="font-size:20px;font-weight:800;color:#c9a96e" id="seasGrandTotal">'+fc(grandTotal,'EUR')+'</div>';
   h+='</div>';
 
-  document.getElementById('p0').innerHTML=h;
+  document.getElementById('p0').innerHTML=h+monitorBlockHtml();
 
   var qEl=document.getElementById('seasQ');
   if(qEl){qEl.oninput=function(){_seasF.q=this.value;var pos=this.selectionStart;rCSeasonal();var el2=document.getElementById('seasQ');if(el2){el2.focus();el2.selectionStart=el2.selectionEnd=pos;}};}

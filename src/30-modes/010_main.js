@@ -1,8 +1,8 @@
 // === MODE ===
 var MODE="consuntivo";
 var REGION="international";// "international" or "italia"
-function setMode(m){MODE=m;document.getElementById("modeP").className="gbtn"+(m==="preventivo"?" on":"");document.getElementById("modeC").className="gbtn"+(m==="consuntivo"?" on":"");rC();rA();rSources();if(typeof rDist==="function")rDist();autoSave()}
-function setRegion(r){REGION=r;document.getElementById("regInt").className="gbtn"+(r==="international"?" on":"");document.getElementById("regIt").className="gbtn"+(r==="italia"?" on":"");rC();rA();rSources();rT();if(typeof rDist==="function")rDist();autoSave()}
+function setMode(m){MODE=m;document.getElementById("modeP").className="gbtn"+(m==="preventivo"?" on":"");document.getElementById("modeC").className="gbtn"+(m==="consuntivo"?" on":"");rC();rSources();if(typeof rDist==="function")rDist();autoSave()}
+function setRegion(r){REGION=r;document.getElementById("regInt").className="gbtn"+(r==="international"?" on":"");document.getElementById("regIt").className="gbtn"+(r==="italia"?" on":"");rC();rSources();rT();if(typeof rDist==="function")rDist();autoSave()}
 var PRIZE_MODE="mensile"; // mensile | fcvm | seasonal
 var SEASON_PERIOD="semestrale";  // mid | semestrale
 
@@ -28,7 +28,7 @@ function setPrizeMode(m){
   if(periodRow) periodRow.style.display = (m === "seasonal") ? "flex" : "none";
   // Refresh all affected tabs
   rC();
-  if(typeof rA==="function")rA();
+  
   rT();
   rSources();
   if(typeof rStores==="function")rStores();
