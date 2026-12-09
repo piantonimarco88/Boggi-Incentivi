@@ -135,7 +135,7 @@ function autoSave(){
       fc_syly:FC_SYLY,fc_store_flags:FC_STORE_FLAGS,agg_fcvm:AGG_FCVM,
       fc_overrides:FC_OVERRIDES,fc_prev_results:FC_PREV_RESULTS,fc_area_sas:FC_AREA_SAS,
       monitor_snaps:MONITOR_SNAPS,mail_log:MAIL_LOG,
-      es_next:(typeof ES_NEXT_STORE!=="undefined"?ES_NEXT_STORE:{}),qlik_bdg_root:(typeof QLIK_BDG_ROOT!=="undefined"?QLIK_BDG_ROOT:""),
+      es_next:(typeof ES_NEXT_STORE!=="undefined"?ES_NEXT_STORE:{}),sas_res:(typeof SAS_RES!=="undefined"?SAS_RES:{e:{},u:{}}),qlik_bdg_root:(typeof QLIK_BDG_ROOT!=="undefined"?QLIK_BDG_ROOT:""),
       import_stamps:(typeof IMPORT_STAMPS!=="undefined"?IMPORT_STAMPS:{}),
       ts:new Date().toISOString()
     };

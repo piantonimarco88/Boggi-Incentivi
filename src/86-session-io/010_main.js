@@ -59,7 +59,7 @@ function saveSession(){
       fc_emp:FC_EMP,fc_map:FC_MAP,fc_targets:FC_TARGETS,fc_results:FC_RESULTS,
       fc_syly:FC_SYLY,fc_store_flags:FC_STORE_FLAGS,agg_fcvm:AGG_FCVM,
       fc_overrides:FC_OVERRIDES,fc_prev_results:FC_PREV_RESULTS,fc_area_sas:FC_AREA_SAS,fcvm_params:FCVM_PARAMS,ente_cu:ENTE_CU,rule_cfg:_ruleCfgGet(),
-      monitor_snaps:MONITOR_SNAPS,mail_log:MAIL_LOG,import_stamps:(typeof IMPORT_STAMPS!=="undefined"?IMPORT_STAMPS:{}),es_next:(typeof ES_NEXT_STORE!=="undefined"?ES_NEXT_STORE:{}),
+      monitor_snaps:MONITOR_SNAPS,mail_log:MAIL_LOG,import_stamps:(typeof IMPORT_STAMPS!=="undefined"?IMPORT_STAMPS:{}),es_next:(typeof ES_NEXT_STORE!=="undefined"?ES_NEXT_STORE:{}),sas_res:(typeof SAS_RES!=="undefined"?SAS_RES:{e:{},u:{}}),
       ts:new Date().toISOString()
     };
     var json=JSON.stringify(state);
@@ -129,6 +129,7 @@ function loadSession(input){
     if(state.seas_targets){for(var ok in SEAS_TARGETS)delete SEAS_TARGETS[ok];for(var sk in state.seas_targets)SEAS_TARGETS[sk]=state.seas_targets[sk];}
     if(state.monthly_syly)MONTHLY_SYLY=state.monthly_syly;
     if(state.es_next&&typeof ES_NEXT_STORE!=="undefined")ES_NEXT_STORE=state.es_next;
+    if(state.sas_res&&typeof sasResMerge==="function")sasResMerge(state.sas_res); // unione: una sessione vecchia non cancella chiusure piu' recenti
     if(state.seas_cfg){
       if(state.seas_cfg.basePct!==undefined)SEAS_CFG.basePct=state.seas_cfg.basePct;
       if(state.seas_cfg.accTarget!==undefined)SEAS_CFG.accTarget=state.seas_cfg.accTarget;

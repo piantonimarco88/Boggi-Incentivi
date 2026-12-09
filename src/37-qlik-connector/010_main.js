@@ -321,7 +321,7 @@ function qlikApply(r,done){
   var ds=r.datasets||{},mode=r.mode,q=r;
   if(r.year!==CFG_YEAR||r.month!==CFG_MONTH){done("Il mese configurato è cambiato durante l'estrazione: importazione annullata.");return;}
   var sum={mode:mode,at:r.completedAt,run:r.runName,duration:r.durationSeconds,warnings:(r.warnings||[]).filter(function(w){return !/TrustServerCertificate/.test(w);}),items:[],notes:[]};
-  var chain=Promise.resolve(),mn=QLIK_MN[CFG_MONTH];
+  var chain=Promise.resolve(),mn=QLIK_MN[CFG_MONTH],sasRes=null;
   function load(label,fn,aoa,fileName,stampKey,rows,detail){
     if(rows===0){sum.items.push({label:label,rows:0,ok:false,msg:"",detail:"nessun dato in Qlik per questo mese"});sum.empty=true;return Promise.resolve();}
     qlikImpBegin();
@@ -340,6 +340,7 @@ function qlikApply(r,done){
     sum.notes.push("Il target di fatturato non viene da Qlik: resta il file del planning (Carica Excel Target).");
   }else{
     var esInfo=null,bdgParsed=null,subOk=false,pdKeep={};
+    chain=chain.then(function(){return sasResResolvePrev().then(function(sr){sasRes=sr;});}); // riserva SAS del mese prima (archivio «Chiudi mese»): se manca si decide prima di caricare
     chain=chain.then(function(){if(!ds.BDG)throw "Dataset BDG mancante nell'estrazione.";bdgParsed=qlikParseCsv(ds.BDG.csv);QLIK_UI.sub="Preparazione BDG — esubero del mese precedente";qlikRefreshProgress();return qlikGetPrevEsubero();}).then(function(es){
       esInfo=es;
       // Digital Mobilita': per i negozi con flag «mobility» la % digital arriva dal file «cassa mobile» (caricato dopo il BDG),
@@ -381,6 +382,8 @@ function qlikApply(r,done){
         "serve l'anagrafica USA già caricata per l'abbinamento");
     });
     sum.notes.push("SAS FC/VM estratto ma non usato (serve ai premi FC+VM). Malattie, DCC, inventari, visual, articoli: restano manuali.");
+    // riserva SAS in ingresso dall'archivio «Chiudi mese» (dopo i loader: li' non c'e' colonna riserva)
+    chain=chain.then(function(){if(sasRes)sasResApplyPrev(sasRes,sum);});
   }
   chain.then(function(){try{autoSave();}catch(e){}
     if(sum.empty)sum.notes.unshift("⚠ Qlik non ha ancora dati per "+qlikPeriodLabel()+" in almeno una voce (periodo non chiuso o dati non ancora consolidati): riprova a periodo chiuso.");
@@ -394,7 +397,7 @@ function qlikApplyFcvm(r,done){
   var ds=r.datasets||{},mode=r.mode,q=r;
   if(r.year!==CFG_YEAR||r.month!==CFG_MONTH){done("Il mese configurato è cambiato durante l'estrazione: importazione annullata.");return;}
   var sum={mode:mode,at:r.completedAt,run:r.runName,duration:r.durationSeconds,warnings:(r.warnings||[]).filter(function(w){return !/TrustServerCertificate/.test(w);}),items:[],notes:[]};
-  var chain=Promise.resolve(),mn=QLIK_MN[CFG_MONTH];
+  var chain=Promise.resolve(),mn=QLIK_MN[CFG_MONTH],sasRes=null;
   function need(k){if(!ds[k])throw "Dataset "+k+" mancante nell'estrazione.";return ds[k];}
   function load(label,fn,dsKey,fileName,stampKey,detail){
     var d=need(dsKey);
@@ -411,6 +414,7 @@ function qlikApplyFcvm(r,done){
     chain=chain.then(function(){return load("SY LY (fatturato EUR + traffico anno prec.)",loadFcVmSyLy,"FCVM_SYLY","SY LY "+mn+" "+(CFG_YEAR-1)+" EUR (Qlik).xlsx","fc_syly");});
     sum.notes.push("Il target di fatturato FC+VM non viene da Qlik: resta il file del planning (Target Fatturato). Anagrafica FC/VM, malattie e aggiunte restano manuali.");
   }else{
+    chain=chain.then(function(){return sasResResolvePrev().then(function(sr){sasRes=sr;});}); // riserva SAS del mese prima (archivio «Chiudi mese»)
     chain=chain.then(function(){return load("Risultati (fatturato EUR + traffico)",loadFcVmResults,"FCVM_RESULTS","RISULTATI FC + VM "+mn+" "+CFG_YEAR+" (Qlik).xlsx","fc_results");})
     .then(function(){
       var sp=qlikParseCsv(need("SAS_STORE").csv),ce=sp.headers.indexOf("month_end_date"),maxEnd="";
@@ -421,8 +425,9 @@ function qlikApplyFcvm(r,done){
     }).then(function(){
       if(!Object.keys(FC_EMP).length)sum.notes.push("⚠ Anagrafica FC/VM non ancora caricata: il SAS Area non può essere abbinato ai Field Coach (carica l'anagrafica e poi «Importa ultima estrazione»).");
       return load("SAS Area (Field Coach)",loadFcVmSasArea,"SAS_FC","SAS FC + VM "+mn+" "+CFG_YEAR+" (Qlik).xlsx","fc_sas_area","abbinamento per nome del Field Coach");
-    }).then(function(){return load("Mese precedente (forecast e fatturato EUR → esubero)",loadFcVmPrevResults,"FCVM_PREV","RISULTATI MESE PRECEDENTE (Qlik).xlsx","fc_prev");});
-    sum.notes.push("Target, anagrafica FC/VM, malattie, inventari+accuracy, aggiunte e riserva SAS del mese prima restano manuali.");
+    }).then(function(){return load("Mese precedente (forecast e fatturato EUR → esubero)",loadFcVmPrevResults,"FCVM_PREV","RISULTATI MESE PRECEDENTE (Qlik).xlsx","fc_prev");})
+    .then(function(){if(sasRes)sasResApplyPrev(sasRes,sum);});
+    sum.notes.push("Target, anagrafica FC/VM, malattie, inventari+accuracy e aggiunte restano manuali. Riserva SAS del mese prima: dall'archivio «Chiudi mese» (altrimenti da Excel).");
   }
   chain.then(function(){try{autoSave();}catch(e){}
     if(sum.empty)sum.notes.unshift("⚠ Qlik non ha ancora dati per "+qlikPeriodLabel()+" in almeno una voce (periodo non chiuso o dati non ancora consolidati): riprova a periodo chiuso.");
@@ -542,7 +547,7 @@ function qlikBadgeFor(label){
   if(!s||!s.q||s.m!==CFG_MONTH||s.y!==CFG_YEAR)return "";
   return ' <span title="Da estrazione Qlik del '+esc(qlikFmtDt(s.q.at))+' ('+esc(s.q.run||"")+')" style="color:#a07d2c;font-size:10px">⚡</span>';
 }
-function qlikPanelHtml(){
+function qlikPanelHtmlCore(){
   var h='<div class="wg-title">⚡ Estrazione automatica da Qlik <span style="font-size:9px;font-weight:400;color:#a09a92">test — Internazionale e Italia: premi mensili e FC+VM</span></div>';
   var box='font-size:10px;color:#8a8680;margin-bottom:8px';
   if(!qlikEligible())return h+'<div style="'+box+'">Disponibile, in questa fase di test, solo per i <b>Premi mensili e FC+VM (Internazionale e Italia)</b>.</div>';
