@@ -1458,6 +1458,49 @@ T('perimetro: gli snapshot italiani non entrano in snapLatest con Internazionale
     return (n===1&&m===2)?true:('int '+n+' / all '+m);
   }finally{sb.snapFiles=keepS;vm.runInContext("statsScope='all'",sb);}});
 
+// ── Cartella dati: riconoscimento file e scelta della versione più recente ──
+T('cartella: folderClassify riconosce i file dei mesi e scarta il resto', ()=>{
+  const c=(n)=>{const r=sb.folderClassify(n);return r?r.kind+(r.ita?':ita':''):'-';};
+  const casi={
+    'Incentivi_consuntivo_NOVEMBRE_2026.xlsx':'mensile','Incentivi_consuntivo_LUGLIO_2026_v2.xlsx':'mensile','Incentivi_consuntivo_OTTOBRE_2026 (1).xlsx':'mensile',
+    'Incentivi_preventivo_NOVEMBRE_2026.xlsx':'-','Incentivi Ottobre.xlsx':'-',
+    'PREMI GIUGNO 2025 PER LAURA V2.xlsx':'mensile','PREMI NON EROGATI USA YTD.xlsx':'-',
+    'FCVM_11_2026.xlsx':'fcvm','FCVM_08_2026_ITA.xlsx':'fcvm:ita','PREMI FC+VM GENNAIO 2026 PER LAURA.xlsx':'fcvm','PREMI FC + VM MARZO 2026 PER LAURA.xlsx':'fcvm','PREMI SETTEMBRE 2025 FC + VM PER LAURA.xlsx':'fcvm',
+    'stats_negozi_Mensile_Consuntivo_Intl_SETTEMBRE_2026.json':'sasjson','sas_fcvm_FCVM_Consuntivo_Intl_AGOSTO_2026 (1).json':'sasjson','snapshot_2026-05-15_155944_preventivo_mensile_05_2026.json':'snapshot',
+    'Boggi_Sessione_Mensile_Consuntivo_Intl_NOVEMBRE_2026_20261203_1618.json':'-','USA_Commissions_NOVEMBRE_2026.xlsx':'-','AGGIUNTE_AUDIT_NEGOZI_OTTOBRE_2026.xlsx':'-','riserva_sas_negozi_OTTOBRE_2026.xlsx':'-','ANAGRAFICA NOVEMBRE 2026.xlsx':'-'};
+  const bad=Object.keys(casi).filter(n=>c(n)!==casi[n]).map(n=>n+' → '+c(n)+' (atteso '+casi[n]+')');
+  return bad.length?bad.join(' | '):true;});
+T('cartella: folderPick tiene la versione più recente per cartella/tipo e tutti gli snapshot', ()=>{
+  const mk=(name,dirRel,lm)=>Object.assign({name,dirRel,rel:dirRel+name,lastModified:lm},sb.folderClassify(name));
+  const r=sb.folderPick([
+    mk('Incentivi_consuntivo_LUGLIO_2026.xlsx','LUGLIO 2026/CONSUNTIVO/',10),mk('Incentivi_consuntivo_LUGLIO_2026_v2.xlsx','LUGLIO 2026/CONSUNTIVO/',20),
+    mk('Incentivi_consuntivo_AGOSTO_2026.xlsx','AGOSTO 2026/CONSUNTIVO/',5),
+    mk('stats_negozi_X_SETTEMBRE_2026.json','SETTEMBRE 2026/CONSUNTIVO/',1),mk('stats_negozi_X_SETTEMBRE_2026 (1).json','SETTEMBRE 2026/CONSUNTIVO/',9),
+    mk('snapshot_a.json','',1),mk('snapshot_b.json','',2)]);
+  const names=r.map(x=>x.name).sort().join(',');
+  return names==='Incentivi_consuntivo_AGOSTO_2026.xlsx,Incentivi_consuntivo_LUGLIO_2026_v2.xlsx,snapshot_a.json,snapshot_b.json,stats_negozi_X_SETTEMBRE_2026 (1).json'?true:names;});
+TA('cartella: scansione con cartella simulata — carica i JSON, salta gli invariati, ricarica i modificati, ignora le sotto-cartelle estranee', async()=>{
+  const dir=(name,kids)=>({kind:'directory',name,entries:async function*(){for(const k of kids)yield [k.name,k];},queryPermission:async()=>'granted',requestPermission:async()=>'granted'});
+  const fileH=(name,textFn,lmFn)=>({kind:'file',name,getFile:async()=>{const text=textFn();return {name,size:text.length,lastModified:lmFn(),text:async()=>text,arrayBuffer:async()=>new ArrayBuffer(0)};}});
+  const sasJ=(sub)=>JSON.stringify({meta:{kind:'negozi',subtitle:sub,schemaVersion:3},rows:[{sid:'1101',name:'1101 X',actual:1}]});
+  let lmS=100;
+  const root=dir('NUOVO PROGRAMMA INCENTIVI',[dir('NOVEMBRE 2026',[dir('CONSUNTIVO',[
+      fileH('stats_negozi_Mensile_Consuntivo_Intl_NOVEMBRE_2026.json',()=>sasJ('Negozi International — Consuntivo NOVEMBRE 2026'),()=>lmS),
+      fileH('snapshot_x.json',()=>JSON.stringify({schema_version:1,mode:'consuntivo',region:'international',prize_mode:'mensile',period:{month:11,year:2026},saved_at:'2026-12-01',employees:[{m:'1',c:'A',n:'B',tl:10,tl_eur:10}]}),()=>5),
+      fileH('Boggi_Sessione_Mensile_Consuntivo_Intl_NOVEMBRE_2026_x.json',()=>'{}',()=>1)]),
+    dir('FOTO',[fileH('stats_negozi_dentro_cartella_ignorata_2026.json',()=>sasJ('Negozi International — Consuntivo DICEMBRE 2026'),()=>1)])])]);
+  const keep=vm.runInContext('({f:sasFiles,s:snapFiles,h:folderHandle,l:folderLoaded,p:folderIdbPut})',sb);
+  try{
+    sb.__root=root;
+    vm.runInContext("sasFiles={};snapFiles={};folderLoaded={};folderHandle=__root;folderIdbPut=async()=>true",sb); // niente IndexedDB nell'harness
+    const l1=await sb.folderScan();
+    const n1=l1.nuovi.length, sas1=vm.runInContext('Object.keys(sasFiles).length',sb), snap1=vm.runInContext('Object.keys(snapFiles).length',sb);
+    const l2=await sb.folderScan();
+    lmS=200; const l3=await sb.folderScan();
+    const ok=n1===2&&sas1===1&&snap1===1&&l1.errori.length===0&&l2.nuovi.length===0&&l2.invariati===2&&l3.nuovi.length===1&&/stats_negozi/.test(l3.nuovi[0]);
+    return ok?true:JSON.stringify({n1,sas1,snap1,e1:l1.errori,n2:l2.nuovi.length,inv2:l2.invariati,n3:l3.nuovi});
+  }finally{sb.__k=keep;vm.runInContext("sasFiles=__k.f;snapFiles=__k.s;folderHandle=__k.h;folderLoaded=__k.l;folderIdbPut=__k.p",sb);}});
+
 // ── esito ──────────────────────────────────────────────────────
 (async()=>{
   for(const {name,fn} of asyncTests){

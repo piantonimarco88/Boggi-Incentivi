@@ -15,6 +15,8 @@
 body{font-family:'Segoe UI',Arial,sans-serif;background:#f0f2f7;color:#1a1a2e;min-height:100vh}
 
 /* HEADER */
+.folder-note{font-size:10px;color:#aab0c0;max-width:260px;text-align:right;line-height:1.3;margin-right:4px}
+.folder-note.warn{color:#fbbf24}
 .scope-sw{display:flex;align-items:center;gap:4px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:8px;padding:3px 4px 3px 10px;margin-right:6px}
 .scope-lbl{font-size:9px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:#c9a96e;margin-right:2px}
 .scope-btn{border:none;background:transparent;color:#cfd2dc;font-size:11px;font-weight:600;padding:4px 10px;border-radius:6px;cursor:pointer}
@@ -395,6 +397,9 @@ header{background:linear-gradient(135deg,#0f0f1e,#1a1a2e);color:#fff;padding:14p
       <button class="scope-btn" id="scope-all" onclick="setStatsScope('all')">Tutto</button>
       <span class="scope-note" id="scope-note"></span>
     </div>
+    <span class="folder-note" id="folderNote"></span>
+    <button class="hbtn" id="btnFolder" onclick="folderClick()" title="Collega la cartella «NUOVO PROGRAMMA INCENTIVI»: statistiche carica da sola i file di ogni mese (Incentivi_consuntivo, FCVM, stats/sas JSON, snapshot) quando compaiono nelle cartelle CONSUNTIVO">📂 Collega cartella</button>
+    <button class="hbtn" id="btnFolderChange" onclick="folderPickDir()" style="display:none" title="Scegli un'altra cartella">Cambia</button>
     <button class="hbtn" onclick="document.getElementById('sfi').click()" title="Carica una sessione precedentemente salvata">📥 Carica sessione</button>
     <button class="hbtn" id="btnQuality" onclick="showQualityReport()" style="display:none" title="Controllo qualità dei dati caricati: anomalie, valori sospetti, dati mancanti">🔎 Qualità dati</button>
     <button class="hbtn primary" id="btnSave" onclick="saveSession()" style="display:none" title="Salva i dati correnti in un file JSON da condividere con i colleghi">💾 Salva sessione</button>
@@ -416,6 +421,7 @@ header{background:linear-gradient(135deg,#0f0f1e,#1a1a2e);color:#fff;padding:14p
     <div class="dz-hint">Compatibile con: "PREMI [MESE] PER LAURA" (vecchio sistema) · "Incentivi_consuntivo" (nuovo sistema) · trascina qui anche un file di sessione .json (equivalente a "Carica sessione", ma senza aprire il selettore file di Windows)</div>
   </div>
   <div id="chips" class="chips"></div>
+  <div id="folderLog" style="display:none" class="curr-warn"></div>
   <div id="currWarn" style="display:none" class="curr-warn"></div>
   <div id="importDiff" style="display:none" class="curr-warn"></div>
 </div>
@@ -1224,6 +1230,7 @@ header{background:linear-gradient(135deg,#0f0f1e,#1a1a2e);color:#fff;padding:14p
  <div class="gloss-wrap">
   <div class="gloss-sec">
    <h3>📐 Concetti base</h3>
+   <div class="gloss-row"><div class="gloss-term">Cartella dati (caricamento automatico)</div><div class="gloss-def">Con <b>📂 Collega cartella</b> scegli una volta «NUOVO PROGRAMMA INCENTIVI» (o una sotto-cartella): statistiche rilegge da sola le cartelle <code>&lt;MESE ANNO&gt;\CONSUNTIVO</code> e <code>\FC\CONSUNTIVO</code> all'apertura e quando torni sulla scheda, e carica solo i file nuovi o modificati: <code>Incentivi_consuntivo_*.xlsx</code> e <code>PREMI … PER LAURA*.xlsx</code> (premi mensili), <code>FCVM_MM_AAAA[_ITA].xlsx</code> e <code>PREMI FC+VM…</code> (FC+VM), <code>stats_*/sas_*.json</code> (dati SAS/statistiche) e <code>snapshot_*.json</code>. Se in una cartella ci sono più versioni (V2, «(1)») vale la più recente. Il browser ricorda la cartella ma può chiedere di riconfermare il consenso: clic su «Riautorizza cartella». Servono Chrome o Edge. Per i JSON, salvali nelle cartelle CONSUNTIVO del mese. Premi semestrali, preventivi e file di input (SAS, BDG, anagrafiche…) non vengono letti.</div></div>
    <div class="gloss-row"><div class="gloss-term">Perimetro (in alto a destra)</div><div class="gloss-def"><b>Internazionale</b> (predefinito) nasconde l'Italia in tutte le schede: righe premi, JSON SAS/FC+VM e snapshot. Serve a confrontare nel tempo un perimetro costante. <b>Tutto</b> la riporta. L'Italia non viene cancellata né persa: resta nei salvataggi e nelle sessioni e riappare cambiando perimetro. La scelta è ricordata. Con «Internazionale» sono nascosti anche il filtro Area e il confronto Italia vs Internazionale.</div></div>
    <div class="gloss-row"><div class="gloss-term">RML</div><div class="gloss-def">Retribuzione Mensile Lorda: lo stipendio base mensile del dipendente. Per i premi <b>semestrali</b> il calcolo usa <span class="gloss-f">RML × 6</span> (stipendio del semestre).</div></div>
    <div class="gloss-row"><div class="gloss-term">Erogato</div><div class="gloss-def">Premio effettivamente maturato/pagato nel periodo.</div></div>
@@ -7510,6 +7517,204 @@ function snapExport(){
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,name.slice(0,31));
   XLSX.writeFile(wb,'Boggi_'+name+'_'+(SN_REG[snapSel.region]||snapSel.region)+'_'+(SN_PRIZE[snapSel.prize]||snapSel.prize)+'_'+new Date().toISOString().split('T')[0]+'.xlsx');
 }
+
+// ═══════════════════════════════════════════════════════════════════════════
+// CARTELLA DATI — caricamento automatico dei file di ogni mese
+// Si collega UNA volta la cartella «NUOVO PROGRAMMA INCENTIVI» (o una sua sotto-cartella: un mese, CONSUNTIVO…).
+// Il browser ricorda la cartella; alla riapertura (e quando si torna sulla scheda) statistiche la rilegge e carica
+// SOLO i file nuovi o cambiati (registro percorso+dimensione+data). I file già caricati a mano non vengono duplicati.
+// Cosa carica (solo cartelle «<MESE> <ANNO>» e le loro CONSUNTIVO / FC / FC\CONSUNTIVO):
+//   • premi mensili  : Incentivi_consuntivo_*.xlsx  ·  PREMI <mese> <anno> PER LAURA*.xlsx (formato storico)
+//   • premi FC+VM    : FCVM_MM_AAAA[_ITA].xlsx      ·  PREMI … FC+VM … PER LAURA*.xlsx
+//   • dati statistiche/SAS: stats_|sas_ (negozi|fcvm)_*.json
+//   • snapshot dell'app: snapshot_*.json
+// Se in una cartella ci sono più versioni dello stesso file (V2, «(1)») vale la più recente.
+// Il browser non permette di leggere una cartella senza consenso: il consenso va confermato con un clic
+// quando il browser lo richiede (stato «Riautorizza cartella»).
+// ═══════════════════════════════════════════════════════════════════════════
+const FOLDER_KEY='autofolder';
+const _folderMonthRe=/^(GENNAIO|FEBBRAIO|MARZO|APRILE|MAGGIO|GIUGNO|LUGLIO|AGOSTO|SETTEMBRE|OTTOBRE|NOVEMBRE|DICEMBRE)\s+(\d{4})$/i;
+let folderHandle=null, folderLoaded={}, folderBusy=false, folderLastScan=null, folderLastSummary='', folderPermNeeded=false, _folderLastAuto=0;
+
+async function folderIdbGet(){try{const db=await idbOpen();return await new Promise(res=>{const r=db.transaction(IDB_STORE,'readonly').objectStore(IDB_STORE).get(FOLDER_KEY);r.onsuccess=()=>res(r.result||null);r.onerror=()=>res(null);});}catch(e){return null;}}
+async function folderIdbPut(v){try{const db=await idbOpen();return await new Promise(res=>{const tx=db.transaction(IDB_STORE,'readwrite');tx.objectStore(IDB_STORE).put(v,FOLDER_KEY);tx.oncomplete=()=>res(true);tx.onerror=()=>res(false);});}catch(e){return false;}}
+function folderSave(){return folderIdbPut({handle:folderHandle,loaded:folderLoaded});}
+
+// Classificazione di un nome file (null = non interessa)
+function folderClassify(name){
+  const n=String(name||'');
+  if(/^snapshot_.*\.json$/i.test(n)) return {kind:'snapshot'};
+  if(/^(stats|sas)_(negozi|fcvm)_.*\.json$/i.test(n)) return {kind:'sasjson'};
+  if(/\.xlsx$/i.test(n)){
+    if(/NON EROGATI|USA|COMMISSION|AGGIUNTE|RICALCOLO|riserva_sas|ESUBERO|INVENTARI|TESTATA|ANAGRAFICA/i.test(n)) return null;
+    if(/^FCVM_\d{2}_\d{4}(_ITA)?(\s*\(\d+\))?(_v\d+)?\.xlsx$/i.test(n)) return {kind:'fcvm',ita:/_ITA/i.test(n)};
+    if(/^PREMI\b.*FC\s*\+\s*VM.*PER LAURA/i.test(n)) return {kind:'fcvm',ita:false};
+    if(/^Incentivi_consuntivo_/i.test(n)) return {kind:'mensile',ita:/(^|_)ITA(_|\.|\s)/i.test(n)};
+    if(/^PREMI\s+(GENNAIO|FEBBRAIO|MARZO|APRILE|MAGGIO|GIUGNO|LUGLIO|AGOSTO|SETTEMBRE|OTTOBRE|NOVEMBRE|DICEMBRE)\s+\d{4}\s+PER LAURA/i.test(n)) return {kind:'mensile',ita:false};
+  }
+  return null;
+}
+// Tra versioni dello stesso file nella stessa cartella vale la più recente (snapshot: tutti)
+function folderPick(cands){
+  const groups={};
+  cands.forEach(c=>{
+    if(c.kind==='snapshot'){groups[c.rel]=c;return;}
+    const stem=c.kind==='sasjson'?c.name.toLowerCase().replace(/\s*\(\d+\)(?=\.)/,'').replace(/_v\d+(?=\.)/,''):(c.kind+'|'+(c.ita?'ita':'int'));
+    const k=c.dirRel+'|'+c.kind+'|'+stem;
+    if(!groups[k]||c.lastModified>groups[k].lastModified) groups[k]=c;
+  });
+  return Object.values(groups);
+}
+async function folderWalk(dir,rel,depth,out){
+  for await(const [name,h] of dir.entries()){
+    if(h.kind==='directory'){
+      const ok=_folderMonthRe.test(name)||/^(CONSUNTIVO|FC)$/i.test(name)||(depth===0&&/NUOVO PROGRAMMA INCENTIVI/i.test(name));
+      if(ok&&depth<5) await folderWalk(h,rel+name+'/',depth+1,out);
+    }else{
+      const c=folderClassify(name);
+      if(c) out.push(Object.assign({name,handle:h,rel:rel+name,dirRel:rel},c));
+    }
+  }
+}
+// parsing xlsx dei premi (stessa logica di loadFiles, ma senza alert e con un solo rebuild a fine lotto)
+async function folderParseXlsx(file){
+  const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});
+  const seen=new Set(),rows=[],diag={tenute:0,scartate:0,motivi:{}};
+  wb.SheetNames.forEach(sn=>{
+    parseRows(sheetToObj(wb.Sheets[sn]),file.name,diag).forEach(r=>{
+      const k=(r.matricola||'')+'_'+(r.monthKey||'');
+      if(!seen.has(k)){seen.add(k);rows.push(r);}
+    });
+  });
+  return {rows,diag};
+}
+function folderIngestJson(fname,json){
+  if(isSnapshotJson(json)){snapHandle(fname,json);return {ok:true,what:'snapshot'};}
+  const kind=json&&json.meta&&json.meta.kind;
+  if(kind!=='negozi'&&kind!=='fcvm') return {ok:false,msg:'meta.kind non riconosciuto'};
+  if(!Array.isArray(json.rows)||!json.rows.length) return {ok:false,msg:'nessuna riga in «rows»'};
+  const period=sasParsePeriod(json.meta);
+  if(!period) return {ok:false,msg:'mese/anno non riconoscibili dal titolo'};
+  sasFiles[fname]={kind,period,meta:json.meta,rows:json.rows,fname};
+  return {ok:true,what:'sas'};
+}
+
+function folderUi(state){
+  const b=document.getElementById('btnFolder'),c=document.getElementById('btnFolderChange'),n=document.getElementById('folderNote');
+  if(!b) return;
+  const connected=!!folderHandle;
+  if(c) c.style.display=connected?'':'none';
+  b.disabled=(state==='scan');
+  if(!connected){b.textContent='📂 Collega cartella';if(n){n.textContent='';n.className='folder-note';}return;}
+  if(state==='scan'){b.textContent='⏳ Scansione…';if(n){n.textContent=folderHandle.name;n.className='folder-note';}return;}
+  if(folderPermNeeded){b.textContent='🔓 Riautorizza cartella';if(n){n.textContent=folderHandle.name+' — conferma il consenso del browser per leggerla';n.className='folder-note warn';}return;}
+  b.textContent='🔄 Aggiorna da cartella';
+  if(n){n.className='folder-note';n.textContent=folderHandle.name+(folderLastScan?' · '+folderLastScan.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}):'')+(folderLastSummary?' · '+folderLastSummary:'');}
+}
+async function folderPerm(prompt){
+  if(!folderHandle) return false;
+  try{
+    const o={mode:'read'};
+    let p=await folderHandle.queryPermission(o);
+    if(p==='granted') return true;
+    if(!prompt) return false;
+    p=await folderHandle.requestPermission(o);
+    return p==='granted';
+  }catch(e){return false;}
+}
+async function folderPickDir(){
+  if(!window.showDirectoryPicker){alert('Questo browser non permette di leggere le cartelle: usa Chrome o Edge.');return;}
+  try{
+    const h=await window.showDirectoryPicker({id:'boggi-incentivi',mode:'read'});
+    folderHandle=h;folderLoaded={};folderPermNeeded=false;
+    await folderSave();
+    await folderScan();
+  }catch(e){if(e&&e.name!=='AbortError')alert('Impossibile aprire la cartella: '+e.message);}
+}
+window.folderPickDir=folderPickDir;
+async function folderClick(){
+  if(!folderHandle) return folderPickDir();
+  if(!(await folderPerm(true))){folderPermNeeded=true;folderUi();return;}
+  folderPermNeeded=false;
+  await folderScan();
+}
+async function folderRestore(){
+  const st=await folderIdbGet();
+  if(!st||!st.handle) return;
+  folderHandle=st.handle;folderLoaded=st.loaded||{};
+  if(await folderPerm(false)){folderPermNeeded=false;folderUi();await folderScan();}
+  else{folderPermNeeded=true;folderUi();}
+}
+// rilettura automatica quando si torna sulla scheda (al massimo una ogni 60 s)
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState!=='visible'||!folderHandle||folderBusy||folderPermNeeded) return;
+  if(Date.now()-_folderLastAuto<60000) return;
+  folderScan();
+});
+
+async function folderScan(){
+  if(folderBusy||!folderHandle) return;
+  if(!(await folderPerm(false))){folderPermNeeded=true;folderUi();return;}
+  folderBusy=true;folderPermNeeded=false;_folderLastAuto=Date.now();folderUi('scan');
+  const log={nuovi:[],errori:[],invariati:0};
+  try{
+    const found=[];await folderWalk(folderHandle,'',0,found);
+    const cands=[];
+    for(const f of found){
+      try{const file=await f.handle.getFile();cands.push(Object.assign({},f,{file,lastModified:file.lastModified,sig:file.size+'|'+file.lastModified}));}
+      catch(e){log.errori.push(f.rel+': '+e.message);}
+    }
+    const picked=folderPick(cands);
+    const todo=picked.filter(c=>folderLoaded[c.rel]!==c.sig);
+    log.invariati=picked.length-todo.length;
+    let dataCh=false,sasCh=false,snapCh=false;const chips=[];
+    for(const c of todo){
+      try{
+        if(c.kind==='mensile'||c.kind==='fcvm'){
+          if(fileMap[c.name]){folderLoaded[c.rel]=c.sig;continue;} // già caricato a mano con lo stesso nome
+          const {rows,diag}=await folderParseXlsx(c.file);
+          if(!rows.length){log.errori.push(c.rel+': nessuna riga di premi riconosciuta');continue;}
+          fileMap[c.name]=rows;dataCh=true;
+          chips.push({name:c.name,rows,diag});
+        }else{
+          const json=JSON.parse(await c.file.text());
+          const r=folderIngestJson(c.name,json);
+          if(!r.ok){log.errori.push(c.rel+': '+r.msg);continue;}
+          if(r.what==='snapshot')snapCh=true;else sasCh=true;
+        }
+        folderLoaded[c.rel]=c.sig;log.nuovi.push(c.rel);
+      }catch(e){log.errori.push(c.rel+': '+e.message);}
+    }
+    if(dataCh){
+      window._freshImport=true;
+      rebuild();
+      chips.forEach(x=>{const tipo=x.rows.length?x.rows[0]._tipo:'mensile',isNF=x.rows.length&&!!x.rows[0]._isNewFmt;addChip(x.name,x.rows.length,false,tipo,isNF,x.diag);});
+      refresh();
+    }
+    if(sasCh){try{sasRenderChips();sasPopulateMonths();coefSync();if(document.getElementById('tabSas').style.display!=='none')renderSas();}catch(e){console.error(e);}}
+    if(snapCh){try{snapAfterChange();}catch(e){console.error(e);}}
+    if(dataCh||sasCh||snapCh){try{updateScopeUi();}catch(e){}try{idbAutoSave();}catch(e){}}
+    await folderSave();
+    folderLastScan=new Date();
+    folderLastSummary=log.nuovi.length?(log.nuovi.length+' nuovi file'):'tutto aggiornato';
+  }catch(e){
+    log.errori.push('scansione: '+e.message);
+    if(e&&(e.name==='NotAllowedError'||e.name==='SecurityError')) folderPermNeeded=true;
+  }finally{
+    folderBusy=false;folderUi();folderShowLog(log);
+  }
+  return log;
+}
+function folderShowLog(log){
+  const el=document.getElementById('folderLog');if(!el) return;
+  const esc2=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  const parts=[];
+  if(log.nuovi.length) parts.push('<span>📂 Caricati automaticamente '+log.nuovi.length+' file dalla cartella: '+log.nuovi.slice(0,12).map(esc2).join(' · ')+(log.nuovi.length>12?' · …':'')+'</span>');
+  log.errori.forEach(m=>parts.push('<span>⚠️ '+esc2(m)+'</span>'));
+  if(!parts.length){el.style.display='none';return;}
+  el.innerHTML=parts.join('');el.style.flexDirection='column';el.style.alignItems='flex-start';el.style.display='';
+}
+window.addEventListener('load',()=>{setTimeout(()=>{try{folderRestore();}catch(e){console.warn('folderRestore',e);}},800);});
 </script>
 </body>
 </html>
