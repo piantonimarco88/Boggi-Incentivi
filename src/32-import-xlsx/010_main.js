@@ -152,7 +152,20 @@ function occFromWorkday(fte,ttype){
 // effettivamente pagato, come il vecchio CODICE_INTERNO), BDG = Amount del piano "Budget Amount" (mensile).
 // Ruolo = Primary Job Title; ASM = VSM, STK = SA. FC / VM / HR e ogni ruolo non di negozio restano fuori.
 var WD_ENTE={"BOGGI-SWITZERLAND SA":209,"BOGGI (UK) LTD":211,"BOGGI IRELAND FASHION LIMITED":213,"BOGGI FRANCE SARL":215,"BOGGI HISPANIA SL":216,"BOGGI DEUTSCHLAND GMBH":217,"BOGGI AUSTRIA GMBH":219,"BOGGI HONG KONG LTD":220,"BOGGI LUXEMBOURG SARL":221,"BOGGI BELGIUM NV":222,"BOGGI SINGAPORE PTE LTD":223,"BOGGI SWEDEN AB":224,"BOGGI HUNGARY KFT":226,"BOGGI HOLLAND BV":228,"BOGGI HELLAS SA":230,"B1939M UNIPESSOAL LDA":231,"BOGGI DENMARK APS":240};
-var WD_JOBS={"SM":"SM","ASM":"VSM","SSAP":"SSAP","SSA":"SSA","SCS":"SCS","SA":"SA","STK":"SA","JSA":"JSA"};
+// DEPUTY SM / DEPUTY ASM: ruolo acquisito (decisione utente 09/12/2026) = trattati come SM / VSM.
+var WD_JOBS={"SM":"SM","DEPUTY SM":"SM","ASM":"VSM","DEPUTY ASM":"VSM","SSAP":"SSAP","SSA":"SSA","SCS":"SCS","SA":"SA","STK":"SA","JSA":"JSA"};
+// Italia: tutta la forza lavoro e' nella societa' "BBB SPA" (ente 210, EUR)
+var WD_ITALIA_COMPANY="BBB SPA",WD_ITALIA_ENTE=210;
+// Gli export Workday dichiarano come area dati solo "A1" (dimension errata): senza correzione sheet_to_json vede 1 riga
+// e l'app dice "Foglio vuoto". Ricalcola l'area reale dalle celle presenti.
+function fixSheetRef(ws){
+  if(!ws)return;
+  var maxR=-1,maxC=-1,n=0;
+  for(var k in ws){if(k.charAt(0)==="!")continue;var a=XLSX.utils.decode_cell(k);n++;if(a.r>maxR)maxR=a.r;if(a.c>maxC)maxC=a.c;}
+  if(!n)return;
+  var cur=ws["!ref"]?XLSX.utils.decode_range(ws["!ref"]):null;
+  if(!cur||cur.e.r<maxR||cur.e.c<maxC)ws["!ref"]=XLSX.utils.encode_range({s:{r:0,c:0},e:{r:maxR,c:maxC}});
+}
 function wdNorm(s){return String(s==null?"":s).replace(/\s+/g," ").trim().toUpperCase();}
 // Ritorna null se l'header non e' Workday; altrimenti {W:mappa colonne, missing:[nomi mancanti]}
 function wdDetect(hdr){
@@ -164,7 +177,7 @@ function wdDetect(hdr){
   var W={id:col("employee id"),first:col("first name"),last:col("last name"),title:col("primary job title"),company:col("company"),cc:ccCol>=0?ccCol:ccIdCol,ccName:ccCol>=0?-1:ccNameCol,
     sal:col("prorated monthly salary"),salCur:col("currency",0),salFreq:col("frequency",0),
     hire:col("hire date"),term:col("termination date - all"),mail:col("emails"),
-    fte:col("fte"),ttype:col("time type")}; // occupazione: facoltative (se mancano la % non si importa, nessun errore)
+    fte:col("fte"),ttype:col("time type"),cf:col("codice fiscale")}; // occupazione e codice fiscale (Italia): facoltative (se mancano la % non si importa, nessun errore)
   // BDG: export di ottobre 2026 = colonne dedicate "Budget Amount / Budget Currency / Budget Frequency";
   // export di preventivo = piano "Compensation Plan"=Budget Amount con "Amount" e secondo "Frequency".
   if(col("budget amount")>=0){
@@ -172,7 +185,7 @@ function wdDetect(hdr){
   }else{
     W.plan=col("compensation plan");W.amt=col("amount");W.amtCur=-1;W.amtFreq=col("frequency",1);
   }
-  var missing=[];for(var k in W){if(W[k]<0&&k!=="plan"&&k!=="amtCur"&&k!=="fte"&&k!=="ttype"&&k!=="ccName")missing.push(k);}
+  var missing=[];for(var k in W){if(W[k]<0&&k!=="plan"&&k!=="amtCur"&&k!=="fte"&&k!=="ttype"&&k!=="ccName"&&k!=="cf")missing.push(k);}
   if(W.plan<0&&col("budget amount")<0)missing.push("plan");
   return{W:W,missing:missing};
 }
@@ -198,6 +211,8 @@ function wdParseAnagrafica(json,hdrRow,W,o){
     var ccm=ccRaw.match(/^(\d+)\s*(.*)$/);
     if(!ccm){ko(ccRaw?"Centro di costo '"+ccRaw+"' non di negozio — escluso":"Centro di costo mancante — escluso");continue}
     var cdc=parseInt(ccm[1],10);
+    // Italia: stesso filtro negozi dell'anagrafica Zucchetti (mensile <= 6500; seasonal: store ammessi dal piano)
+    if(o.italia&&(PRIZE_MODE==="seasonal"?!itSeasStoreAllowed(cdc):cdc>6500)){ko("Centro di costo "+cdc+" escluso"+(PRIZE_MODE==="seasonal"?" (seasonal: solo store ≤ 4999 e "+seasBBRangesLabel()+" da FW26)":""));continue}
     var storeName=(cdc+" "+(ccm[2].trim()||"Store "+cdc)).toUpperCase();
 
     // Cessazione: stessa regola dell'anagrafica Zucchetti (escluso se cessa nel mese premi o prima)
@@ -215,31 +230,40 @@ function wdParseAnagrafica(json,hdrRow,W,o){
 
     // Matricola: cosi' come nell'export HR (solo cifre; un ID corrotto non si importa)
     var eid=String(row[W.id]==null?"":row[W.id]).trim();
-    if(!/^\d+$/.test(eid)){ko("ID non valido: '"+eid+"'");continue}
+    // Italia: matricole alfanumeriche (A0000005, CW00012) oltre alle 6 cifre dei nuovi assunti
+    if(!(o.italia?/^[A-Za-z0-9]+$/:/^\d+$/).test(eid)){ko("ID non valido: '"+eid+"'");continue}
 
     // Societa' -> ente (valuta e cambio da ENTE_CU)
     var comp=wdNorm(row[W.company]),ente=WD_ENTE[comp];
+    if(o.italia){
+      if(comp!==WD_ITALIA_COMPANY){ko("Societa' '"+comp+"' non italiana (atteso "+WD_ITALIA_COMPANY+") — escluso dall'area Italia");continue}
+      ente=WD_ITALIA_ENTE;
+    }else if(comp===WD_ITALIA_COMPANY){ko("Societa' italiana ("+comp+"): importare il file dall'area Italia");continue}
     if(!ente){ko("Societa' '"+comp+"' non riconosciuta (manca la mappatura ente)");continue}
     var cuInfo=ENTE_CU[String(ente)]||{cu:"EUR",ex:1};
     var fileCu=wdNorm(row[W.salCur]);
     if(fileCu&&fileCu!==cuInfo.cu){ko("Valuta stipendio "+fileCu+" diversa da quella dell'ente "+ente+" ("+cuInfo.cu+")");continue}
 
-    // Stipendio e BDG: senza uno dei due non si importa
+    // Stipendio e BDG. Estero: senza uno dei due non si importa. Italia (come Zucchetti): escluso solo se mancano entrambi.
     var sal=parseNum(row[W.sal]);
-    if(!(sal>0)){ko("Stipendio mancante — escluso dal piano incentivi");continue}
     var bdg=parseNum(row[W.amt]);
-    if(!(bdg>0)){ko("BDG mancante — escluso dal piano incentivi");continue}
-    if((W.plan>=0&&wdNorm(row[W.plan])!=="BUDGET AMOUNT")||wdNorm(row[W.amtFreq])!=="MONTHLY"){ko("BDG non valido (piano '"+(W.plan>=0?row[W.plan]:"Budget Amount")+"', frequenza '"+row[W.amtFreq]+"': atteso Budget Amount mensile)");continue}
+    if(o.italia){
+      if(!(sal>0)&&!(bdg>0)){ko("BDG lordo e stipendio entrambi vuoti — escluso dal piano incentivi");continue}
+    }else{
+      if(!(sal>0)){ko("Stipendio mancante — escluso dal piano incentivi");continue}
+      if(!(bdg>0)){ko("BDG mancante — escluso dal piano incentivi");continue}
+    }
+    if(bdg>0&&((W.plan>=0&&wdNorm(row[W.plan])!=="BUDGET AMOUNT")||wdNorm(row[W.amtFreq])!=="MONTHLY")){ko("BDG non valido (piano '"+(W.plan>=0?row[W.plan]:"Budget Amount")+"', frequenza '"+row[W.amtFreq]+"': atteso Budget Amount mensile)");continue}
     var bdgCu=W.amtCur>=0?wdNorm(row[W.amtCur]):"";
     if(bdgCu&&bdgCu!==cuInfo.cu){ko("Valuta BDG "+bdgCu+" diversa da quella dell'ente "+ente+" ("+cuInfo.cu+")");continue}
-    if(wdNorm(row[W.salFreq])!=="MONTHLY")errors.push({row:ri+1,name:fullName,reason:"IMPORTATO CON AVVISO: frequenza stipendio '"+row[W.salFreq]+"' (atteso Monthly) — verificare con HR"});
+    if(sal>0&&wdNorm(row[W.salFreq])!=="MONTHLY")errors.push({row:ri+1,name:fullName,reason:"IMPORTATO CON AVVISO: frequenza stipendio '"+row[W.salFreq]+"' (atteso Monthly) — verificare con HR"});
 
     // Mid-season internazionale: dept store esclusi
-    if(PRIZE_MODE==="seasonal"&&SEASON_PERIOD==="mid"&&isD(cdc)){ko("Dept store ("+cdc+") escluso dal Mid-Season — premio solo a fine stagione");continue}
+    if(!o.italia&&PRIZE_MODE==="seasonal"&&SEASON_PERIOD==="mid"&&isD(cdc)){ko("Dept store ("+cdc+") escluso dal Mid-Season — premio solo a fine stagione");continue}
 
-    // FC del negozio: FC_MAP, fallback ENTE_FC (il file Workday non ha la colonna FC)
+    // FC del negozio: FC_MAP, fallback ENTE_FC (il file Workday non ha la colonna FC). Italia: come Zucchetti, fc vuoto e solo mf da FC_MAP.
     var fc="";
-    (function(){var _mp=FC_MAP[String(cdc)];if(_mp){var _fa=Array.isArray(_mp.fc)?_mp.fc[0]:_mp.fc;if(_fa&&FC_EMP[_fa]){var _fe=FC_EMP[_fa];fc=_fe.n+' '+_fe.c;return;}}fc=ENTE_FC[String(ente)]||'';})();
+    (function(){var _mp=FC_MAP[String(cdc)];if(_mp){var _fa=Array.isArray(_mp.fc)?_mp.fc[0]:_mp.fc;if(_fa&&FC_EMP[_fa]){var _fe=FC_EMP[_fa];fc=_fe.n+' '+_fe.c;return;}}fc=o.italia?'':(ENTE_FC[String(ente)]||'');})();
 
     // Email: "indirizzo (NOME)", anche piu' indirizzi su righe diverse -> il primo
     var em=String(row[W.mail]||"").match(/[^\s;,()<>]+@[^\s;,()<>]+/);
@@ -248,7 +272,7 @@ function wdParseAnagrafica(json,hdrRow,W,o){
     var emp={
       si:cdc,s:storeName,m:eid,
       c:cognome.toUpperCase(),n:nome.toUpperCase(),
-      j:job,f:job,rl:sal,ib:bdg,
+      j:job,f:job,rl:sal>0?sal:0,ib:bdg>0?bdg:0,
       fc:fc,en:ente,
       rb:0,rbn:0,rd:0,rs:0,rp:0,rsa:0,rdc:0,rcs:0,ra:0,
       ml:0,vi:0,tl:0,tn:0,sc:0,il:0,
@@ -257,6 +281,7 @@ function wdParseAnagrafica(json,hdrRow,W,o){
       mp:email,
       mf:fc?fc.toLowerCase().replace(/ /g,'.')+'@boggi.com':''
     };
+    if(o.italia){emp.cf=W.cf>=0?sanitizeCF(row[W.cf]):"";emp.ibFromAY=false;}
     var oc=occFromWorkday(W.fte>=0?row[W.fte]:null,W.ttype>=0?row[W.ttype]:null);
     if(oc)emp.po=oc.po;
     imported.push(emp);
@@ -300,6 +325,7 @@ function loadAnagraficaExcel(file){
       if(!sheet)sheet=wb.SheetNames[0];
 
       var ws=wb.Sheets[sheet];
+      fixSheetRef(ws);
       var json=XLSX.utils.sheet_to_json(ws,{header:1,defval:null,raw:true});
       if(json.length<2){alert("Foglio vuoto.");return}
 
@@ -340,6 +366,17 @@ function loadAnagraficaExcel(file){
         return null;
       }
 
+      // === ITALIA / WORKDAY (export HR "Worker Job Details", societa' BBB SPA) ===
+      // Rilevato per nome colonna prima del ramo Zucchetti (che usa indici fissi).
+      if(REGION==="italia"){
+        var wdItDet=wdDetect(json[hdrRow]);
+        if(wdItDet){
+          if(wdItDet.missing.length){alert("Export Workday: colonne mancanti ("+wdItDet.missing.join(", ")+"). Controlla l'intestazione del file.");return}
+          var wdItRes=wdParseAnagrafica(json,hdrRow,wdItDet.W,{italia:true,parseHireDate:parseHireDate,cutoffDate:cutoffDate,cutoffStr:cutoffStr,cutoffMonth:cutoffMonth,cutoffYear:cutoffYear});
+          showImportReport(wdItRes.imported,wdItRes.errors,sheet,file.name,cutoffStr);
+          return;
+        }
+      }
       // === ITALIA / ZUCCHETTI IMPORT ===
       if(REGION==="italia"){
         // Zucchetti columns (0-based): C(2)=Matricola, D(3)=Cognome, E(4)=Nome, N(13)=Job Title
