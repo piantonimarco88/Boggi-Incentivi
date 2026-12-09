@@ -1386,6 +1386,31 @@ T('card Matrice Subscription: nascosta prima del 2027; dal 2027 riduzione totale
   sb.renderSubCard([{monthKey:202701,subCoeff:null}]);
   return /nessun dato/.test(get('kSubSub').textContent)?true:'senza coefficienti: messaggio atteso';});
 
+// ── Anno su Anno: incidenza % sul lordo per premio (riscalata sull'erogato effettivo) ──
+T('incidenza per premio: il totale coincide con erogato/RML anche quando KPI e erogato divergono', ()=>{
+  const mk=(o)=>Object.assign({year:2026,month:1,monthKey:202601,matricola:'M1',cognome:'ROSSI',nome:'A',job:'SM',store:'1101 X',_tipo:'mensile',rml_period:1000,erogato:0,massimale:0},o);
+  const rows=[
+    mk({cBdg:100,cDigital:50,erogato:75}),                              // mensile: comp 150, pagato 75 (malattia) → scala 0.5
+    mk({month:2,monthKey:202602,_tipo:'semestrale',rml_period:1000,cSySem:300,cSubSem:100,erogato:80}), // sem.: KPI 400, pagato 80 → scala 0.2
+    mk({month:3,monthKey:202603,erogato:40}),                           // erogato senza premi scomposti → Altro
+  ];
+  const d=sb.yoyIncCompData(rows);
+  const rml=d.rml(2026); // 2 righe mensili × 1000 (le semestrali non contano se ci sono mensili)
+  if(rml!==2000)return 'rml '+rml;
+  const tot=d.tot(2026), atteso=(75+80+40)/2000*100;
+  if(Math.abs(tot-atteso)>1e-9)return 'totale '+tot+' vs '+atteso;
+  if(Math.abs(d.pct(2026,'cBdg')-(50/2000*100))>1e-9)return 'BDG '+d.pct(2026,'cBdg');          // 100×0.5
+  if(Math.abs(d.pct(2026,'cSySem')-(60/2000*100))>1e-9)return 'SY sem '+d.pct(2026,'cSySem');    // 300×0.2
+  if(Math.abs(d.pct(2026,'_altro')-(40/2000*100))>1e-9)return 'altro '+d.pct(2026,'_altro');
+  return true;});
+T('incidenza per premio: riga sospesa (erogato 0) non conta anche se i premi sono valorizzati', ()=>{
+  const d=sb.yoyIncCompData([{year:2026,month:1,matricola:'M1',cognome:'R',nome:'A',job:'SM',_tipo:'mensile',rml_period:1000,cBdg:300,erogato:0}]);
+  return d.tot(2026)===0?true:('atteso 0, avuto '+d.tot(2026));});
+T('incidenza per premio: mesi per anno rilevati (per l\'avviso «stesso periodo»)', ()=>{
+  const mk=(y,m)=>({year:y,month:m,matricola:'M'+y,cognome:'R'+y,nome:'A',job:'SM',_tipo:'mensile',rml_period:1000,cBdg:10,erogato:10});
+  const d=sb.yoyIncCompData([mk(2025,1),mk(2025,2),mk(2025,12),mk(2026,1),mk(2026,2)]);
+  return sb._yoyMonthsLabel(d.per[2025].months)==='gen–feb, dic'&&sb._yoyMonthsLabel(d.per[2026].months)==='gen–feb'?true:('etichette '+sb._yoyMonthsLabel(d.per[2025].months)+' / '+sb._yoyMonthsLabel(d.per[2026].months));});
+
 // ── esito ──────────────────────────────────────────────────────
 (async()=>{
   for(const {name,fn} of asyncTests){

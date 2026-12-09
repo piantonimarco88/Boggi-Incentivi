@@ -246,6 +246,8 @@ header{background:linear-gradient(135deg,#0f0f1e,#1a1a2e);color:#fff;padding:14p
 @media(max-width:680px){.gloss-row{grid-template-columns:1fr}}
 
 /* ── YOY SECTION ───────────────────────────────────────────── */
+#yoyIncCompTbl th,#yoyIncCompTbl td{padding:4px 14px}
+#yoyIncCompTbl th:first-child,#yoyIncCompTbl td:first-child{padding-left:0}
 .yoy-filters{background:#fff;border-radius:12px;padding:12px 18px;margin:18px 28px 0;box-shadow:0 1px 5px rgba(0,0,0,.06);display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
 .yoy-charts{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:16px 28px 0}
 .yoy-tbl{margin:16px 28px 28px;background:#fff;border-radius:14px;box-shadow:0 1px 8px rgba(0,0,0,.07);overflow:hidden}
@@ -686,6 +688,12 @@ header{background:linear-gradient(135deg,#0f0f1e,#1a1a2e);color:#fff;padding:14p
         <div id="dip-ac-list" class="dip-ac-list" style="display:none"></div>
       </div></div>
     <div style="flex-basis:100%;border-top:1px solid #eef0f5;margin-top:2px"></div>
+    <div class="l4l-wrap"><label class="fg" style="font-size:9px;font-weight:700;color:#bbb;text-transform:uppercase;letter-spacing:.4px">Tipo negozio <span class="info-tip" data-tip="Normali = tutti i negozi che non sono Dept store (le «Street»). Dept = negozi nei grandi magazzini (elenco dai file QTY TARGET). Vale per tutti i grafici e le tabelle di Anno su Anno.">i</span></label>
+      <div class="l4l-toggle">
+        <button class="l4l-btn active" id="yoy-dt-tutti" onclick="setYoyDept('tutti')">Tutti</button>
+        <button class="l4l-btn" id="yoy-dt-norm" onclick="setYoyDept('norm')">Normali</button>
+        <button class="l4l-btn" id="yoy-dt-dept" onclick="setYoyDept('dept')">Dept</button>
+      </div></div>
     <div class="l4l-wrap"><label class="fg" style="font-size:9px;font-weight:700;color:#bbb;text-transform:uppercase;letter-spacing:.4px">Perimetro negozi</label>
       <div class="l4l-toggle">
         <button class="l4l-btn active" id="l4l-tutti" onclick="setL4L('tutti')">Tutti</button>
@@ -743,6 +751,11 @@ header{background:linear-gradient(135deg,#0f0f1e,#1a1a2e);color:#fff;padding:14p
     <div class="cc full">
       <div class="cc-head"><div class="cc-title">Incidenza % su stipendio per ruolo — confronto anno</div></div>
       <div class="cw tall"><canvas id="yoy_c_job_inc"></canvas></div>
+    </div>
+    <div class="cc full">
+      <div class="cc-head"><div class="cc-title">Incidenza % sul lordo, per premio — confronto anno <span class="info-tip" data-tip="Quanta parte dello stipendio lordo (RML) è arrivata dal variabile, scomposta per premio. Per ogni anno: somma di ciascun premio ÷ somma del RML delle stesse persone e degli stessi mesi. Rispetta i filtri (ruolo, tipo negozio, nazione, periodo omogeneo, L4L…). Senza filtro Mese si confrontano solo i mesi presenti in almeno due anni, quindi 2026 contro lo stesso periodo del 2025. Gli importi di ogni premio sono riscalati sull'erogato effettivo (dopo malattia, sospensioni e moltiplicatori semestrali), così il totale coincide con «Incidenza % su stipendio per ruolo». I premi semestrali sono sul RML mensile come negli altri grafici di incidenza.">i</span></div></div>
+      <div class="cw tall"><canvas id="yoy_c_inc_comp"></canvas></div>
+      <div id="yoyIncCompTbl" style="padding:4px 18px 16px;overflow-x:auto"></div>
     </div>
     <div class="cc full cc-eur">
       <div class="cc-head"><div class="cc-title">Erogato totale per nazione — confronto anno (€)</div></div>
@@ -1231,6 +1244,8 @@ header{background:linear-gradient(135deg,#0f0f1e,#1a1a2e);color:#fff;padding:14p
 
   <div class="gloss-sec">
    <h3>🔎 Filtri</h3>
+   <div class="gloss-row"><div class="gloss-term">Tipo negozio (Anno su Anno)</div><div class="gloss-def"><b>Normali</b> = tutti i negozi che non sono Dept store (le «Street»); <b>Dept</b> = negozi nei grandi magazzini (elenco dai file QTY TARGET). Vale per tutti i grafici e le tabelle del tab.</div></div>
+   <div class="gloss-row"><div class="gloss-term">Incidenza % sul lordo, per premio</div><div class="gloss-def">Per ogni anno: somma di ciascun premio ÷ somma del RML delle stesse persone e degli stessi mesi. Gli importi sono riscalati sull'erogato effettivo (dopo malattia, sospensioni e moltiplicatori semestrali), quindi il totale coincide con «Incidenza % su stipendio per ruolo». Sotto la tabella compaiono i mesi inclusi per ogni anno: se non coincidono, il pulsante «Confronta lo stesso periodo» allinea il filtro Mese all'anno più recente. Con ruoli e negozi diversi tra gli anni (es. l'Italia presente solo da un certo anno) usa il perimetro L4L.</div></div>
    <div class="gloss-row"><div class="gloss-term">Tipo premio</div><div class="gloss-def">Mensile · Semestrale (standard / dept store) · FC/VM. Permette di analizzare i premi singolarmente o insieme.</div></div>
    <div class="gloss-row"><div class="gloss-term">Componente premio</div><div class="gloss-def">Isola uno o più tipi di premio (BDG, Digital, SY, …) all'interno del tipo selezionato.</div></div>
    <div class="gloss-row"><div class="gloss-term">L4L negozi</div><div class="gloss-def">Like-for-Like: solo i <b>negozi</b> presenti (con premi) in tutti gli anni del perimetro selezionato. "Nuovi" = il complemento.</div></div>
@@ -3276,6 +3291,14 @@ function setL4LDip(val,noRender){
   if(!noRender) renderYoy();
 }
 
+// Tipo negozio (Normali = non Dept, le «Street» · Dept): filtro di Anno su Anno, applicato in getYoyRows
+let yoyDept='tutti'; // 'tutti' | 'norm' | 'dept'
+function setYoyDept(v,noRender){
+  yoyDept=v;
+  ['tutti','norm','dept'].forEach(x=>{const el=document.getElementById('yoy-dt-'+x);if(el)el.classList.toggle('active',x===v);});
+  if(!noRender) renderYoy();
+}
+
 function _updateL4LAnniWrap(){
   const wrap=document.getElementById('yoy-l4lanni-wrap');
   if(wrap) wrap.style.display=_l4lAnniActive()?'':'none';
@@ -3349,7 +3372,9 @@ function yoyMultiYrMonths(){
 }
 
 function getYoyRows(){
-  const base=_baseTabFilter('yoy',false);
+  let base=_baseTabFilter('yoy',false);
+  if(yoyDept==='dept') base=base.filter(r=>isDeptStore(r.store));
+  else if(yoyDept==='norm') base=base.filter(r=>!isDeptStore(r.store));
   // Se L4L è attivo e anni perimetro L4L è settato → mostra solo quegli anni
   const l4lActive=yoyL4L!=='tutti'||yoyL4LDip!=='tutti';
   let filtered=l4lActive&&yoyL4LAnni.size?base.filter(r=>yoyL4LAnni.has(r.year)):base;
@@ -3398,6 +3423,7 @@ function selectDip(name){_selectDip(name,'yoy-dip','dip-ac-list',renderYoy);}
 function resetYoyFilters(){
   _resetTabFilters(['yoy-mese','yoy-anno','yoy-job','yoy-naz','yoy-store','yoy-tipo','yoy-comp'],'yoy-dip',()=>{
     yoyL4LAnni.clear();
+    setYoyDept('tutti',true);
     setL4L('tutti',true);
     setL4LDip('tutti',true);
     updateL4LAnniUI();
@@ -3573,6 +3599,95 @@ function buildYoyJobEr(rows){
     fmtK);
 }
 function buildYoyJobAch(rows){return buildYoyAchBar(rows,r=>r.job||'?');}
+// Incidenza % sul lordo per premio: per anno, sum(premio) / sum(RML) sulle stesse righe filtrate.
+// I premi di ogni riga sono RISCALATI sull'erogato effettivo della riga (erogato ÷ somma dei premi): nei file i
+// KPI semestrali sono «incentivo raggiunto» PRIMA dei moltiplicatori fatturato/inventario (SM 2026: 138k di KPI
+// contro 50k realmente pagati) e i mensili possono differire per malattia, sospensioni e aggiunte. Così la somma
+// dei segmenti coincide con l'incidenza totale (erogato ÷ RML) degli altri grafici. Se una riga ha erogato ma
+// nessun premio scomposto (es. semestrali ECI) l'importo va in «Altro / non scomposto».
+// Il denominatore NON dipende dal filtro Componente. Base RML coerente con yoyAgg: RML mensili; se solo semestrali, quelli.
+const YOY_INC_ALTRO={k:'_altro',l:'Altro / non scomposto',c:'#94a3b8',tipo:'mensile'};
+function yoyIncCompData(rows){
+  const years=yoyYears(rows);
+  const sel=getMsVals('yoy-comp');
+  const per={};
+  years.forEach(y=>{per[y]={rmlM:0,rmlS:0,keys:new Set(),comp:{},months:new Set()};});
+  rows.forEach(r=>{
+    const b=per[r.year];if(!b) return;
+    if(r.month) b.months.add(r.month);
+    const v=r.rml_period||0;if(isSemRow(r)) b.rmlS+=v;else b.rmlM+=v;
+    const nk=_empKey(r);b.keys.add(nk!=='|'?nk:r.matricola);
+    const er=r.erogato||0;
+    let sum=0;COMP.forEach(c=>{sum+=r[c.k]||0;});
+    if(sum!==0){
+      const f=er/sum;
+      COMP.forEach(c=>{const x=r[c.k]||0;if(x) b.comp[c.k]=(b.comp[c.k]||0)+x*f;});
+    }else if(er!==0){
+      b.comp._altro=(b.comp._altro||0)+er;
+    }
+  });
+  const rml=y=>per[y].rmlM||per[y].rmlS;
+  const all=COMP.concat([YOY_INC_ALTRO]);
+  const comps=all.filter(c=>(!sel.length||sel.includes(c.k))&&years.some(y=>Math.abs(per[y].comp[c.k]||0)>0.005));
+  const pct=(y,k)=>rml(y)>0?(per[y].comp[k]||0)/rml(y)*100:0;
+  const tot=y=>comps.reduce((a,c)=>a+pct(y,c.k),0);
+  return {years,per,rml,comps,pct,tot};
+}
+// «gen–ago» / «gen–mar, mag» da un set di mesi
+function _yoyMonthsLabel(set){
+  const m=[...set].sort((a,b)=>a-b);if(!m.length) return '—';
+  const nm=x=>String(MESI[x]||x).slice(0,3).toLowerCase();
+  const parts=[];let i=0;
+  while(i<m.length){let j=i;while(j+1<m.length&&m[j+1]===m[j]+1) j++;parts.push(j>i?nm(m[i])+'–'+nm(m[j]):nm(m[i]));i=j+1;}
+  return parts.join(', ');
+}
+// Imposta il filtro Mese sui mesi dell'anno più recente: così ogni anno è confrontato sullo stesso periodo
+function yoyAlignMonths(){
+  const d=yoyIncCompData(getYoyRows());if(!d.years.length) return;
+  const last=d.years[d.years.length-1];
+  setMsVals('yoy-mese',[...d.per[last].months].sort((a,b)=>a-b).map(String));
+  renderYoy();
+}
+function buildYoyIncComp(rows){
+  const d=yoyIncCompData(rows);
+  renderYoyIncCompTable(d);
+  if(!d.years.length||!d.comps.length) return null;
+  const datasets=d.comps.map(c=>({
+    label:c.l,
+    data:d.years.map(y=>+d.pct(y,c.k).toFixed(2)),
+    backgroundColor:c.c,borderWidth:0,stack:'inc'
+  }));
+  return{type:'bar',data:{labels:d.years.map(y=>{const n=d.per[y].keys.size;return n?[String(y),n+' dip.']:String(y);}),datasets},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{position:'top',labels:{font:{size:11},boxWidth:12,padding:10}},
+               tooltip:{callbacks:{label:c=>c.dataset.label+': '+c.raw.toFixed(2)+'%',
+                                    footer:items=>{const y=d.years[items[0].dataIndex];return 'Totale variabile: '+d.tot(y).toFixed(2)+'% del lordo';}}}},
+      scales:{x:{stacked:true,grid:{display:false}},
+              y:{stacked:true,beginAtZero:true,ticks:{callback:v=>v+'%'},grid:{color:'#f0f2f7'}}}}};
+}
+function renderYoyIncCompTable(d){
+  const el=document.getElementById('yoyIncCompTbl');if(!el) return;
+  if(!d.years.length||!d.comps.length){el.innerHTML='<div style="color:#bbb;font-size:12px;padding:8px 0">Nessun dato con i filtri correnti.</div>';return;}
+  const ys=d.years,last=ys[ys.length-1],prev=ys.length>1?ys[ys.length-2]:null;
+  const fp=v=>v.toFixed(2).replace('.',',')+'%';
+  const dcell=(a,b)=>{const x=a-b;const col=x>0.005?'#16a34a':x<-0.005?'#dc2626':'#888';return '<td style="text-align:right;color:'+col+';font-weight:600">'+(x>=0?'+':'')+x.toFixed(2).replace('.',',')+' pp</td>';};
+  let h='<table><thead><tr><th>Premio</th>'+ys.map(y=>'<th style="text-align:right">'+y+'</th>').join('')+(prev?'<th style="text-align:right">Δ '+last+' vs '+prev+'</th>':'')+'</tr></thead><tbody>';
+  d.comps.forEach(c=>{
+    h+='<tr><td><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:'+c.c+';margin-right:6px"></span>'+c.l+'</td>'
+      +ys.map(y=>'<td style="text-align:right">'+fp(d.pct(y,c.k))+'</td>').join('')+(prev?dcell(d.pct(last,c.k),d.pct(prev,c.k)):'')+'</tr>';
+  });
+  h+='<tr style="background:#f8f9fc;font-weight:700"><td>Totale variabile / lordo</td>'+ys.map(y=>'<td style="text-align:right">'+fp(d.tot(y))+'</td>').join('')+(prev?dcell(d.tot(last),d.tot(prev)):'')+'</tr>';
+  h+='<tr style="color:#8a8a99"><td>Dipendenti (distinti)</td>'+ys.map(y=>'<td style="text-align:right">'+d.per[y].keys.size+'</td>').join('')+(prev?'<td></td>':'')+'</tr>';
+  h+='<tr style="color:#8a8a99"><td>RML totale del periodo (base)</td>'+ys.map(y=>'<td style="text-align:right">'+fmtEur(d.rml(y))+'</td>').join('')+(prev?'<td></td>':'')+'</tr>';
+  h+='</tbody></table>';
+  const lbl=ys.map(y=>y+': '+_yoyMonthsLabel(d.per[y].months));
+  const sig=ys.map(y=>[...d.per[y].months].sort((a,b)=>a-b).join(','));
+  const same=sig.every(x=>x===sig[0]);
+  h+='<div style="margin-top:8px;font-size:11px;color:#8a8a99">Mesi inclusi — '+lbl.join(' · ')+'</div>';
+  if(!same) h+='<div style="margin-top:6px;padding:8px 12px;background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;color:#7c2d12;font-size:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">⚠ Gli anni non coprono gli stessi mesi: il confronto non è sullo stesso periodo.<button class="btn-exp" onclick="yoyAlignMonths()">Confronta lo stesso periodo ('+_yoyMonthsLabel(d.per[last].months)+')</button></div>';
+  el.innerHTML=h;
+}
+
 function buildYoyJobInc(rows){return buildYoyIncBar(rows,r=>r.job||'?');}
 function buildYoyNazEr(rows){
   return buildYoyGroupBar(rows,r=>r._nazione||'?',
@@ -4061,6 +4176,7 @@ function renderYoy(){
   rcYoy('job_er',buildYoyJobEr,rows);
   rcYoy('job_ach',buildYoyJobAch,rows);
   rcYoy('job_inc',buildYoyJobInc,rows);
+  rcYoy('inc_comp',buildYoyIncComp,rows);
   rcYoy('naz_er',buildYoyNazEr,rows);
   rcYoy('comp',buildYoyCompChart,rows);
   rcYoy('comp_ach',buildYoyCompAch,rows);
@@ -4083,6 +4199,7 @@ function hashUpdate(tab){
     if(tab==='yoy'){
       HASH_MS.forEach(([k,id])=>{const v=getMsVals(id);if(v.length)p.set(k,v.join('~'));});
       const dipEl=document.getElementById('yoy-dip');if(dipEl&&dipEl.value)p.set('dip',dipEl.value);
+      if(yoyDept!=='tutti')p.set('td',yoyDept);
       if(yoyL4L!=='tutti')p.set('pn',yoyL4L);
       if(yoyL4LDip!=='tutti')p.set('pd',yoyL4LDip);
       if(activeOnly)p.set('att','1');
@@ -4102,6 +4219,7 @@ function hashApply(){
     if(tab==='yoy'){
       HASH_MS.forEach(([k,id])=>{const v=p.get(k);if(v!=null)setMsVals(id,v.split('~').filter(Boolean));});
       const dip=p.get('dip');if(dip!=null){const i=document.getElementById('yoy-dip');if(i)i.value=dip;}
+      if(p.get('td'))setYoyDept(p.get('td'),true);
       if(p.get('pn'))setL4L(p.get('pn'),true);
       if(p.get('pd'))setL4LDip(p.get('pd'),true);
       if(p.get('att'))setActiveOnly(true);
