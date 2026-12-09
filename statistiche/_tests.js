@@ -24,6 +24,7 @@ const document={getElementById:id=>_els[id]||(_els[id]=el()),querySelector:()=>e
 class _FakeFileReader{readAsText(f){this.onload&&this.onload({target:{result:f._content}});}}
 const sb={document,navigator:{},console,Chart:function(){return{destroy:noop};},XLSX:{},localStorage:{getItem:()=>null,setItem:noop},setTimeout:f=>f&&f(),clearTimeout:noop,indexedDB:{open:()=>({})},addEventListener:noop,matchMedia:()=>({matches:false}),TextDecoder,fetch:async()=>({json:async()=>({})}),btoa,unescape,FileReader:_FakeFileReader};
 sb.window=sb;sb.globalThis=sb;vm.createContext(sb);vm.runInContext(best,sb);
+vm.runInContext("statsScope='all'",sb); // i test storici vedono anche l'Italia (in app il default è «solo Internazionale»); i test del perimetro lo cambiano esplicitamente
 
 sb.alert=noop;
 const rows=JSON.parse(fs.readFileSync(path.join(DIR,'demo_data_ci.json'),'utf8')).rows;
@@ -1410,6 +1411,52 @@ T('incidenza per premio: mesi per anno rilevati (per l\'avviso «stesso periodo�
   const mk=(y,m)=>({year:y,month:m,matricola:'M'+y,cognome:'R'+y,nome:'A',job:'SM',_tipo:'mensile',rml_period:1000,cBdg:10,erogato:10});
   const d=sb.yoyIncCompData([mk(2025,1),mk(2025,2),mk(2025,12),mk(2026,1),mk(2026,2)]);
   return sb._yoyMonthsLabel(d.per[2025].months)==='gen–feb, dic'&&sb._yoyMonthsLabel(d.per[2026].months)==='gen–feb'?true:('etichette '+sb._yoyMonthsLabel(d.per[2025].months)+' / '+sb._yoyMonthsLabel(d.per[2026].months));});
+
+T('incidenza per premio: modalità Italia vs Internazionale — colonne per area e totali indipendenti', ()=>{
+  const mk=(o)=>Object.assign({year:2026,month:4,monthKey:202604,matricola:'M',cognome:'R',nome:'A',job:'SM',store:'1101 X',_tipo:'mensile',rml_period:1000,massimale:0},o);
+  const rows=[
+    mk({matricola:'I1',cognome:'ITA1',_nazione:'Italia',cBdg:100,erogato:100}),
+    mk({matricola:'X1',cognome:'UK1',_nazione:'UK',cBdg:50,erogato:50}),
+    mk({matricola:'X2',cognome:'FR1',_nazione:'Francia',cDigital:30,erogato:30}),
+  ];
+  const d=sb.yoyIncCompData(rows,true);
+  const ids=d.cols.map(c=>c.id).join(',');
+  if(ids!=='2026|ita,2026|int')return 'colonne '+ids;
+  if(Math.abs(d.tot('2026|ita')-10)>1e-9)return 'tot Italia '+d.tot('2026|ita');            // 100/1000
+  if(Math.abs(d.tot('2026|int')-4)>1e-9)return 'tot Int '+d.tot('2026|int');                // (50+30)/2000
+  if(d.per['2026|int'].keys.size!==2)return 'dip Int '+d.per['2026|int'].keys.size;
+  return sb.yoyIncCompData(rows,false).cols.length===1?true:'modalità anno: una colonna';});
+
+// ── Perimetro «solo Internazionale» (header): l'Italia è nascosta ma non persa ──
+T('perimetro: applyStatsScope nasconde le righe Italia, allDataFull le conserva e «Tutto» le riporta', ()=>{
+  const keep=sb.allData, mk=(n)=>({matricola:n,cognome:n,nome:'A',_nazione:n==='I1'?'Italia':'UK',year:2026,month:5,erogato:10});
+  try{
+    sb.allData=[mk('I1'),mk('X1'),mk('X2')];
+    vm.runInContext("statsScope='int';applyStatsScope()",sb);
+    const vis=sb.allData.length, full=vm.runInContext('allDataFull.length',sb);
+    sb.allData=[mk('I1'),mk('X1'),mk('X2')]; // in app rebuild() riparte sempre dal set completo (fileMap)
+    vm.runInContext("statsScope='all';applyStatsScope()",sb);
+    const all=sb.allData.length;
+    return (vis===2&&full===3&&all===3)?true:('int '+vis+' / full '+full+' / all '+all);
+  }finally{sb.allData=keep;vm.runInContext("statsScope='all'",sb);}});
+T('perimetro: i JSON SAS italiani (nome _ITA_ o titolo «Negozi Italia») sono esclusi con Internazionale', ()=>{
+  const keepF=vm.runInContext('sasFiles',sb);
+  try{
+    vm.runInContext("sasFiles={a:{fname:'stats_negozi_Mensile_Consuntivo_ITA_AGOSTO_2026.json',meta:{subtitle:'Negozi Italia — Consuntivo AGOSTO 2026'},period:{monthKey:202608}},b:{fname:'stats_negozi_Mensile_Consuntivo_Intl_AGOSTO_2026.json',meta:{subtitle:'Negozi International — Consuntivo AGOSTO 2026'},period:{monthKey:202608}},c:{fname:'stats_fcvm_FCVM_Consuntivo_ITA_AGOSTO_2026.json',meta:{subtitle:'Field Coach + VM — Consuntivo AGOSTO 2026'},period:{monthKey:202608}}};statsScope='int'",sb);
+    const n=vm.runInContext('sasActiveList().length',sb);
+    vm.runInContext("statsScope='all'",sb);
+    const m=vm.runInContext('sasActiveList().length',sb);
+    return (n===1&&m===3)?true:('int '+n+' / all '+m);
+  }finally{sb.sasFiles=keepF;vm.runInContext("statsScope='all'",sb);}});
+T('perimetro: gli snapshot italiani non entrano in snapLatest con Internazionale', ()=>{
+  const keepS=vm.runInContext('snapFiles',sb);
+  try{
+    vm.runInContext("snapFiles={a:{fname:'a',region:'italia',prize:'mensile',mode:'consuntivo',pKey:202611,saved_at:'1'},b:{fname:'b',region:'international',prize:'mensile',mode:'consuntivo',pKey:202611,saved_at:'1'}};statsScope='int'",sb);
+    const n=vm.runInContext('snapLatest().length',sb);
+    vm.runInContext("statsScope='all'",sb);
+    const m=vm.runInContext('snapLatest().length',sb);
+    return (n===1&&m===2)?true:('int '+n+' / all '+m);
+  }finally{sb.snapFiles=keepS;vm.runInContext("statsScope='all'",sb);}});
 
 // ── esito ──────────────────────────────────────────────────────
 (async()=>{
