@@ -1595,7 +1595,7 @@ function paramsMigrate(p){
 initTC();
 var SICK_50=1,SICK_0=2;
 // Month/Year config (1-12)
-var APP_VERSION='9.152'; // Auto-update: il wrapper .exe legge questa riga per confrontare versioni
+var APP_VERSION='9.153'; // Auto-update: il wrapper .exe legge questa riga per confrontare versioni
 // Changelog breve mostrato IN-APP (banner a comparsa quando la versione cambia rispetto
 // all'ultima vista su questo PC — vedi _showChangelogBanner più sotto). Si aggiorna da solo
 // col resto di app.html, nessun rebuild/reinstall del wrapper .exe necessario.
@@ -1875,7 +1875,7 @@ function autoSave(){
       fc_syly:FC_SYLY,fc_store_flags:FC_STORE_FLAGS,agg_fcvm:AGG_FCVM,
       fc_overrides:FC_OVERRIDES,fc_prev_results:FC_PREV_RESULTS,fc_area_sas:FC_AREA_SAS,
       monitor_snaps:MONITOR_SNAPS,mail_log:MAIL_LOG,
-      es_next:(typeof ES_NEXT_STORE!=="undefined"?ES_NEXT_STORE:{}),
+      es_next:(typeof ES_NEXT_STORE!=="undefined"?ES_NEXT_STORE:{}),qlik_bdg_root:(typeof QLIK_BDG_ROOT!=="undefined"?QLIK_BDG_ROOT:""),
       import_stamps:(typeof IMPORT_STAMPS!=="undefined"?IMPORT_STAMPS:{}),
       ts:new Date().toISOString()
     };
@@ -8002,6 +8002,8 @@ var QLIK_PLAN={
 })();
 // "AAAAMM" -> {at,src,map:{store:esubero}}: esubero da portare al mese dopo, congelato all'import di quel mese
 var ES_NEXT_STORE=(window._autoState&&window._autoState.es_next)||{}; // ripristinato dallo stato automatico (84-state-restore gira prima di questa dichiarazione)
+// Cartella che contiene le cartelle dei mesi («NUOVO PROGRAMMA INCENTIVI»): ci si salva il file BDG del mese. Solo per questo PC (stato automatico, non nelle sessioni).
+var QLIK_BDG_ROOT=(window._autoState&&window._autoState.qlik_bdg_root)||"";
 var _qlikReq={},_qlikSeq=0;
 var QLIK_MN=["","GENNAIO","FEBBRAIO","MARZO","APRILE","MAGGIO","GIUGNO","LUGLIO","AGOSTO","SETTEMBRE","OTTOBRE","NOVEMBRE","DICEMBRE"];
 var QLIK_TEXT_COLS={"field_coach":1,"Country Description":1,"Field Coach":1,"Store Type Description":1,"Store Description":1,"Employee Last Name":1,"Employee First Name":1,"Employee ID":1,"acceptance_label":1,"speed_label":1,"month_start_date":1,"month_end_date":1};
@@ -8121,6 +8123,95 @@ function qlikBuildBdgAoa(parsed,esPrevMap,prevMonthName,withSubOverride){
   });
   return aoa;
 }
+// ── File «BDG <MESE> <ANNO>.xlsx» nel formato manuale (con le formule), salvato nella cartella CONSUNTIVO del mese ──
+// Serve anche fuori dall'app: stesse colonne e stesse formule del file che si preparava a mano da Qlik
+// (tot sales, delta vs forecast, bdg/si/no, ESUBERO PER <mese dopo>). I valori nelle celle con formula sono gia' calcolati.
+function qlikColLetter(i){var s="";i++;while(i>0){var m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=Math.floor((i-1)/26);}return s;}
+function qlikBuildBdgManualFile(parsed,esPrevMap,prevName,nextName,withSub){
+  var h=parsed.headers,cS=h.indexOf("Store Id");
+  var cFc=qlikHdrCol(h,"Fcst Gross Sales"),cG=qlikHdrCol(h,"Gross Sales After Returns"),cDss=qlikHdrCol(h,"Gross Sales Dss"),
+      cCR=qlikHdrCol(h,"CR "),cSY=qlikHdrCol(h,"SY Gross VAT"),cSub=qlikHdrCol(h,"Subscription Rate"),
+      cQty=qlikHdrCol(h,"Qty Sales Merch"),cMar=qlikHdrCol(h,"Gross Margin");
+  if(cS<0||cG<0)return null;
+  // colonne fisse: H=forecast, I=fatturato, J=esubero mese prec., K=tot sales, L=delta vs forecast (le formule le usano per lettera)
+  var head=h.slice(0,7).concat([h[cFc],h[cG],"esubero "+String(prevName||"prec").toLowerCase(),"tot sales","delta vs forecast",h[cDss],"% digital",h[cCR],h[cSY]]);
+  if(cSub>=0)head.push(h[cSub]);
+  head.push(h[cQty]);if(cMar>=0)head.push(h[cMar]);
+  var colBdg=head.length,colEs=colBdg+1;
+  head.push("bdg/si/no");head.push("ESUBERO PER "+String(nextName||"").toUpperCase());
+  var aoa=[head],forms=[];
+  parsed.rows.forEach(function(r){
+    var sid=String(parseInt(r[cS],10));if(sid==="NaN")return;
+    var z=function(i){var v=i>=0?qlikNum(r[i]):null;return v===null?0:v;};
+    var g=z(cG),fc=z(cFc),es=(esPrevMap&&esPrevMap[sid])||0,dss=z(cDss),tot=g+es;
+    var n=aoa.length+1; // numero di riga Excel
+    var row=[qlikNum(r[0]),r[1]||null,r[2]||null,r[3]||null,qlikNum(r[4]),r[5]||null,qlikNum(r[6]),
+             qlikNum(r[cFc]),g,es,tot,fc>0?(tot-fc)/fc:0,dss,g>0?Math.round(dss/g*10000)/10000:0,z(cCR),z(cSY)];
+    if(cSub>=0)row.push(withSub?z(cSub):null); // misura non attendibile (estrattore vecchio): colonna vuota, non valori sbagliati
+    row.push(z(cQty));if(cMar>=0)row.push(z(cMar));
+    row.push(tot>=fc?"si":"no");row.push(g>fc?g-fc:0);
+    aoa.push(row);
+    forms.push({n:n,
+      K:"I"+n+"+J"+n,
+      L:"IFERROR((K"+n+"-H"+n+")/H"+n+",0)",
+      bdg:'IF(K'+n+'>=H'+n+',"si","no")',
+      es:"IF(I"+n+">H"+n+",I"+n+"-H"+n+",0)"});
+  });
+  var ws=XLSX.utils.aoa_to_sheet(aoa);
+  forms.forEach(function(f){
+    var set=function(col,formula){var a=col+f.n,c=ws[a];if(c)c.f=formula;};
+    set("K",f.K);set("L",f.L);set(qlikColLetter(colBdg),f.bdg);set(qlikColLetter(colEs),f.es);
+  });
+  var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Sheet1");
+  return wb;
+}
+// Cartella radice (quella che contiene «NOVEMBRE 2026», ecc.): accetta anche la cartella del mese o CONSUNTIVO.
+function qlikBdgRootNormalize(p){
+  var parts=String(p||"").replace(/[\\\/]+$/,"").split(/[\\\/]/);
+  if(parts.length&&/^CONSUNTIVO$/i.test(parts[parts.length-1]))parts.pop();
+  if(parts.length){var m=/^(\S+) \d{4}$/.exec(parts[parts.length-1]);if(m&&QLIK_MN.indexOf(m[1].toUpperCase())>0)parts.pop();}
+  return parts.join("\\");
+}
+function qlikBdgFolder(root,y,m){return root+"\\"+QLIK_MN[m]+" "+y+"\\CONSUNTIVO";}
+function qlikBdgPickRoot(cb){
+  var done=false;
+  function fin(v){if(done)return;done=true;try{chrome.webview.removeEventListener("message",h);}catch(e){}cb(v);}
+  function h(ev){var d=ev.data;if(typeof d!=="string")return;
+    if(d.indexOf("folderSelected:")===0)fin(qlikBdgRootNormalize(d.slice("folderSelected:".length)));
+    else if(d==="folderCancelled")fin("");}
+  try{chrome.webview.addEventListener("message",h);chrome.webview.postMessage({type:"selectPdfFolder",initialPath:""});}catch(e){fin("");}
+}
+// Salva il file nella cartella CONSUNTIVO del mese (ponte C# gia' esistente «saveFileBase64»). Non fallisce mai:
+// l'esito va nelle note del riepilogo. Solo Internazionale e solo dentro l'app desktop.
+function qlikSaveBdgFile(parsed,esMap,subOk,sum){
+  return new Promise(function(resolve){
+    try{
+      if(REGION!=="international"||!qlikHasHost()||typeof XLSX==="undefined"){resolve();return;}
+      var y=CFG_YEAR,m=CFG_MONTH,p=qlikPrevPeriod(y,m),nx=m===12?1:m+1,name="BDG "+QLIK_MN[m]+" "+y+".xlsx";
+      var wb=qlikBuildBdgManualFile(parsed,esMap,QLIK_MN[p.m],QLIK_MN[nx],subOk);
+      if(!wb){resolve();return;}
+      var b64=XLSX.write(wb,{type:"base64",bookType:"xlsx"});
+      var go=function(){
+        var folder=qlikBdgFolder(QLIK_BDG_ROOT,y,m),fin=false,t;
+        var h=function(ev){var d=ev.data;if(typeof d!=="string")return;
+          if(d==="fileSaved:"+name){end("File «"+name+"» salvato in "+folder+" (se esisteva già, è stato sostituito).");}
+          else if(d==="fileSaveError:"+name){end("⚠ File «"+name+"» NON salvato: impossibile scrivere in "+folder+".");}};
+        function end(msg){if(fin)return;fin=true;clearTimeout(t);try{chrome.webview.removeEventListener("message",h);}catch(e){}sum.notes.push(msg);resolve();}
+        chrome.webview.addEventListener("message",h);
+        t=setTimeout(function(){end("⚠ File «"+name+"» non confermato dal programma: controllare la cartella "+folder+".");},20000);
+        chrome.webview.postMessage({type:"saveFileBase64",folderPath:folder,fileName:name,fileBase64:b64});
+      };
+      if(QLIK_BDG_ROOT){go();return;}
+      if(!confirm("Salvo anche il file «"+name+"» nella cartella CONSUNTIVO del mese, come facevi a mano da Qlik.\n\nScegli la cartella che contiene le cartelle dei mesi (es. «NUOVO PROGRAMMA INCENTIVI»): il file andrà in «<mese> <anno>\\CONSUNTIVO». Il selettore si intitola «cartella con i PDF», ma è lo stesso. Un file con lo stesso nome verrà sostituito.\n\nOK = scegli la cartella · Annulla = non salvare ora")){
+        sum.notes.push("File «"+name+"» non salvato (scelta della cartella annullata): verrà richiesto alla prossima importazione.");resolve();return;}
+      qlikBdgPickRoot(function(root){
+        if(!root){sum.notes.push("File «"+name+"» non salvato (nessuna cartella scelta): verrà richiesto alla prossima importazione.");resolve();return;}
+        QLIK_BDG_ROOT=root;try{autoSave();}catch(e){}
+        go();
+      });
+    }catch(e){sum.notes.push("⚠ File BDG non salvato: "+((e&&e.message)||e));resolve();}
+  });
+}
 // L'estrazione usa la misura Subscription giusta (settimanale)? Solo se il manifest dell'estrattore (>= 1.4) la dichiara:
 // campo assente (estrazioni 1.3 o precedenti) o diverso da "week" -> Subscription non importata.
 function qlikSubFromRun(r){
@@ -8219,6 +8310,9 @@ function qlikApply(r,done){
       if(!aoa)throw "BDG: colonne Store Id / Gross Sales non trovate.";
       return load("BDG (fatturato, KPI)",loadResultsExcel,aoa,"BDG "+mn+" "+CFG_YEAR+" (Qlik).xlsx","cons_bdg_results",ds.BDG.rows,
         "esubero mese prec.: "+es.src+" · "+Object.keys(es.map).length+" negozi con esubero");
+    }).then(function(){
+      var b0=sum.items[sum.items.length-1];
+      return (b0&&b0.ok)?qlikSaveBdgFile(bdgParsed,esInfo.map,subOk,sum):null;
     }).then(function(){
       var nKeep=0;Object.keys(pdKeep).forEach(function(k){if(D.c[k]){D.c[k].pd=pdKeep[k];nKeep++;}});
       if(nKeep)sum.notes.push("Digital Mobilità: mantenuta la % digital del file «cassa mobile» già caricato per "+nKeep+" negozi (il BDG di Qlik non la sovrascrive). Se non l'hai ancora caricato, caricalo adesso.");

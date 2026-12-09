@@ -512,3 +512,116 @@ test("messaggi d'errore dell'estrattore: causa reale + suggerimento su cosa fare
   assert.match(h("Estrazione non riuscita (exit 1): BDG vuoto: verificare anno/mese e disponibilita dati."), /riprova a periodo chiuso/);
   assert.strictEqual(h("Estrazione interrotta o scaduta (10 minuti)."), "Estrazione interrotta o scaduta (10 minuti).");   // nessun suggerimento fuorviante
 });
+
+// ── File BDG «BDG <MESE> <ANNO>.xlsx» salvato nella cartella CONSUNTIVO del mese ─────────────────────────────
+test("file BDG manuale: stesse colonne e formule del file preparato a mano (tot sales, delta, bdg/si/no, ESUBERO PER mese dopo)", () => {
+  const app = appWithRealXlsx();
+  const X = app.ctx.XLSX;
+  const wb = app.run(`qlikBuildBdgManualFile(qlikParseCsv(${J(BDG_CSV)}),{"1104":5000},"NOVEMBRE","GENNAIO",true)`);
+  const back = X.read(X.write(wb, { type: "base64", bookType: "xlsx" }), { type: "base64", cellFormula: true });
+  const ws = back.Sheets[back.SheetNames[0]];
+  const H = []; for (let c = 0; c < 21; c++) { const x = ws[X.utils.encode_cell({ r: 0, c })]; if (x) H.push(x.v); }
+  assert.deepStrictEqual(H.slice(7, 12), ["Fcst Gross Sales After Returns in LC2026", "Gross Sales After Returns in LC 2026", "esubero novembre", "tot sales", "delta vs forecast"]);
+  assert.deepStrictEqual(H.slice(-2), ["bdg/si/no", "ESUBERO PER GENNAIO"]);
+  assert.strictEqual(H.length, 21);                                          // 20 colonne del file a mano + ESUBERO PER
+  assert.strictEqual(ws.K2.f, "I2+J2");
+  assert.strictEqual(ws.L2.f, "IFERROR((K2-H2)/H2,0)");
+  assert.strictEqual(ws.T2.f, 'IF(K2>=H2,"si","no")');
+  assert.strictEqual(ws.U2.f, "IF(I2>H2,I2-H2,0)");
+  // valori in cache gia' calcolati (il file si legge anche senza ricalcolare)
+  assert.strictEqual(ws.J2.v, 5000);
+  assert.strictEqual(ws.K2.v, 312815.33523208537 + 5000);
+  assert.strictEqual(ws.T2.v, "si");
+  assert.strictEqual(ws.U2.v, 312815.33523208537 - 280457.94392523367);
+  assert.strictEqual(ws.T3.v, "no");
+  assert.strictEqual(ws.U3.v, 0);
+  assert.strictEqual(ws.L4.v, 0);                                            // forecast assente: delta 0, nessuna divisione per zero
+  // Subscription non attendibile (estrattore vecchio): colonna presente ma vuota, mai valori sbagliati
+  const wb2 = app.run(`qlikBuildBdgManualFile(qlikParseCsv(${J(BDG_CSV)}),{},"NOVEMBRE","GENNAIO",false)`);
+  const iSub = H.findIndex(x => /subscription/i.test(x));
+  assert.ok(iSub > 0);
+  assert.strictEqual(wb2.Sheets.Sheet1[X.utils.encode_cell({ r: 1, c: iSub })], undefined);
+});
+
+test("cartella radice del file BDG: accetta radice, cartella del mese o CONSUNTIVO", () => {
+  const app = loadBundle();
+  const n = p => app.run(`qlikBdgRootNormalize(${J(p)})`);
+  const root = "C:\\Desktop\\INCENTIVI\\NUOVO PROGRAMMA INCENTIVI";
+  assert.strictEqual(n(root), root);
+  assert.strictEqual(n(root + "\\"), root);
+  assert.strictEqual(n(root + "\\NOVEMBRE 2026"), root);
+  assert.strictEqual(n(root + "\\NOVEMBRE 2026\\CONSUNTIVO"), root);
+  assert.strictEqual(n(root + "\\Consuntivo"), root);
+  assert.strictEqual(n(root + "\\ALTRO 2026"), root + "\\ALTRO 2026");      // non e' un mese
+  assert.strictEqual(app.run(`qlikBdgFolder(${J(root)},2026,11)`), root + "\\NOVEMBRE 2026\\CONSUNTIVO");
+});
+
+function fakeHost(app, selected) {
+  const reply = selected === null ? "folderCancelled" : "folderSelected:" + selected;
+  app.run(`window.__sent=[];window.__ls=[];
+    window.__emit=function(d){__ls.slice().forEach(function(f){f({data:d});});};
+    window.chrome={webview:{
+      addEventListener:function(t,f){__ls.push(f);},
+      removeEventListener:function(t,f){__ls=__ls.filter(function(x){return x!==f;});},
+      postMessage:function(m){__sent.push(m);
+        if(m.type==="selectPdfFolder")setTimeout(function(){__emit(${J(reply)});},0);
+        if(m.type==="saveFileBase64")setTimeout(function(){__emit("fileSaved:"+m.fileName);},0);}}};
+    _hasWebMsg=true;`);
+}
+const BDG_PAYLOAD = {
+  ok: true, found: true, mode: "Consuntivo", year: 2026, month: 12, runName: "RUN_TEST", runDir: "x", completedAt: "2026-12-08T09:00:00+01:00", subscriptionMeasure: "week", durationSeconds: 62, warnings: [],
+  datasets: { BDG: { rows: 3, csv: BDG_CSV }, SAS_STORE: { rows: 2, csv: SAS_CSV }, USA: { rows: 2, csv: USA_CSV } }
+};
+const BDG_SETUP = `PRIZE_MODE="mensile";MODE="consuntivo";REGION="international";CFG_YEAR=2026;CFG_MONTH=12;IMPORT_STAMPS={};D.c={};D.t={};D.usa={};
+  E.length=0;E.push({m:"2500022",c:"ROSSI",n:"MARIO",cu:"USD",si:3126,ps:"NO"});QLIK_BDG_ROOT="";
+  ES_NEXT_STORE={"202611":{at:"2026-12-01T10:00:00Z",src:"test",map:{"1104":5000}}};`;
+
+test("import consuntivo: il file BDG viene salvato in <mese>\\CONSUNTIVO; la cartella si chiede una volta sola e si ricorda", async () => {
+  const app = appWithRealXlsx();
+  const root = "C:\\Desktop\\INCENTIVI\\NUOVO PROGRAMMA INCENTIVI";
+  app.run(BDG_SETUP);
+  fakeHost(app, root + "\\NOVEMBRE 2026\\CONSUNTIVO");                       // l'utente sceglie per sbaglio la cartella del mese precedente
+  let res = await applyAndWait(app, BDG_PAYLOAD);
+  assert.strictEqual(res.e, null, String(res.e));
+  assert.deepStrictEqual(Array.from(res.s.items, i => i.ok), [true, true, true]);
+  let sent = JSON.parse(app.run("JSON.stringify(__sent)")).filter(m => /^(selectPdfFolder|saveFileBase64)$/.test(m.type));
+  assert.deepStrictEqual(sent.map(m => m.type), ["selectPdfFolder", "saveFileBase64"]);
+  assert.strictEqual(sent[1].folderPath, root + "\\DICEMBRE 2026\\CONSUNTIVO");
+  assert.strictEqual(sent[1].fileName, "BDG DICEMBRE 2026.xlsx");
+  assert.strictEqual(app.run("QLIK_BDG_ROOT"), root);
+  assert.ok(res.s.notes.some(n => /File «BDG DICEMBRE 2026\.xlsx» salvato in .*DICEMBRE 2026\\CONSUNTIVO/.test(n)), J(res.s.notes));
+  // il file spedito si legge e contiene l'esubero del mese precedente
+  const X = app.ctx.XLSX;
+  const wb = X.read(sent[1].fileBase64, { type: "base64", cellFormula: true });
+  const ws = wb.Sheets[wb.SheetNames[0]];
+  assert.strictEqual(ws.J2.v, 5000);
+  assert.strictEqual(ws.K2.f, "I2+J2");
+  assert.strictEqual(ws.U1.v, "ESUBERO PER GENNAIO");
+  // seconda importazione: nessuna domanda, stessa cartella
+  app.run("__sent.length=0;IMPORT_STAMPS={};D.c={};D.t={};D.usa={};");
+  res = await applyAndWait(app, BDG_PAYLOAD);
+  sent = JSON.parse(app.run("JSON.stringify(__sent)")).filter(m => /^(selectPdfFolder|saveFileBase64)$/.test(m.type));
+  assert.deepStrictEqual(sent.map(m => m.type), ["saveFileBase64"]);
+});
+
+test("file BDG: scelta della cartella annullata -> import riuscito comunque, nota che dice cosa fare; Italia e browser non salvano", async () => {
+  const app = appWithRealXlsx();
+  app.run(BDG_SETUP);
+  fakeHost(app, null);                                                       // il selettore viene annullato
+  let res = await applyAndWait(app, BDG_PAYLOAD);
+  assert.strictEqual(res.e, null, String(res.e));
+  assert.deepStrictEqual(Array.from(res.s.items, i => i.ok), [true, true, true]);
+  assert.deepStrictEqual(JSON.parse(app.run("JSON.stringify(__sent.map(function(m){return m.type;}))")).filter(x => /^(selectPdfFolder|saveFileBase64)$/.test(x)), ["selectPdfFolder"]);
+  assert.ok(res.s.notes.some(n => /non salvato .*alla prossima importazione/.test(n)), J(res.s.notes));
+  assert.strictEqual(app.run("QLIK_BDG_ROOT"), "");
+  // Italia: nessun salvataggio (le cartelle sono quelle dell'Internazionale)
+  app.run(BDG_SETUP + `REGION="italia";QLIK_BDG_ROOT="C:\\\\X";__sent.length=0;`);
+  res = await applyAndWait(app, BDG_PAYLOAD);
+  assert.strictEqual(app.run("__sent.filter(function(m){return m.type==='selectPdfFolder'||m.type==='saveFileBase64';}).length"), 0);
+  // browser (nessun ponte): nessun salvataggio e nessun errore
+  const app2 = appWithRealXlsx();
+  app2.run(BDG_SETUP);
+  res = await applyAndWait(app2, BDG_PAYLOAD);
+  assert.strictEqual(res.e, null, String(res.e));
+  assert.ok(!res.s.notes.some(n => /BDG DICEMBRE 2026\.xlsx/.test(n)));
+});
