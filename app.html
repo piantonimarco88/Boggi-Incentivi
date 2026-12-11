@@ -1595,12 +1595,13 @@ function paramsMigrate(p){
 initTC();
 var SICK_50=1,SICK_0=2;
 // Month/Year config (1-12)
-var APP_VERSION='9.157'; // Auto-update: il wrapper .exe legge questa riga per confrontare versioni
+var APP_VERSION='9.158'; // Auto-update: il wrapper .exe legge questa riga per confrontare versioni
 // Changelog breve mostrato IN-APP (banner a comparsa quando la versione cambia rispetto
 // all'ultima vista su questo PC — vedi _showChangelogBanner più sotto). Si aggiorna da solo
 // col resto di app.html, nessun rebuild/reinstall del wrapper .exe necessario.
 // Aggiungere UNA riga in cima ad ogni bump di APP_VERSION; tenere solo le ultime ~8 per restare corti.
 var APP_CHANGELOG=[
+  "9.158: Mid-Season — i Dept Store restano esclusi in automatico anche se sono nell'anagrafica caricata (caricata prima del cambio periodo o con flag Dept assegnato dopo): fuori da tabella, export Excel, lettere/PDF e tracciato paghe; la tabella indica quanti ne sono stati esclusi. A fine stagione nulla cambia",
   "9.157: Invio mail — nelle schermate di verifica prima dell'invio (dipendenti e ZIP Field Coach) cartella, email e nomi dei file stanno su una riga sola, senza andare a capo; finestra più larga",
   "9.156: Invio ZIP ai Field Coach — se gli ZIP sono già su disco (sessione precedente) e uno è diviso in più parti («_part1of3»), l'app ora chiede la cartella PRIMA della verifica, riconosce le parti presenti e invia una mail per ogni parte (prima cercava il nome senza «_partNofM» e dava «PDF non trovato»). Segnala FC senza ZIP, parti incomplete e versioni doppie in cartella",
   "9.155: Riserve SAS — nuovo «Chiudi mese» in Fonti Dati (consuntivo mensile e FC+VM): congela le riserve SAS da portare al mese dopo in un archivio locale e ne salva una copia JSON nella cartella CONSUNTIVO. Nel consuntivo del mese successivo «Scarica da Qlik» / «Importa ultima estrazione» le ricarica da sole al posto dell'Excel (se manca l'archivio l'app lo chiede; il preventivo non le cerca). Richiudere il mese è sempre possibile (la versione precedente va in storico_riserve); l'app avvisa se i dati cambiano dopo la chiusura o se la riserva cambia dopo il caricamento nel mese dopo. Pulsante «Carica riserve da file» per un altro PC o per ripristinare",
@@ -2925,6 +2926,12 @@ function seasAutoData(e){
 // - Consuntivo: base * 0.30 * kpi score raggiunto — senza boost
 // - KPI inventario (inv / molt_inventario) ESCLUSI (m2 = 1 sempre)
 // - Riduce il totale seasonal (viene detratto in calcSeasonal quando SEAS[e.m].midPaid > 0)
+// Dept Store nel Mid-Season: non partecipano (premio solo a fine stagione). Anche se sono finiti in anagrafica
+// (caricata prima del cambio periodo, flag Dept assegnato dopo, ecc.) restano fuori in automatico da tabella,
+// export, lettere/PDF e tracciato paghe: regola unica, usata da tutti.
+function seasMidDeptOut(e){
+  return PRIZE_MODE==="seasonal"&&SEASON_PERIOD==="mid"&&!!e&&isD(e.si);
+}
 function calcMidSeason(e){
   if(isD(e.si)) return 0; // dept store: logica separata, no mid-season
   var rlSem=(e.rl||0)*seasSemMonths();
@@ -5180,7 +5187,7 @@ function getLetterPool(){
   // Premio sospeso: mai generare lettera, in nessuna modalita' (allineato su tutti i PRIZE_MODE)
   if(PRIZE_MODE==="fcvm")return getFcVmPool().filter(function(e){return e.ps!=="SI";});
   if(PRIZE_MODE==="seasonal")return E.filter(function(e){
-    return isSMVSM(e)&&!(SEAS&&SEAS[e.m]&&SEAS[e.m].excluded)&&e.ps!=="SI";
+    return isSMVSM(e)&&!seasMidDeptOut(e)&&!(SEAS&&SEAS[e.m]&&SEAS[e.m].excluded)&&e.ps!=="SI";
   });
   // Mensile: escludi eventuali sospesi e dipendenti con premio sospeso
   return E.filter(function(e){return !(SEAS&&SEAS[e.m]&&SEAS[e.m].excluded)&&e.ps!=="SI";});
@@ -6850,7 +6857,8 @@ function _seasMoltTable(tblKey, rows){
 // === rCSeasMid: Calcolo Premi Mid-Season ===
 function rCSeasMid(){
   var isP=MODE==="preventivo";
-  var smvsm=E.filter(function(e){return isSMVSM(e);});
+  var smvsm=E.filter(function(e){return isSMVSM(e)&&!seasMidDeptOut(e);});
+  var deptOut=E.filter(function(e){return isSMVSM(e)&&seasMidDeptOut(e);}).length;
   smvsm.sort(function(a,b){
     var sa=Number(a.si)||0,sb=Number(b.si)||0;
     if(sa!==sb)return sa-sb;
@@ -6888,7 +6896,7 @@ function rCSeasMid(){
   h+='</select><select id="seasS">';
   uSeas.forEach(function(s){h+='<option value="'+esc(s)+'"'+(_seasF.s===s?' selected':'')+'>'+(s==='ALL'?'Tutti i negozi':esc(s))+'</option>';});
   h+='</select>';
-  h+='<span style="font-size:11px;color:#8a8680">'+fl.length+' SM/VSM &middot; Tot mid-season: <b style="color:#c9a96e">'+fc(grandTotal,'EUR')+'</b></span></div>';
+  h+='<span style="font-size:11px;color:#8a8680">'+fl.length+' SM/VSM &middot; Tot mid-season: <b style="color:#c9a96e">'+fc(grandTotal,'EUR')+'</b></span>'+(deptOut>0?'<span style="font-size:10px;color:#8a8680" title="I Dept Store non partecipano al mid-season (premio solo a fine stagione): esclusi in automatico">&#9888; '+deptOut+' Dept Store esclusi</span>':'')+'</div>';
 
   // KPI set (senza inventario — acc non escluso per ora) + KPI dedicati Brian & Barry (UPT)
   var kpiCols=seasKpiCols(true);
@@ -7008,7 +7016,7 @@ function rCSeasMid(){
 
 function exportMidSeasonExcel(){
   var isP=MODE==="preventivo";
-  var smvsm=E.filter(function(e){return isSMVSM(e);});
+  var smvsm=E.filter(function(e){return isSMVSM(e)&&!seasMidDeptOut(e);});
   var stagione=CFG_SEASON+String(CFG_YEAR).slice(-2);
   var kpiCols=seasKpiCols(true);
 
@@ -12368,6 +12376,7 @@ function exportTracciatoLettere(){
   var pool=isFcvm?Object.values(FC_EMP):E;
   pool.forEach(function(e){
     if(!isFcvm&&SEAS&&SEAS[e.m]&&SEAS[e.m].excluded)return;
+    if(!isFcvm&&seasMidDeptOut(e))return;
     if(!isFcvm&&e.ps==="SI")return;
     var matrNum=tracciatoMatr(e.m);
     var filename=getEmpPdfFilename(e);
@@ -12444,6 +12453,7 @@ function exportTracciatoPagamenti(){
     E.forEach(function(e){
       // Escludi dipendenti con premio sospeso
       if(SEAS&&SEAS[e.m]&&SEAS[e.m].excluded)return;
+      if(seasMidDeptOut(e))return;
       var matrNum=tracciatoMatr(e.m);
       var val=isMidExp?calcMidSeason(e):calcSeasonal(e);
       var rounded=Math.round(val);

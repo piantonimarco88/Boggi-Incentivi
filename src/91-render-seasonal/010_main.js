@@ -1,6 +1,7 @@
 function rCSeasMid(){
   var isP=MODE==="preventivo";
-  var smvsm=E.filter(function(e){return isSMVSM(e);});
+  var smvsm=E.filter(function(e){return isSMVSM(e)&&!seasMidDeptOut(e);});
+  var deptOut=E.filter(function(e){return isSMVSM(e)&&seasMidDeptOut(e);}).length;
   smvsm.sort(function(a,b){
     var sa=Number(a.si)||0,sb=Number(b.si)||0;
     if(sa!==sb)return sa-sb;
@@ -38,7 +39,7 @@ function rCSeasMid(){
   h+='</select><select id="seasS">';
   uSeas.forEach(function(s){h+='<option value="'+esc(s)+'"'+(_seasF.s===s?' selected':'')+'>'+(s==='ALL'?'Tutti i negozi':esc(s))+'</option>';});
   h+='</select>';
-  h+='<span style="font-size:11px;color:#8a8680">'+fl.length+' SM/VSM &middot; Tot mid-season: <b style="color:#c9a96e">'+fc(grandTotal,'EUR')+'</b></span></div>';
+  h+='<span style="font-size:11px;color:#8a8680">'+fl.length+' SM/VSM &middot; Tot mid-season: <b style="color:#c9a96e">'+fc(grandTotal,'EUR')+'</b></span>'+(deptOut>0?'<span style="font-size:10px;color:#8a8680" title="I Dept Store non partecipano al mid-season (premio solo a fine stagione): esclusi in automatico">&#9888; '+deptOut+' Dept Store esclusi</span>':'')+'</div>';
 
   // KPI set (senza inventario — acc non escluso per ora) + KPI dedicati Brian & Barry (UPT)
   var kpiCols=seasKpiCols(true);
@@ -158,7 +159,7 @@ function rCSeasMid(){
 
 function exportMidSeasonExcel(){
   var isP=MODE==="preventivo";
-  var smvsm=E.filter(function(e){return isSMVSM(e);});
+  var smvsm=E.filter(function(e){return isSMVSM(e)&&!seasMidDeptOut(e);});
   var stagione=CFG_SEASON+String(CFG_YEAR).slice(-2);
   var kpiCols=seasKpiCols(true);
 

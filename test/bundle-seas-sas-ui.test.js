@@ -269,3 +269,38 @@ test("un file con la colonna UPT gia' pronta continua a funzionare (nessuna regr
   app.run(`loadResultsExcel({name:"upt.xlsx"})`); app.flushTimers();
   assert.strictEqual(app.run(`D.cs["5002"].up`), 2.4);
 });
+
+// === Dept Store nel Mid-Season: esclusi in automatico anche se presenti in anagrafica ===
+const DEPT_SETUP = (period) => BASE(period, "FW", 2026) + `
+  STORE_FLAGS["1301"]=Object.assign({},STORE_FLAGS["1301"],{dept:true});
+  E.push({m:"D1",c:"BIANCHI",n:"ANNA",f:"SM",j:"SM",si:1301,s:"1301 DEPT",ib:3000,rl:3000,en:210,cu:"EUR",ex:1,ml:0,ps:"NO",mp:"d@example.com"});
+  D.cs["1301"]={sc:200000,sy:0.3,nf:0.4,s4:2,cr:0.1};SEAS_TARGETS["1301"]={to:150000,sy:0.3,pr:0.4,cr:0.1};`;
+
+test("mid: un SM di Dept Store presente in anagrafica e' fuori da tabella, lettere/PDF e tracciato; il negozio normale resta", () => {
+  const app = loadBundle();
+  app.run(DEPT_SETUP("mid"));
+  assert.strictEqual(app.run(`seasMidDeptOut(E[1])`), true);
+  assert.strictEqual(app.run(`seasMidDeptOut(E[0])`), false);
+  app.run(`rCSeasMid()`);
+  const h = app.run(`document.getElementById("p0").innerHTML`);
+  assert.match(h, /data-sm="A1"/);
+  assert.doesNotMatch(h, /data-sm="D1"/);
+  assert.match(h, /1 Dept Store esclusi/);
+  assert.deepStrictEqual(JSON.parse(app.run(`JSON.stringify(getLetterPool().map(function(e){return e.m}))`)), ["A1"]);
+});
+
+test("mid: l'export Excel non contiene i Dept Store", () => {
+  const app = loadBundle();
+  app.run(DEPT_SETUP("mid"));
+  app.run(`var __rows=null;XLSX={utils:{aoa_to_sheet:function(r){__rows=r;return {}},book_new:function(){return {}},book_append_sheet:function(){}},writeFile:function(){}};exportMidSeasonExcel();`);
+  const rows = JSON.parse(app.run(`JSON.stringify(__rows)`));
+  const mats = rows.slice(1).map(r => r[3]);
+  assert.deepStrictEqual(mats, ["A1"]);
+});
+
+test("semestrale: i Dept Store restano nel pool lettere (l'esclusione vale solo per il mid-season)", () => {
+  const app = loadBundle();
+  app.run(DEPT_SETUP("semestrale"));
+  assert.strictEqual(app.run(`seasMidDeptOut(E[1])`), false);
+  assert.deepStrictEqual(JSON.parse(app.run(`JSON.stringify(getLetterPool().map(function(e){return e.m}))`)).sort(), ["A1", "D1"]);
+});

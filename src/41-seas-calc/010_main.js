@@ -165,6 +165,12 @@ function seasAutoData(e){
 // - Consuntivo: base * 0.30 * kpi score raggiunto — senza boost
 // - KPI inventario (inv / molt_inventario) ESCLUSI (m2 = 1 sempre)
 // - Riduce il totale seasonal (viene detratto in calcSeasonal quando SEAS[e.m].midPaid > 0)
+// Dept Store nel Mid-Season: non partecipano (premio solo a fine stagione). Anche se sono finiti in anagrafica
+// (caricata prima del cambio periodo, flag Dept assegnato dopo, ecc.) restano fuori in automatico da tabella,
+// export, lettere/PDF e tracciato paghe: regola unica, usata da tutti.
+function seasMidDeptOut(e){
+  return PRIZE_MODE==="seasonal"&&SEASON_PERIOD==="mid"&&!!e&&isD(e.si);
+}
 function calcMidSeason(e){
   if(isD(e.si)) return 0; // dept store: logica separata, no mid-season
   var rlSem=(e.rl||0)*seasSemMonths();

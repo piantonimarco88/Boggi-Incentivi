@@ -1060,7 +1060,7 @@ function getLetterPool(){
   // Premio sospeso: mai generare lettera, in nessuna modalita' (allineato su tutti i PRIZE_MODE)
   if(PRIZE_MODE==="fcvm")return getFcVmPool().filter(function(e){return e.ps!=="SI";});
   if(PRIZE_MODE==="seasonal")return E.filter(function(e){
-    return isSMVSM(e)&&!(SEAS&&SEAS[e.m]&&SEAS[e.m].excluded)&&e.ps!=="SI";
+    return isSMVSM(e)&&!seasMidDeptOut(e)&&!(SEAS&&SEAS[e.m]&&SEAS[e.m].excluded)&&e.ps!=="SI";
   });
   // Mensile: escludi eventuali sospesi e dipendenti con premio sospeso
   return E.filter(function(e){return !(SEAS&&SEAS[e.m]&&SEAS[e.m].excluded)&&e.ps!=="SI";});

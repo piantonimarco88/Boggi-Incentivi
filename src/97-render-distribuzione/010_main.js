@@ -483,6 +483,7 @@ function exportTracciatoLettere(){
   var pool=isFcvm?Object.values(FC_EMP):E;
   pool.forEach(function(e){
     if(!isFcvm&&SEAS&&SEAS[e.m]&&SEAS[e.m].excluded)return;
+    if(!isFcvm&&seasMidDeptOut(e))return;
     if(!isFcvm&&e.ps==="SI")return;
     var matrNum=tracciatoMatr(e.m);
     var filename=getEmpPdfFilename(e);
@@ -559,6 +560,7 @@ function exportTracciatoPagamenti(){
     E.forEach(function(e){
       // Escludi dipendenti con premio sospeso
       if(SEAS&&SEAS[e.m]&&SEAS[e.m].excluded)return;
+      if(seasMidDeptOut(e))return;
       var matrNum=tracciatoMatr(e.m);
       var val=isMidExp?calcMidSeason(e):calcSeasonal(e);
       var rounded=Math.round(val);
