@@ -155,6 +155,43 @@ function _fcUnitKey(fcKey,part,parts){return parts>1?fcKey+"#p"+String(part).pad
 function _fcUnitFile(fcKey,part,parts,folderName,fileBase){return fcKey+"_"+folderName+"_"+fileBase+(parts>1?"_part"+part+"of"+parts:"")+".zip";}
 function _fcUnitLabel(k,m){return m&&m.parts>1?m.fc+" — parte "+m.part+"/"+m.parts:k;}
 
+// ZIP già su disco (sessione precedente: niente blob in memoria): quali file esistono davvero nella cartella?
+// Per ogni FC prova il nome unico e i nomi «_partNofM» (M=2..9) tramite checkPdfFiles dell'exe.
+// cb({units:{fcKey:[{part,parts,f}]}, warn:[testo]}) — units[fc] vuoto = nessun ZIP trovato / parti incomplete.
+function _fcDiskProbe(folder,fcKeys,folderName,fileBase,cb){
+  var names=[],cand={};
+  fcKeys.forEach(function(fc){
+    var l=[{n:1,p:1,f:_fcUnitFile(fc,1,1,folderName,fileBase)}];
+    for(var N=2;N<=9;N++)for(var p=1;p<=N;p++)l.push({n:N,p:p,f:_fcUnitFile(fc,p,N,folderName,fileBase)});
+    cand[fc]=l;l.forEach(function(x){names.push(x.f);});
+  });
+  var h=function(ev){
+    if(typeof ev.data!=='string'||ev.data.indexOf('pdfCheckResult:')!==0)return;
+    window.chrome.webview.removeEventListener('message',h);
+    var res;
+    try{res=JSON.parse(ev.data.slice('pdfCheckResult:'.length));}catch(err){res={folderExists:false,missing:names};}
+    var miss={};(res.missing||[]).forEach(function(n){miss[n]=1;});
+    var out={units:{},warn:[]};
+    fcKeys.forEach(function(fc){
+      var by={};
+      cand[fc].forEach(function(x){if(!miss[x.f]){(by[x.n]=by[x.n]||[]).push(x);}});
+      var sets=Object.keys(by).map(Number).filter(function(N){return by[N].length===N;}).sort(function(a,b){return b-a;});
+      if(!sets.length){
+        out.units[fc]=[];
+        if(Object.keys(by).length)out.warn.push(fc+': parti incomplete (mancano file «_partNofM»)');
+        return;
+      }
+      // più versioni insieme (es. un ZIP unico vecchio + parti nuove): si usa quella con più parti
+      if(sets.length>1)out.warn.push(fc+': in cartella ci sono più versioni degli ZIP ('+sets.map(function(N){return N>1?N+' parti':'ZIP unico';}).join(' e ')+'), uso '+(sets[0]>1?sets[0]+' parti':'lo ZIP unico'));
+      var N0=sets[0];
+      out.units[fc]=by[N0].map(function(x){return {part:x.p,parts:N0,f:x.f};});
+    });
+    cb(out);
+  };
+  window.chrome.webview.addEventListener('message',h);
+  window.chrome.webview.postMessage({type:"checkPdfFiles",folderPath:folder,files:names});
+}
+
 // ZIP separato per ciascun Field Coach (più ZIP, uno per mail, se superano FC_ZIP_MAX_BYTES)
 function saveZipPerFC(){
   if(typeof JSZip==="undefined"){alert("Libreria JSZip non caricata.");return}
@@ -816,6 +853,7 @@ function openFcZipEmail(fcKey){
 // Invia mail ai Field Coach tramite overlay (ZIP gia' salvati su disco)
 var _fcZipConfirmed=false; // true solo per la chiamata subito dopo «Confermo e invio»
 var _fcZipLastFolder=null; // cartella dove sono stati salvati gli ZIP FC in questa sessione
+var _fcDiskScan=null;      // {folder,units,warn}: ZIP trovati su disco (anche «_partNofM») per gli FC senza ZIP in memoria
 // Salva su disco (tramite l'exe) gli ZIP in memoria dei Field Coach indicati, uno alla volta;
 // done(failed) riceve le chiavi FC il cui salvataggio è fallito.
 function _fcSaveBlobsTo(folder,keys,fcMap,done){
@@ -851,16 +889,39 @@ function sendFcZipEmails(){
     var fcKey=e.mf.split('@')[0];
     if(!fcBase[fcKey])fcBase[fcKey]={email:e.mf,fileName:fcKey+"_"+folderName+"_"+psf.fileBase+".zip"};
   });
+  function _inMemMulti(fcKey){var uk=_fcZipParts[fcKey];return !!(uk&&uk.length>1&&uk.every(function(u){return _fcZipMetas[u]&&_fcZipBlobs[u];}));}
+  // FC senza ZIP in memoria (sessione precedente): i file sono su disco, anche divisi in più parti («_part1of3»).
+  // Prima di mostrare la verifica si sceglie la cartella e si guarda quali file esistono davvero.
+  var needDisk=Object.keys(fcBase).filter(function(k){return !_inMemMulti(k)&&!_fcZipBlobs[k];});
+  if(needDisk.length&&!_fcZipConfirmed&&!_fcDiskScan&&window.chrome&&window.chrome.webview){
+    var _fh=null;
+    _fh=function(ev){
+      if(typeof ev.data!=='string')return;
+      if(ev.data.indexOf('zipFolderSelected:')===0){
+        window.chrome.webview.removeEventListener('message',_fh);
+        var _fold=ev.data.slice('zipFolderSelected:'.length);
+        _fcDiskProbe(_fold,needDisk,folderName,psf.fileBase,function(r){_fcDiskScan={folder:_fold,units:r.units,warn:r.warn};sendFcZipEmails();});
+      }else if(ev.data==='zipFolderCancelled'){
+        window.chrome.webview.removeEventListener('message',_fh);
+      }
+    };
+    window.chrome.webview.addEventListener('message',_fh);
+    window.chrome.webview.postMessage({type:'selectZipFolder'});
+    return;
+  }
   // Un elemento per ogni ZIP da spedire: un FC con più ZIP (superano FC_ZIP_MAX_BYTES) riceve una mail per ogni parte
-  var fcMap={};
+  var fcMap={},diskMissing=[];
   Object.keys(fcBase).forEach(function(fcKey){
-    var uk=_fcZipParts[fcKey];
-    if(uk&&uk.length>1&&uk.every(function(u){return _fcZipMetas[u]&&_fcZipBlobs[u];})){
-      uk.forEach(function(u){var mt=_fcZipMetas[u];fcMap[u]={email:fcBase[fcKey].email,fileName:mt.fileName,fc:fcKey,part:mt.part,parts:mt.parts,n:mt.n};});
+    if(_inMemMulti(fcKey)){
+      _fcZipParts[fcKey].forEach(function(u){var mt=_fcZipMetas[u];fcMap[u]={email:fcBase[fcKey].email,fileName:mt.fileName,fc:fcKey,part:mt.part,parts:mt.parts,n:mt.n};});
+    }else if(!_fcZipBlobs[fcKey]&&_fcDiskScan&&_fcDiskScan.units[fcKey]){
+      var du=_fcDiskScan.units[fcKey];
+      if(!du.length){diskMissing.push(fcKey);return;}
+      du.forEach(function(x){fcMap[_fcUnitKey(fcKey,x.part,x.parts)]={email:fcBase[fcKey].email,fileName:x.f,fc:fcKey,part:x.part,parts:x.parts};});
     }else fcMap[fcKey]={email:fcBase[fcKey].email,fileName:fcBase[fcKey].fileName,fc:fcKey,part:1,parts:1};
   });
   var fcKeys=Object.keys(fcMap).sort();
-  if(!fcKeys.length){alert("Nessun Field Coach trovato nell'anagrafica.");return;}
+  if(!fcKeys.length){_fcDiskScan=null;alert("Nessun ZIP da inviare"+(diskMissing.length?": nella cartella scelta non ci sono gli ZIP di "+diskMissing.join(', ')+".":": nessun Field Coach trovato nell'anagrafica."));return;}
   var period=getPeriodLabelEn();
   var typeLabel=MODE==="preventivo"?"FORECAST":"FINAL";
   var subj="BOGGI INCENTIVE PROGRAM - "+period+" - "+typeLabel+" - Area Letters";
@@ -876,15 +937,17 @@ function sendFcZipEmails(){
     var ph='<div style="font-size:20px;font-weight:800;color:#fff;margin-bottom:2px">Invia ZIP ai Field Coach</div>'+
       '<div style="font-size:11px;color:#a09a92;margin-bottom:10px">Verifica prima dell\'invio: ogni Field Coach riceve le lettere di tutti i dipendenti del suo elenco</div>'+
       '<div style="font-size:11px;color:#e0dbd4;text-align:left;margin-bottom:4px"><b>Oggetto:</b> '+esc(subj)+'</div>'+
-      '<div style="font-size:11px;color:#e0dbd4;text-align:left;margin-bottom:4px"><b>ZIP:</b> '+(inMem===total?'tutti in memoria (generati in questa sessione)':(inMem+' in memoria, gli altri da una cartella che sceglierai'))+'</div>'+
+      '<div style="font-size:11px;color:#e0dbd4;text-align:left;margin-bottom:4px"><b>ZIP:</b> '+(inMem===total?'tutti in memoria (generati in questa sessione)':(inMem+' in memoria, gli altri da '+(_fcDiskScan?'<span style="color:#c9a96e">'+esc(_fcDiskScan.folder)+'</span>':'una cartella che sceglierai')))+'</div>'+
+      (diskMissing.length?'<div style="font-size:11px;color:#cf5b5b;text-align:left;margin-bottom:4px"><b>Nessun ZIP trovato in cartella (non inviati):</b> '+esc(diskMissing.join(', '))+'</div>':'')+
+      (_fcDiskScan&&_fcDiskScan.warn.length?'<div style="font-size:11px;color:#e8b34b;text-align:left;margin-bottom:4px">'+_fcDiskScan.warn.map(esc).join('<br>')+'</div>':'')+
       (nSplitFc?'<div style="font-size:11px;color:#e0dbd4;text-align:left;margin-bottom:4px"><b>ZIP divisi:</b> '+nSplitFc+' Field Coach superano '+Math.round(FC_ZIP_MAX_BYTES/1048576)+' MB e ricevono una mail per ogni parte ('+total+' email in tutto)</div>':'')+
       '<div style="font-size:11px;color:#e8b34b;text-align:left">'+esc(typeof _pdfAgeNote==='function'?_pdfAgeNote():'')+'</div>'+
-      _sendListTable(['Field Coach','Email','ZIP','Lettere'],fcKeys.map(function(k){var m=fcMap[k];return [_fcUnitLabel(k,m),m.email,m.fileName+(_fcZipBlobs[k]?'':' (da disco)'),String(m.n!=null?m.n:(nLet[m.fc]||0))];}))+
+      _sendListTable(['Field Coach','Email','ZIP','Lettere'],fcKeys.map(function(k){var m=fcMap[k];return [_fcUnitLabel(k,m),m.email,m.fileName+(_fcZipBlobs[k]?'':' (da disco)'),(m.n!=null?String(m.n):(nLet[m.fc]||0)+(m.parts>1?' (tot.)':''))];}),true)+
       '<div style="display:flex;gap:8px;justify-content:center;margin-top:6px">'+
       '<button id="fcPfCancel" style="'+_EMP_BTN+'">Annulla</button>'+
       '<button id="fcPfSend" style="'+_EMP_BTN_GOLD+'">&#128231; Confermo e invio '+total+' email</button></div>';
-    var pov=_empOverlay(ph,620);
-    document.getElementById('fcPfCancel').onclick=function(){document.body.removeChild(pov);};
+    var pov=_empOverlay(ph,860,1100);
+    document.getElementById('fcPfCancel').onclick=function(){_fcDiskScan=null;document.body.removeChild(pov);};
     document.getElementById('fcPfSend').onclick=function(){document.body.removeChild(pov);_fcZipConfirmed=true;sendFcZipEmails();};
     return;
   }
@@ -933,6 +996,7 @@ function sendFcZipEmails(){
   }
   function _fcEmlCleanup(){
     window._fcEmlResume=null;
+    _fcDiskScan=null;
     if(_fcEmlWvHandler)window.chrome.webview.removeEventListener('message',_fcEmlWvHandler);
     if(document.body.contains(ov))document.body.removeChild(ov);
   }
@@ -992,7 +1056,17 @@ function sendFcZipEmails(){
   //  2. ZIP solo in memoria -> si sceglie una cartella, vi si salvano e si inviano da lì
   //  3. altrimenti -> si sceglie la cartella dove sono gli ZIP (come prima)
   var allBlobsAvailable=fcKeys.every(function(k){return !!_fcZipBlobs[k];});
-  if(_fcZipLastFolder&&allBlobsAvailable){
+  if(_fcDiskScan&&!allBlobsAvailable){
+    // cartella già scelta e controllata prima della conferma: gli eventuali ZIP in memoria vi si salvano, poi si invia tutto da lì
+    var _dsFolder=_fcDiskScan.folder;
+    _fcSaveBlobsTo(_dsFolder,fcKeys.filter(function(k){return !!_fcZipBlobs[k];}),fcMap,function(failed){
+      if(failed.length){
+        failed.forEach(function(k){results.push({e:{m:k,c:'Field Coach',n:'',mp:fcMap[k].email},ok:false,skipped:true,reason:'ZIP non salvato su disco'});});
+        fcKeys=fcKeys.filter(function(k){return failed.indexOf(k)<0;});
+      }
+      sendNext(0,_dsFolder);
+    });
+  } else if(_fcZipLastFolder&&allBlobsAvailable){
     sendNext(0,_fcZipLastFolder);
   } else if(allBlobsAvailable){
     var _folderHB=null;

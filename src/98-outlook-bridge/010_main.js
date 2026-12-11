@@ -10,11 +10,11 @@ function _pdfAgeNote(){
   return "Data dei PDF non nota in questa sessione: assicurati che siano stati rigenerati dopo l'ultima modifica a dati o aggiunte.";
 }
 // Tabella elenco destinatari per le verifiche prima dell'invio
-function _sendListTable(head,rows){
+function _sendListTable(head,rows,nowrap){
   var th=head.map(function(x){return '<th style="padding:5px 8px;font-size:10px;color:#8a8680;font-weight:600;text-align:left;position:sticky;top:0;background:#2c2925">'+x+'</th>';}).join('');
   var tr=rows.map(function(r){return '<tr style="border-top:1px solid #3d3a36">'+r.map(function(c,i){
-    return '<td style="padding:5px 8px;font-size:11px;color:'+(c&&c.color?c.color:'#e0dbd4')+(i===0?';white-space:nowrap':'')+';word-break:break-all">'+(c&&c.html!=null?c.html:esc(c==null?'':String(c)))+'</td>';}).join('')+'</tr>';}).join('');
-  return '<div style="max-height:230px;overflow-y:auto;border:1px solid #3d3a36;border-radius:8px;margin:10px 0;text-align:left"><table style="width:100%;border-collapse:collapse">'+'<tr>'+th+'</tr>'+tr+'</table></div>';
+    return '<td style="padding:5px 8px;font-size:11px;color:'+(c&&c.color?c.color:'#e0dbd4')+(i===0||nowrap?';white-space:nowrap':'')+(nowrap?'':';word-break:break-all')+'">'+(c&&c.html!=null?c.html:esc(c==null?'':String(c)))+'</td>';}).join('')+'</tr>';}).join('');
+  return '<div style="max-height:230px;overflow:auto;border:1px solid #3d3a36;border-radius:8px;margin:10px 0;text-align:left"><table style="width:100%;border-collapse:collapse">'+'<tr>'+th+'</tr>'+tr+'</table></div>';
 }
 if(window.chrome&&window.chrome.webview){
   window.chrome.webview.addEventListener('message',function(ev){
@@ -185,10 +185,10 @@ function pdfRowBtn(e,off){
 // Flusso browser: fallback EML come prima (nessun pre-flight possibile).
 
 // Shell overlay scuro condiviso (stile app)
-function _empOverlay(innerHtml,minW){
+function _empOverlay(innerHtml,minW,maxW){
   var ov=document.createElement("div");
   ov.style.cssText="position:fixed;top:0;left:0;right:0;bottom:0;background:#1a1714;z-index:99999;display:flex;align-items:center;justify-content:center;font-family:'DM Sans',sans-serif";
-  ov.innerHTML='<div style="background:#2c2925;border:1px solid #55504a;border-radius:14px;padding:30px 38px;min-width:'+(minW||440)+'px;max-width:660px;box-shadow:0 8px 40px rgba(0,0,0,.7);text-align:center">'+
+  ov.innerHTML='<div style="background:#2c2925;border:1px solid #55504a;border-radius:14px;padding:30px 38px;min-width:'+(minW||440)+'px;max-width:'+(maxW||660)+'px;box-shadow:0 8px 40px rgba(0,0,0,.7);text-align:center">'+
     '<div style="font-size:11px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:#c9a96e;margin-bottom:10px">Boggi Milano</div>'+innerHtml+'</div>';
   document.body.appendChild(ov);
   return ov;

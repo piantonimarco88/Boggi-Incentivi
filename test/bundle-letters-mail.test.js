@@ -213,3 +213,38 @@ test("ZIP ai Field Coach: un FC con ZIP diviso riceve una mail per ogni parte", 
   assert.match(posted()[2].pdfName, /part2of2\.zip$/);
   assert.match(posted()[2].subject, / - part 2 of 2$/);
 });
+
+test("ZIP ai Field Coach da disco: riconosce gli ZIP divisi «_partNofM» e invia una mail per parte", () => {
+  const app = mailApp();
+  app.run(`E=[{m:"A1",mf:"fc.uno@example.com",si:1201,ps:"NO"},{m:"A2",mf:"fc.due@example.com",si:1202,ps:"NO"},{m:"A3",mf:"fc.tre@example.com",si:1203,ps:"NO"}];
+    _fcZipBlobs={};_fcZipParts={};_fcZipMetas={};_fcZipLastFolder=null;_fcDiskScan=null;
+    sendFcZipEmails();`);
+  const posted = () => JSON.parse(app.run("JSON.stringify(__posted)"));
+  // prima della verifica si sceglie la cartella e si controlla cosa c'e` davvero
+  assert.deepStrictEqual(posted().map(m => m.type), ["selectZipFolder"]);
+  app.run(`__send("zipFolderSelected:D:\\\\ZIP");`);
+  const chk = posted()[1];
+  assert.strictEqual(chk.type, "checkPdfFiles");
+  assert.strictEqual(chk.folderPath, "D:\\ZIP");
+  assert.ok(chk.files.includes("fc.uno_consuntivo_11_2026_part2of3.zip") || chk.files.some(f => /fc\.uno_consuntivo_.*_part2of3\.zip$/.test(f)));
+  const base = chk.files.find(f => /^fc\.uno_consuntivo_.*_part1of2\.zip$/.test(f)).replace(/^fc\.uno_consuntivo_/, "").replace(/_part1of2\.zip$/, "");
+  // su disco: fc.uno in 3 parti, fc.due ZIP unico, fc.tre assente
+  const exist = new Set([1, 2, 3].map(p => `fc.uno_consuntivo_${base}_part${p}of3.zip`).concat([`fc.due_consuntivo_${base}.zip`]));
+  const missing = chk.files.filter(f => !exist.has(f));
+  app.run(`__send("pdfCheckResult:"+JSON.stringify({folderExists:true,existing:4,missing:${JSON.stringify(missing)}}));`);
+  const pre = app.run("__ov[__ov.length-1]");
+  assert.match(pre, /fc\.uno \u2014 parte 1\/3/);
+  assert.match(pre, /fc\.uno \u2014 parte 3\/3/);
+  assert.match(pre, /fc\.due_consuntivo_[^<]*\.zip/);
+  assert.match(pre, /Nessun ZIP trovato in cartella[^]*fc\.tre/);
+  assert.match(pre, /Confermo e invio 4 email/);
+  app.run("document.getElementById('fcPfSend').onclick()");
+  assert.strictEqual(posted().length, 3, "primo invio da disco, nessun salvataggio");
+  const m1 = posted()[2];
+  assert.strictEqual(m1.type, "sendOutlookMailDirect");
+  assert.strictEqual(m1.pdfFolder, "D:\\ZIP");
+  assert.match(m1.pdfName, /^fc\.due_/);
+  app.run(`__send("mailResult:ok");__send("mailDone");`);
+  assert.match(posted()[3].pdfName, /fc\.uno_.*_part1of3\.zip$/);
+  assert.match(posted()[3].subject, / - part 1 of 3$/);
+});

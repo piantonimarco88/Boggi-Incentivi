@@ -216,12 +216,13 @@ td{padding:4px 5px;border-bottom:1px solid #eae7e1}
 /*BUNDLE_INSERT:60-fcvm-state*/
 /*BUNDLE_INSERT:70-fcvm-calc*//*BUNDLE_INSERT:80-roles-config*/var SICK_50=1,SICK_0=2;
 // Month/Year config (1-12)
-var APP_VERSION='9.155'; // Auto-update: il wrapper .exe legge questa riga per confrontare versioni
+var APP_VERSION='9.156'; // Auto-update: il wrapper .exe legge questa riga per confrontare versioni
 // Changelog breve mostrato IN-APP (banner a comparsa quando la versione cambia rispetto
 // all'ultima vista su questo PC — vedi _showChangelogBanner più sotto). Si aggiorna da solo
 // col resto di app.html, nessun rebuild/reinstall del wrapper .exe necessario.
 // Aggiungere UNA riga in cima ad ogni bump di APP_VERSION; tenere solo le ultime ~8 per restare corti.
 var APP_CHANGELOG=[
+  "9.156: Invio ZIP ai Field Coach — se gli ZIP sono già su disco (sessione precedente) e uno è diviso in più parti («_part1of3»), l'app ora chiede la cartella PRIMA della verifica, riconosce le parti presenti e invia una mail per ogni parte (prima cercava il nome senza «_partNofM» e dava «PDF non trovato»). Segnala FC senza ZIP, parti incomplete e versioni doppie in cartella",
   "9.155: Riserve SAS — nuovo «Chiudi mese» in Fonti Dati (consuntivo mensile e FC+VM): congela le riserve SAS da portare al mese dopo in un archivio locale e ne salva una copia JSON nella cartella CONSUNTIVO. Nel consuntivo del mese successivo «Scarica da Qlik» / «Importa ultima estrazione» le ricarica da sole al posto dell'Excel (se manca l'archivio l'app lo chiede; il preventivo non le cerca). Richiudere il mese è sempre possibile (la versione precedente va in storico_riserve); l'app avvisa se i dati cambiano dopo la chiusura o se la riserva cambia dopo il caricamento nel mese dopo. Pulsante «Carica riserve da file» per un altro PC o per ripristinare",
   "9.154: Anagrafica Workday per l'Italia — «Carica Anagrafica» (area Italia) legge l'export Workday «Worker Job Details» (società BBB SPA): stipendio = Prorated Monthly Salary, BDG = Budget Amount, codice fiscale, occupazione da FTE, matricole A…/CW…/100xxx. I ruoli DEPUTY SM e DEPUTY ASM contano come SM e VSM. Corretta anche la lettura dei fogli Workday che dichiarano area dati «A1» (prima: «Foglio vuoto»)",
   "9.152: App alleggerita — i tab Analisi, Storico, Confronto e Simulatore sono usciti dall'app: ora si consultano in statistiche.html (nuovo tab «Snapshot» con Prev vs Cons e Storico dipendente, grafico per Field Coach nella Dashboard). L'Incentive Monitor (Salva per Monitor ed export Excel) è passato in fondo a Calcolo Premi. L'app continua a salvare gli snapshot ad ogni «Salva Tutti i PDF» per statistiche.",
