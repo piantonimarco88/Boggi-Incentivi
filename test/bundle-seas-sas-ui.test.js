@@ -304,3 +304,21 @@ test("semestrale: i Dept Store restano nel pool lettere (l'esclusione vale solo 
   assert.strictEqual(app.run(`seasMidDeptOut(E[1])`), false);
   assert.deepStrictEqual(JSON.parse(app.run(`JSON.stringify(getLetterPool().map(function(e){return e.m}))`)).sort(), ["A1", "D1"]);
 });
+
+// === File Accuracy mid-season: foglio "Database" (eventi, negozio ripetuto) + "Ranking" (una riga per negozio) ===
+test("Accuracy mid-season: tra due fogli sceglie quello aggregato (negozi unici), non il dettaglio eventi con meno colonne", () => {
+  const app = loadBundle({ manualTimers: true });
+  app.run(BASE("mid", "FW", 2026));
+  const db = [["Store Id", "Store Description", "Difference on Cogs ", "Accuracy "],
+    [1038, "ALBA", 0.1, 0.5], [1038, "ALBA", 0.2, 0.6], [1020, "BRESCIA", 0.3, 0.7], [1020, "BRESCIA", 0.4, 0.8]];
+  const ranking = [["Country Id", "Store Id", "Store Description", "Store Type", "Field Coach", "Area", "CycleCountType", "Difference on Cogs ", "Accuracy ", "Stock Value Difference "],
+    [210, 1038, "ALBA", "Boggi Street", "X", "-", "DCC", 0.0004, 1, 25.7],
+    [210, 1020, "BRESCIA", "Boggi Street", "X", "-", "DCC", 0.0005, 0.9998, 25.2],
+    [245, 1337, "WHITE PLAINS", "Department Store", "X", "-", "WIC", "-", "-", 0]];
+  app.run(`var __n=0,__r=${J([db, ranking])};XLSX={read:function(){return {SheetNames:["Database","Ranking"],Sheets:{Database:{},Ranking:{}}}},utils:{sheet_to_json:function(){return __r[__n++]}}};`);
+  app.run(`loadResultsExcel({name:"ACCURACY MID SEASON FW26.xlsx"})`); app.flushTimers();
+  assert.strictEqual(app.run(`D.cs["1038"].av`), 1);
+  assert.strictEqual(app.run(`D.cs["1020"].av`), 0.9998);
+  assert.strictEqual(app.run(`D.cs["1337"].av`), null); // "-" = nessun dato
+  assert.match(lastAlert(app), /Accuracy/);
+});

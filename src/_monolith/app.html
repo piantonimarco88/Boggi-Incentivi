@@ -216,12 +216,13 @@ td{padding:4px 5px;border-bottom:1px solid #eae7e1}
 /*BUNDLE_INSERT:60-fcvm-state*/
 /*BUNDLE_INSERT:70-fcvm-calc*//*BUNDLE_INSERT:80-roles-config*/var SICK_50=1,SICK_0=2;
 // Month/Year config (1-12)
-var APP_VERSION='9.158'; // Auto-update: il wrapper .exe legge questa riga per confrontare versioni
+var APP_VERSION='9.159'; // Auto-update: il wrapper .exe legge questa riga per confrontare versioni
 // Changelog breve mostrato IN-APP (banner a comparsa quando la versione cambia rispetto
 // all'ultima vista su questo PC — vedi _showChangelogBanner più sotto). Si aggiorna da solo
 // col resto di app.html, nessun rebuild/reinstall del wrapper .exe necessario.
 // Aggiungere UNA riga in cima ad ogni bump di APP_VERSION; tenere solo le ultime ~8 per restare corti.
 var APP_CHANGELOG=[
+  "9.159: Import risultati seasonal — con più fogli sceglie quello aggregato (una riga per negozio) prima del dettaglio con negozi ripetuti: il file Accuracy mid-season («Database» eventi + «Ranking» per negozio) ora legge «Ranking» invece di un evento a caso per negozio",
   "9.158: Mid-Season — i Dept Store restano esclusi in automatico anche se sono nell'anagrafica caricata (caricata prima del cambio periodo o con flag Dept assegnato dopo): fuori da tabella, export Excel, lettere/PDF e tracciato paghe; la tabella indica quanti ne sono stati esclusi. A fine stagione nulla cambia",
   "9.157: Invio mail — nelle schermate di verifica prima dell'invio (dipendenti e ZIP Field Coach) cartella, email e nomi dei file stanno su una riga sola, senza andare a capo; finestra più larga",
   "9.156: Invio ZIP ai Field Coach — se gli ZIP sono già su disco (sessione precedente) e uno è diviso in più parti («_part1of3»), l'app ora chiede la cartella PRIMA della verifica, riconosce le parti presenti e invia una mail per ogni parte (prima cercava il nome senza «_partNofM» e dava «PDF non trovato»). Segnala FC senza ZIP, parti incomplete e versioni doppie in cartella",

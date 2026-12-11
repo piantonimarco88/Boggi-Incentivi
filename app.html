@@ -1595,12 +1595,13 @@ function paramsMigrate(p){
 initTC();
 var SICK_50=1,SICK_0=2;
 // Month/Year config (1-12)
-var APP_VERSION='9.158'; // Auto-update: il wrapper .exe legge questa riga per confrontare versioni
+var APP_VERSION='9.159'; // Auto-update: il wrapper .exe legge questa riga per confrontare versioni
 // Changelog breve mostrato IN-APP (banner a comparsa quando la versione cambia rispetto
 // all'ultima vista su questo PC — vedi _showChangelogBanner più sotto). Si aggiorna da solo
 // col resto di app.html, nessun rebuild/reinstall del wrapper .exe necessario.
 // Aggiungere UNA riga in cima ad ogni bump di APP_VERSION; tenere solo le ultime ~8 per restare corti.
 var APP_CHANGELOG=[
+  "9.159: Import risultati seasonal — con più fogli sceglie quello aggregato (una riga per negozio) prima del dettaglio con negozi ripetuti: il file Accuracy mid-season («Database» eventi + «Ranking» per negozio) ora legge «Ranking» invece di un evento a caso per negozio",
   "9.158: Mid-Season — i Dept Store restano esclusi in automatico anche se sono nell'anagrafica caricata (caricata prima del cambio periodo o con flag Dept assegnato dopo): fuori da tabella, export Excel, lettere/PDF e tracciato paghe; la tabella indica quanti ne sono stati esclusi. A fine stagione nulla cambia",
   "9.157: Invio mail — nelle schermate di verifica prima dell'invio (dipendenti e ZIP Field Coach) cartella, email e nomi dei file stanno su una riga sola, senza andare a capo; finestra più larga",
   "9.156: Invio ZIP ai Field Coach — se gli ZIP sono già su disco (sessione precedente) e uno è diviso in più parti («_part1of3»), l'app ora chiede la cartella PRIMA della verifica, riconosce le parti presenti e invia una mail per ogni parte (prima cercava il nome senza «_partNofM» e dava «PDF non trovato»). Segnala FC senza ZIP, parti incomplete e versioni doppie in cartella",
@@ -10490,7 +10491,14 @@ function loadResultsExcel(file){
             var hdr=r.map(function(c){return String(c==null?"":c).toLowerCase().trim();});
             if(hdr.some(function(h){return h&&(h.indexOf("store")>=0||h.indexOf("store id")>=0||h.indexOf("store_id")>=0)})){
               var nCols=hdr.filter(function(h){return h;}).length;
-              var score=(snS.toLowerCase().indexOf("semestral")>=0?0:1)+(nCols/1000); // preferisci nome "semestrale", poi meno colonne
+              // Fogli "di dettaglio" (più righe per lo stesso negozio: eventi inventariali, ecc.) dopo quelli
+              // aggregati (una riga per negozio, es. il foglio "Ranking" del file Accuracy mid-season, dove
+              // "Database" ha meno colonne ma 4000 righe di eventi e un negozio compare più volte).
+              var sidC=hdr.indexOf("store id");if(sidC<0)sidC=hdr.indexOf("store_id");if(sidC<0)sidC=hdr.findIndex(function(h){return h&&h.indexOf("store")>=0;});
+              var seenS={},totS=0,uniS=0;
+              for(var rj=i+1;rj<jsonS.length;rj++){var rr=jsonS[rj];if(!rr||rr[sidC]==null||rr[sidC]==="")continue;totS++;var ks=String(rr[sidC]);if(!seenS[ks]){seenS[ks]=1;uniS++;}}
+              var dupPen=(totS>0&&uniS/totS<0.9)?2:0;
+              var score=(snS.toLowerCase().indexOf("semestral")>=0?0:1)+dupPen+(nCols/1000); // preferisci nome "semestrale", poi aggregato (negozi unici), poi meno colonne
               if(bestScore===null||score<bestScore){bestScore=score;json0=jsonS;hdrRow=i;headers=hdr;}
               break;
             }

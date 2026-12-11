@@ -1698,7 +1698,14 @@ function loadResultsExcel(file){
             var hdr=r.map(function(c){return String(c==null?"":c).toLowerCase().trim();});
             if(hdr.some(function(h){return h&&(h.indexOf("store")>=0||h.indexOf("store id")>=0||h.indexOf("store_id")>=0)})){
               var nCols=hdr.filter(function(h){return h;}).length;
-              var score=(snS.toLowerCase().indexOf("semestral")>=0?0:1)+(nCols/1000); // preferisci nome "semestrale", poi meno colonne
+              // Fogli "di dettaglio" (più righe per lo stesso negozio: eventi inventariali, ecc.) dopo quelli
+              // aggregati (una riga per negozio, es. il foglio "Ranking" del file Accuracy mid-season, dove
+              // "Database" ha meno colonne ma 4000 righe di eventi e un negozio compare più volte).
+              var sidC=hdr.indexOf("store id");if(sidC<0)sidC=hdr.indexOf("store_id");if(sidC<0)sidC=hdr.findIndex(function(h){return h&&h.indexOf("store")>=0;});
+              var seenS={},totS=0,uniS=0;
+              for(var rj=i+1;rj<jsonS.length;rj++){var rr=jsonS[rj];if(!rr||rr[sidC]==null||rr[sidC]==="")continue;totS++;var ks=String(rr[sidC]);if(!seenS[ks]){seenS[ks]=1;uniS++;}}
+              var dupPen=(totS>0&&uniS/totS<0.9)?2:0;
+              var score=(snS.toLowerCase().indexOf("semestral")>=0?0:1)+dupPen+(nCols/1000); // preferisci nome "semestrale", poi aggregato (negozi unici), poi meno colonne
               if(bestScore===null||score<bestScore){bestScore=score;json0=jsonS;hdrRow=i;headers=hdr;}
               break;
             }
