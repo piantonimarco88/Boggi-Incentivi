@@ -261,7 +261,7 @@ function _empShowPreflight(folder,targets,noEmail,res,usaOnly){
     return '<div style="display:flex;align-items:flex-start;gap:10px;padding:8px 0;border-top:1px solid #3d3a36;font-size:12px;text-align:left">'+
       '<span style="color:'+color+';width:16px;text-align:center;flex-shrink:0">'+icon+'</span>'+
       '<span style="color:#8a8680;flex:0 0 100px">'+label+'</span>'+
-      '<span style="color:#e0dbd4;flex:1;word-break:break-all">'+value+'</span></div>';
+      '<span style="color:#e0dbd4;flex:1;min-width:0;white-space:nowrap;overflow-x:auto">'+value+'</span></div>';
   }
   var h='';
   h+='<div style="font-size:20px;font-weight:800;color:#fff;margin-bottom:2px">'+(usaOnly?'Invia mail ai dipendenti USA':'Invia mail ai dipendenti (escluso USA)')+'</div>';
@@ -277,14 +277,14 @@ function _empShowPreflight(folder,targets,noEmail,res,usaOnly){
   h+=_sendListTable(['Dipendente','Email','PDF'],targets.map(function(e){
     var fn=getEmpPdfFilename(e),miss=!!missingSet[fn];
     return [(e.c||'')+' '+(e.n||''),e.mp,{html:(miss?'&#10005; ':'&#10003; ')+esc(fn)+(miss?' — mancante, non inviata':''),color:miss?'#cf5b5b':'#a09a92'}];
-  }).concat(noEmail.map(function(e){return [(e.c||'')+' '+(e.n||''),{html:'&#9888; senza email — saltato',color:'#e8b34b'},''];})));
+  }).concat(noEmail.map(function(e){return [(e.c||'')+' '+(e.n||''),{html:'&#9888; senza email — saltato',color:'#e8b34b'},''];})),true);
   h+='<div style="background:#1f1c19;border-radius:8px;padding:10px 12px;margin:12px 0;text-align:left">'+
      '<div style="font-size:10px;color:#6b6560;margin-bottom:4px">Anteprima corpo email</div>'+
      '<div style="font-size:11px;color:#a09a92;line-height:1.5">'+esc(_empBody(targets[0],false).substring(0,280)).replace(/\n/g,'<br>')+'</div></div>';
   h+='<div style="display:flex;gap:8px;justify-content:center;margin-top:6px">'+
      '<button id="empPfCancel" style="'+_EMP_BTN+'">Annulla</button>'+
      '<button id="empPfSend" style="'+_EMP_BTN_GOLD+(sendable.length===0?';opacity:.35;cursor:default':'')+'">&#128231; Confermo e invio '+sendable.length+' email</button></div>';
-  var ov=_empOverlay(h,540);
+  var ov=_empOverlay(h,1040,1200);
   var pre=[];
   noEmail.forEach(function(e){pre.push({e:e,ok:false,skipped:true,reason:'Email mancante',retryable:false});});
   skippedPdf.forEach(function(e){pre.push({e:e,ok:false,skipped:true,reason:'PDF non trovato',retryable:false});});
