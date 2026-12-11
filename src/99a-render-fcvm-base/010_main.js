@@ -146,7 +146,7 @@ function rCFcvm(){
       h+='</select></td>';
     }
     // Malattia (solo consuntivo)
-    if(!isP)h+='<td style="text-align:center" onclick="event.stopPropagation()"><span class="ml-dot '+mlc+'"></span>'+ml+'</td>';
+    if(!isP)h+='<td style="text-align:center;white-space:nowrap" onclick="event.stopPropagation()">'+malCellHtml(emp,mlc,true)+'</td>';
     // Sospendi premio
     h+='<td style="text-align:center" onclick="event.stopPropagation()"><button class="tb '+(psOn?"x":"o")+'" data-fcvm-ps="'+esc(emp.m)+'" style="width:28px;height:16px" title="Sospendi premio" onclick="event.stopPropagation()"><span class="tk" style="width:10px;height:10px;top:3px"></span></button></td>';
     h+='<td style="text-align:center;padding:1px" onclick="event.stopPropagation()">'+pdfRowBtn(emp,psOn)+'</td>';

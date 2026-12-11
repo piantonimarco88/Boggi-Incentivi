@@ -1595,12 +1595,13 @@ function paramsMigrate(p){
 initTC();
 var SICK_50=1,SICK_0=2;
 // Month/Year config (1-12)
-var APP_VERSION='9.159'; // Auto-update: il wrapper .exe legge questa riga per confrontare versioni
+var APP_VERSION='9.160'; // Auto-update: il wrapper .exe legge questa riga per confrontare versioni
 // Changelog breve mostrato IN-APP (banner a comparsa quando la versione cambia rispetto
 // all'ultima vista su questo PC — vedi _showChangelogBanner più sotto). Si aggiorna da solo
 // col resto di app.html, nessun rebuild/reinstall del wrapper .exe necessario.
 // Aggiungere UNA riga in cima ad ogni bump di APP_VERSION; tenere solo le ultime ~8 per restare corti.
 var APP_CHANGELOG=[
+  "9.160: Calcolo premi (e FC+VM) — matita nella colonna Mal. per modificare a mano i giorni di malattia (solo numeri interi): effetto immediato su premi, lettere, export e distribuzione",
   "9.159: Import risultati seasonal — con più fogli sceglie quello aggregato (una riga per negozio) prima del dettaglio con negozi ripetuti: il file Accuracy mid-season («Database» eventi + «Ranking» per negozio) ora legge «Ranking» invece di un evento a caso per negozio",
   "9.158: Mid-Season — i Dept Store restano esclusi in automatico anche se sono nell'anagrafica caricata (caricata prima del cambio periodo o con flag Dept assegnato dopo): fuori da tabella, export Excel, lettere/PDF e tracciato paghe; la tabella indica quanti ne sono stati esclusi. A fine stagione nulla cambia",
   "9.157: Invio mail — nelle schermate di verifica prima dell'invio (dipendenti e ZIP Field Coach) cartella, email e nomi dei file stanno su una riga sola, senza andare a capo; finestra più larga",
@@ -2716,6 +2717,47 @@ function changeEmployeeStore(matr,newSi){
   rebuildFilters();autoSave();rC();rSources();
 }
 
+// ── Modifica manuale giorni di malattia (tab Calcolo Premi, colonna Mal.) ────
+// Scrive direttamente e.ml (lo stesso campo dell'import malattie): calcoli, lettere, export,
+// distribuzione e monitor lo leggono tutti da lì, quindi l'effetto è immediato ovunque.
+// Vale per il Calcolo Premi mensile (E) e per la tab FC+VM (FC_EMP).
+var _malEditMatr=null;
+function startEditMal(matr){_malEditMatr=matr;rC();setTimeout(function(){var i=document.getElementById("malEditInp");if(i){i.focus();i.select();}},0);}
+function cancelEditMal(){_malEditMatr=null;rC();}
+function _malFindEmp(matr){
+  var isF=(typeof PRIZE_MODE!=="undefined"&&PRIZE_MODE==="fcvm");
+  if(isF){return (typeof FC_EMP!=="undefined"&&FC_EMP[matr])?FC_EMP[matr]:null;}
+  for(var i=0;i<E.length;i++){if(E[i].m===matr)return E[i];}
+  return null;
+}
+function commitEditMal(matr,raw){
+  var emp=_malFindEmp(matr);
+  _malEditMatr=null;
+  if(!emp){rC();return;}
+  var n=parseInt(String(raw).replace(",","."),10);
+  if(isNaN(n)||n<0)n=0;
+  emp.ml=n; // solo intero
+  try{if(typeof markDirty==="function")markDirty();}catch(e0){}
+  try{autoSave();}catch(e1){}
+  var sw=document.querySelector(".scroll-wrap"),st=sw?sw.scrollTop:0;
+  rC();
+  try{rL();}catch(e2){}
+  try{if(typeof rSources==="function")rSources();}catch(e3){}
+  var sw2=document.querySelector(".scroll-wrap");if(sw2)sw2.scrollTop=st;
+}
+// Cella «Mal.»: valore + matita, oppure input numerico intero in modifica
+function malCellHtml(emp,mlc,showDot){
+  var ml=emp.ml||0,m=esc(emp.m);
+  if(_malEditMatr===emp.m){
+    return '<input id="malEditInp" type="number" min="0" step="1" value="'+ml+'" onclick="event.stopPropagation()" '
+      +'onkeydown="event.stopPropagation();if(event.key===\'Enter\'){this._done=1;commitEditMal(\''+m+'\',this.value)}else if(event.key===\'Escape\'){this._done=1;cancelEditMal()}" '
+      +'onblur="if(!this._done){this._done=1;commitEditMal(\''+m+'\',this.value)}" '
+      +'style="width:46px;font-size:11px;padding:2px 3px;border:1px solid #c9a96e;border-radius:3px;font-family:inherit;text-align:center">';
+  }
+  return (showDot?'<span class="ml-dot '+mlc+'"></span>':'')+ml
+    +'<button onclick="event.stopPropagation();startEditMal(\''+m+'\')" style="background:none;border:none;color:#a09a92;cursor:pointer;font-size:10px;margin-left:4px;padding:0" title="Modifica giorni di malattia">&#9998;</button>';
+}
+
 // Store flags: modifiers applied to all employees in a store
 var STORE_FLAGS={}; // {storeId: {dept:bool, noSas:bool, noDig:bool, digType:"classic"|"mobility"}}
 initStoreFlags(); // seed from DEPT list
@@ -3150,7 +3192,7 @@ function rC(){
       _negCell=(uUp?esc(e.s).toUpperCase():esc(e.s))+'<button onclick="event.stopPropagation();startEditStore(\''+esc(e.m)+'\')" style="background:none;border:none;color:#a09a92;cursor:pointer;font-size:10px;margin-left:4px;padding:0" title="Cambia negozio">&#9998;</button>';
     }
     h+='<tr class="ck" data-m="'+esc(e.m)+'"><td class="mn">'+esc(e.m)+"</td><td>"+(uUp?esc(e.c).toUpperCase():esc(e.c))+"</td><td>"+(uUp?esc(e.n).toUpperCase():esc(e.n))+'</td><td style="font-size:10px;color:#8a8680;white-space:nowrap">'+_negCell+'</td><td><span class="bg '+(sf.dept?"bg-d":"bg-n")+'" title="'+esc(e.j)+'">'+esc(e.f||e.j)+"</span></td>"+occCell(e);
-    h+='<td style="font-size:9px;color:#a09a92">'+cu+'</td><td style="text-align:center"><span class="ml-dot '+mlc+'"></span>'+ml+"</td>";
+    h+='<td style="font-size:9px;color:#a09a92">'+cu+'</td><td style="text-align:center;white-space:nowrap" onclick="event.stopPropagation()">'+malCellHtml(e,mlc,true)+"</td>";
     var ridotto=!psOn&&t>0&&isRidotto(e)&&isOn(e.j,"rb");
     h+='<td style="text-align:center;font-size:13px" title="'+(ridotto?"Premio BDG ridotto ("+Math.round(PARAMS.bdg60mult*100)+"%)":"—")+'">'+(ridotto?'<span style="color:#c9a96e">&#11044;</span>':'—')+"</td>";
     if(MODE==="consuntivo"&&typeof demoltActive==="function"&&demoltActive()){
@@ -13695,7 +13737,7 @@ function rCFcvm(){
       h+='</select></td>';
     }
     // Malattia (solo consuntivo)
-    if(!isP)h+='<td style="text-align:center" onclick="event.stopPropagation()"><span class="ml-dot '+mlc+'"></span>'+ml+'</td>';
+    if(!isP)h+='<td style="text-align:center;white-space:nowrap" onclick="event.stopPropagation()">'+malCellHtml(emp,mlc,true)+'</td>';
     // Sospendi premio
     h+='<td style="text-align:center" onclick="event.stopPropagation()"><button class="tb '+(psOn?"x":"o")+'" data-fcvm-ps="'+esc(emp.m)+'" style="width:28px;height:16px" title="Sospendi premio" onclick="event.stopPropagation()"><span class="tk" style="width:10px;height:10px;top:3px"></span></button></td>';
     h+='<td style="text-align:center;padding:1px" onclick="event.stopPropagation()">'+pdfRowBtn(emp,psOn)+'</td>';
