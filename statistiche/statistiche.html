@@ -4191,7 +4191,7 @@ function yoyDipAgg(rows){
     const a=map[key];
     a.massimale+=r.massimale; a.erogato+=er; a.rml+=(r.rml_period||0);
     COMP.forEach(c=>a[c.k]+=(r[c.k]||0));
-    a.store=r.store||a.store; a.job=r.job||a.job; a._nazione=r._nazione||a._nazione;
+    a.store=(r._rk?a.store:r.store)||a.store; a.job=r.job||a.job; a._nazione=r._nazione||a._nazione;
   });
   return Object.values(map).map(a=>{
     a.pct=a.massimale>0?+(a.erogato/a.massimale*100).toFixed(1):0;
@@ -5242,7 +5242,7 @@ function alertCompute(){
     CK_ALL.forEach(k=>a[k]+=(r[k]||0));
     a.malattie+=(r.malattie||0);
     if(r._coef){a.coefLoss+=r._coef.loss||0;if(r._coef.pct!=null)a.coefPct=a.coefPct==null?r._coef.pct:Math.min(a.coefPct,r._coef.pct);}
-    a.store=r.store||a.store; a.job=r.job||a.job; a._nazione=r._nazione||a._nazione;
+    a.store=(r._rk?a.store:r.store)||a.store; a.job=r.job||a.job; a._nazione=r._nazione||a._nazione;
   });
   const emps=Object.values(map).map(a=>{
     a.rml=a._rmlM||a._rmlS; // base coerente per l'incidenza (no doppio conteggio sem.)
@@ -6332,7 +6332,7 @@ function cmpAggByEmp(rows){
     const vm=rmlMonth(r); if(vm>0){a._rmlMeseSum+=vm;a._rmlMeseN++;}
     const mk=r.monthKey||0; if(mk)a.months.add(mk);
     COMP.forEach(c=>a[c.k]+=(r[c.k]||0));
-    a.store=r.store||a.store; a.job=r.job||a.job;
+    a.store=(r._rk?a.store:r.store)||a.store; a.job=r.job||a.job;
   });
   return Object.values(map).map(a=>{
     a.rmlBase=a._rmlM||a._rmlS;

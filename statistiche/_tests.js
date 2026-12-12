@@ -1519,10 +1519,10 @@ T('secondi negozi: dedupData non scambia la riga del secondo negozio per un dopp
     sb.allData=r.concat(r.map(x=>Object.assign({},x))); sb.dedupData();const n2=sb.allData.length;
     return n1===2&&n2===2?true:'n1='+n1+' n2='+n2;
   }finally{sb.allData=keep;}});
-T('secondi negozi: aggregato per persona = una persona, premio somma dei due negozi', ()=>{
+T('secondi negozi: aggregato per persona = una persona, premio somma dei due negozi, negozio = quello principale', ()=>{
   const r=sb.parseRows([_secRow('6000001','6000001','','1103 CRANS',400),_secRow('6000001_2','6000001','SOLO BDG','1104 GENEVA',300)],'Incentivi_consuntivo_12_2026.xlsx',null);
   const a=sb.cmpAggByEmp(r);
-  return a.length===1&&Math.round(a[0].erogato)===700?true:JSON.stringify(a.map(x=>[x.matricola,x.erogato]));});
+  return a.length===1&&Math.round(a[0].erogato)===700&&a[0].store==='1103 CRANS'?true:JSON.stringify(a.map(x=>[x.key,x.erogato,x.store]));});
 T('secondi negozi: snapshot — le righe della stessa persona si sommano, snapshot senza campi nuovi invariati', ()=>{
   const snap=(emps)=>({mode:'consuntivo',schema_version:1,prize_mode:'mensile',region:'international',period:{month:12,year:2026},employees:emps});
   const e=(m,s,tl,extra)=>Object.assign({m,c:'ROSSI',n:'ANNA',j:'SM',s,cu:'EUR',ex:1,tl,tl_eur:tl,ps:false},extra||{});
