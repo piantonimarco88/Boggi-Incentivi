@@ -54,6 +54,7 @@ function rC(){
     }else{
       _negCell=(uUp?esc(e.s).toUpperCase():esc(e.s))+'<button onclick="event.stopPropagation();startEditStore(\''+esc(e.m)+'\')" style="background:none;border:none;color:#a09a92;cursor:pointer;font-size:10px;margin-left:4px;padding:0" title="Cambia negozio">&#9998;</button>';
     }
+    if(e.sec)_negCell+=' <span class="bg" style="background:'+(e.sb?'#a07d2c':'#2d7a3a')+';color:#fff;font-size:8px" title="'+(e.sb?'Secondo negozio SM (file HR): solo premio BDG del negozio':'Secondo negozio SM (file HR): negozio indipendente, logiche classiche')+'">'+(e.sb?'SOLO BDG':'2° NEG.')+'</span>';
     h+='<tr class="ck" data-m="'+esc(e.m)+'"><td class="mn">'+esc(e.m)+"</td><td>"+(uUp?esc(e.c).toUpperCase():esc(e.c))+"</td><td>"+(uUp?esc(e.n).toUpperCase():esc(e.n))+'</td><td style="font-size:10px;color:#8a8680;white-space:nowrap">'+_negCell+'</td><td><span class="bg '+(sf.dept?"bg-d":"bg-n")+'" title="'+esc(e.j)+'">'+esc(e.f||e.j)+"</span></td>"+occCell(e);
     h+='<td style="font-size:9px;color:#a09a92">'+cu+'</td><td style="text-align:center;white-space:nowrap" onclick="event.stopPropagation()">'+malCellHtml(e,mlc,true)+"</td>";
     var ridotto=!psOn&&t>0&&isRidotto(e)&&isOn(e.j,"rb");

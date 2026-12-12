@@ -167,7 +167,8 @@ function autoSave(){
     var inp=ev.target;
     if(bypass||!inp||inp.tagName!=="INPUT"||inp.type!=="file"||inp.webkitdirectory||inp.disabled)return;
     var exts=String(inp.accept||"").split(",").map(function(s){return s.trim().toLowerCase();}).filter(function(s){return /^\.[a-z0-9]+$/.test(s);});
-    var opts={id:"boggi-carica-file",startIn:"desktop",multiple:!!inp.multiple,excludeAcceptAllOption:false};
+    // data-picker-id: un bottone puo' avere una propria cartella ricordata (es. il file condiviso HR dei secondi negozi SM)
+    var opts={id:(inp.getAttribute&&inp.getAttribute("data-picker-id"))||"boggi-carica-file",startIn:"desktop",multiple:!!inp.multiple,excludeAcceptAllOption:false};
     if(exts.length)opts.types=[{description:"File supportati",accept:{"application/octet-stream":exts}}];
     ev.preventDefault();
     window.showOpenFilePicker(opts).then(function(handles){

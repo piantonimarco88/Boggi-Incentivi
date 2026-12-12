@@ -177,7 +177,8 @@ function wdDetect(hdr){
   var W={id:col("employee id"),first:col("first name"),last:col("last name"),title:col("primary job title"),company:col("company"),cc:ccCol>=0?ccCol:ccIdCol,ccName:ccCol>=0?-1:ccNameCol,
     sal:col("prorated monthly salary"),salCur:col("currency",0),salFreq:col("frequency",0),
     hire:col("hire date"),term:col("termination date - all"),mail:col("emails"),
-    fte:col("fte"),ttype:col("time type"),cf:col("codice fiscale")}; // occupazione e codice fiscale (Italia): facoltative (se mancano la % non si importa, nessun errore)
+    fte:col("fte"),ttype:col("time type"),cf:col("codice fiscale"),
+    tipo:col("tipo assegnazione premio")}; // occupazione e codice fiscale (Italia): facoltative (se mancano la % non si importa, nessun errore). "tipo": solo file HR dei secondi negozi SM
   // BDG: export di ottobre 2026 = colonne dedicate "Budget Amount / Budget Currency / Budget Frequency";
   // export di preventivo = piano "Compensation Plan"=Budget Amount con "Amount" e secondo "Frequency".
   if(col("budget amount")>=0){
@@ -185,7 +186,7 @@ function wdDetect(hdr){
   }else{
     W.plan=col("compensation plan");W.amt=col("amount");W.amtCur=-1;W.amtFreq=col("frequency",1);
   }
-  var missing=[];for(var k in W){if(W[k]<0&&k!=="plan"&&k!=="amtCur"&&k!=="fte"&&k!=="ttype"&&k!=="ccName"&&k!=="cf")missing.push(k);}
+  var missing=[];for(var k in W){if(W[k]<0&&k!=="plan"&&k!=="amtCur"&&k!=="fte"&&k!=="ttype"&&k!=="ccName"&&k!=="cf"&&k!=="tipo")missing.push(k);}
   if(W.plan<0&&col("budget amount")<0)missing.push("plan");
   return{W:W,missing:missing};
 }
@@ -205,6 +206,16 @@ function wdParseAnagrafica(json,hdrRow,W,o){
     var job=WD_JOBS[title];
     if(!job){ko("Ruolo '"+title+"' escluso (FC, VM, HR e ruoli non di negozio non si importano)");continue}
     if(PRIZE_MODE==="seasonal"&&job!=="SM"&&job!=="VSM"){ko("Seasonal: ruolo '"+title+"' escluso (solo SM/VSM)");continue}
+
+    // File HR dei secondi negozi SM (o.secondo): modalita' premio dall'ultima colonna. SOLO BDG = sb 1 (solo premio BDG del negozio,
+    // senza le altre voci); NEGOZIO INDIPENDENTE = sb 0 (negozio a se' stante, logiche classiche). Senza valore valido la riga non si importa.
+    var sb=0;
+    if(o.secondo){
+      var tp=wdNorm(W.tipo>=0?row[W.tipo]:"");
+      if(/BDG/.test(tp))sb=1;
+      else if(/INDIP/.test(tp))sb=0;
+      else{ko("Tipo Assegnazione Premio "+(tp?"'"+tp+"' non valido":"mancante")+" (scegliere SOLO BDG oppure NEGOZIO INDIPENDENTE) — riga non importata");continue}
+    }
 
     // Cost Center = "<id negozio> <descrizione>"
     var ccRaw=(String(row[W.cc]==null?"":row[W.cc]).trim()+" "+(W.ccName>=0?String(row[W.ccName]==null?"":row[W.ccName]).trim():"")).trim();
@@ -243,6 +254,8 @@ function wdParseAnagrafica(json,hdrRow,W,o){
     var cuInfo=ENTE_CU[String(ente)]||{cu:"EUR",ex:1};
     var fileCu=wdNorm(row[W.salCur]);
     if(fileCu&&fileCu!==cuInfo.cu){ko("Valuta stipendio "+fileCu+" diversa da quella dell'ente "+ente+" ("+cuInfo.cu+")");continue}
+    // I negozi USA hanno un calcolo a parte (commissioni): non gestibili con i secondi negozi
+    if(o.secondo&&(cuInfo.cu==="USD"||USA_STORES.indexOf(cdc)>=0)){ko("Negozio USA ("+cdc+"): non gestito dal file dei secondi negozi");continue}
 
     // Stipendio e BDG. Estero: senza uno dei due non si importa. Italia (come Zucchetti): escluso solo se mancano entrambi.
     var sal=parseNum(row[W.sal]);
@@ -250,7 +263,7 @@ function wdParseAnagrafica(json,hdrRow,W,o){
     if(o.italia){
       if(!(sal>0)&&!(bdg>0)){ko("BDG lordo e stipendio entrambi vuoti — escluso dal piano incentivi");continue}
     }else{
-      if(!(sal>0)){ko("Stipendio mancante — escluso dal piano incentivi");continue}
+      if(!(sal>0)&&!sb){ko("Stipendio mancante — escluso dal piano incentivi");continue} // SOLO BDG: serve solo il BDG, lo stipendio non entra nel calcolo
       if(!(bdg>0)){ko("BDG mancante — escluso dal piano incentivi");continue}
     }
     if(bdg>0&&((W.plan>=0&&wdNorm(row[W.plan])!=="BUDGET AMOUNT")||wdNorm(row[W.amtFreq])!=="MONTHLY")){ko("BDG non valido (piano '"+(W.plan>=0?row[W.plan]:"Budget Amount")+"', frequenza '"+row[W.amtFreq]+"': atteso Budget Amount mensile)");continue}
@@ -282,6 +295,7 @@ function wdParseAnagrafica(json,hdrRow,W,o){
       mf:fc?fc.toLowerCase().replace(/ /g,'.')+'@boggi.com':''
     };
     if(o.italia){emp.cf=W.cf>=0?sanitizeCF(row[W.cf]):"";emp.ibFromAY=false;}
+    if(o.secondo){emp.sec=1;emp.sb=sb;} // riga del file HR dei secondi negozi (sb=1: solo premio BDG)
     var oc=occFromWorkday(W.fte>=0?row[W.fte]:null,W.ttype>=0?row[W.ttype]:null);
     if(oc)emp.po=oc.po;
     imported.push(emp);
@@ -301,6 +315,22 @@ function matrItResolve(raw){
   var hit=null,cnt=0;
   for(i=0;i<n;i++){var k=String(E[i].m).replace(/[^0-9]/g,"").replace(/^0+/,"");if(k===d){hit=String(E[i].m);cnt++;}}
   return cnt===1?hit:s;
+}
+
+// Data da vari formati (Date, aaaa-mm-gg, gg/mm/aaaa). Usata dall'import anagrafica e dall'import dei secondi negozi SM.
+function anagParseDate(val){
+  if(!val)return null;
+  if(val instanceof Date)return val;
+  var s=String(val).trim();
+  s=s.replace(/\s*tbc\s*/gi,"").replace(/\?+/g,"").replace(/…+/g,"").replace(/\.{3,}/g,"").trim();
+  if(!s)return null;
+  var m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if(m)return new Date(parseInt(m[1]),parseInt(m[2])-1,parseInt(m[3]));
+  m=s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+  if(m)return new Date(parseInt(m[3]),parseInt(m[2])-1,parseInt(m[1]));
+  m=s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+  if(m&&parseInt(m[1])>12)return new Date(parseInt(m[3]),parseInt(m[2])-1,parseInt(m[1]));
+  return null;
 }
 
 // === LOAD ANAGRAFICA FROM EXCEL ===
@@ -351,20 +381,7 @@ function loadAnagraficaExcel(file){
       var cutoffStr=cutoffDate.toISOString().slice(0,10);
 
       // Parse date from various formats
-      function parseHireDate(val){
-        if(!val)return null;
-        if(val instanceof Date)return val;
-        var s=String(val).trim();
-        s=s.replace(/\s*tbc\s*/gi,"").replace(/\?+/g,"").replace(/…+/g,"").replace(/\.{3,}/g,"").trim();
-        if(!s)return null;
-        var m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
-        if(m)return new Date(parseInt(m[1]),parseInt(m[2])-1,parseInt(m[3]));
-        m=s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
-        if(m)return new Date(parseInt(m[3]),parseInt(m[2])-1,parseInt(m[1]));
-        m=s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
-        if(m&&parseInt(m[1])>12)return new Date(parseInt(m[3]),parseInt(m[2])-1,parseInt(m[1]));
-        return null;
-      }
+      function parseHireDate(val){return anagParseDate(val);}
 
       // === ITALIA / WORKDAY (export HR "Worker Job Details", societa' BBB SPA) ===
       // Rilevato per nome colonna prima del ramo Zucchetti (che usa indici fissi).
@@ -909,6 +926,8 @@ function applyImportedAnagrafica(){
   var oldLen=E.length;
   // Dipendenti inseriti a mano: vengono rimessi dopo l'import (se la matricola non e' nel file)
   var manualEmps=E.filter(function(e){return e.man});
+  // Secondi negozi SM da file HR (e.sec): restano anche dopo un nuovo import dell'anagrafica principale
+  var secEmps=E.filter(function(e){return e.sec});
   // Replace E array
   E.length=0;
   window._pendingImport.forEach(function(emp){E.push(emp)});
@@ -967,10 +986,12 @@ function applyImportedAnagrafica(){
   });
   window._pendingDuplicates=null;
   var manCount=manEmpReapplyE(manualEmps);
+  var secCount=secEmps.length?manEmpReapplyE(secEmps):0;
+  if(secCount)secSyncMl();
   // Rebuild all tabs
   updateHeaderCount();
   rC();rSources();rDist();rAgg();rT();autoSave();
-  alert(importDone("anagrafica","Anagrafica",(window._pendingFile||""),"Anagrafica aggiornata: "+E.length+" dipendenti"+(dup2Count>0?" (di cui "+dup2Count+" secondo-negozio)":"")+(manCount>0?" (di cui "+manCount+" inseriti manualmente mantenuti)":"")+" (precedenti: "+oldLen+").\n\nTarget, consuntivo e KPI azzerati. Ricarica i dati per "+getMonthYearLabel()+"."));
+  alert(importDone("anagrafica","Anagrafica",(window._pendingFile||""),"Anagrafica aggiornata: "+E.length+" dipendenti"+(dup2Count>0?" (di cui "+dup2Count+" secondo-negozio)":"")+(manCount>0?" (di cui "+manCount+" inseriti manualmente mantenuti)":"")+(secCount>0?" (di cui "+secCount+" secondi negozi SM da file HR mantenuti)":"")+" (precedenti: "+oldLen+").\n\nTarget, consuntivo e KPI azzerati. Ricarica i dati per "+getMonthYearLabel()+"."));
 }
 
 // ── IMPORT MAPPING FC PER MODALITÀ MENSILE INTERNAZIONALE ───────────────────
@@ -2075,6 +2096,7 @@ function loadResultsExcel(file){
           for(var j=0;j<E.length;j++){if(E[j].m===matr){E[j].ml=days;found=true;break}}
           if(found)matched++;else notFound++;imported++;
         }
+        if(typeof secSyncMl==="function")secSyncMl(); // secondi negozi SM: stessi giorni della riga principale
         report="Malattie: "+imported+" righe, "+matched+" abbinate, "+notFound+" non trovate.";
       }
 

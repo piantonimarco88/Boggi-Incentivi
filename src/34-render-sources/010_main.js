@@ -19,6 +19,7 @@ function rSources(){try{
   sh+=manEmpButtonHtml();
   if(REGION==="international"&&PRIZE_MODE==="mensile")sh+='<label class="exp-btn btn-amber" style="cursor:pointer;display:inline-flex;align-items:center;gap:4px">&#127482;&#127480; Carica Anagrafica USA Excel<input type="file" accept=".xlsx,.xlsm,.xls" id="loadAnagraficaUSA" style="display:none"></label>';
   if(REGION==="international"&&(PRIZE_MODE==="mensile"||PRIZE_MODE==="seasonal"))sh+='<label class="exp-btn btn-blue" style="cursor:pointer;display:inline-flex;align-items:center;gap:4px" title="Stessa anagrafica FC+VM — estrae solo il mapping Store→FC per popolare le email FC dei dipendenti">&#128101; Mapping FC (xlsx)<input type="file" accept=".xlsx,.xlsm,.xls" id="loadFcMapping" style="display:none"></label>';
+  if(typeof secondiActive==="function"&&secondiActive())sh+='<label class="exp-btn btn-blue" style="cursor:pointer;display:inline-flex;align-items:center;gap:4px" title="Facoltativo. File condiviso di HR con i secondi/terzi negozi degli SM che Workday non mostra (M:\\Boggi\\Dashboard\\16_HR\\Secondi_Negozi_SM.xlsx). Ogni riga \u00e8 SOLO BDG (solo premio BDG del negozio) oppure NEGOZIO INDIPENDENTE (logiche classiche). Si aggiunge all\'anagrafica senza sostituirla">&#128101; Anagrafica doppi/tripli SM<input type="file" accept=".xlsx,.xlsm,.xls" id="loadAnagSecondi" data-picker-id="boggi-hr-secondi" style="display:none"></label>';
   sh+='<label class="exp-btn primary" style="cursor:pointer;display:inline-flex;align-items:center;gap:4px">&#128194; Carica Excel Target<input type="file" accept=".xlsx,.xlsm,.xls,.csv" id="loadTarget" style="display:none"></label>';
   sh+='<label class="exp-btn btn-purple" style="cursor:pointer;display:inline-flex;align-items:center;gap:4px">&#128202; Carica Excel Results<input type="file" accept=".xlsx,.xlsm,.xls,.csv" id="loadCons" style="display:none"></label>';
   // SAS (seasonal consuntivo): due caricamenti distinti, nella stessa riga degli altri bottoni
@@ -62,6 +63,7 @@ function rSources(){try{
     sh+='</div>';
   }
   sh+=manEmpListHtml();
+  if(typeof secondiListHtml==="function")sh+=secondiListHtml();
   sh+='<div id="scanResults"></div></div>';
 
   // Shared checks used in both seasonal and mensile blocks
@@ -184,6 +186,11 @@ function rSources(){try{
     if(!isIT){
       var hasUSAAnag=E.some(function(e){return e.cu==="USD"&&D.usa&&D.usa[e.m]&&(D.usa[e.m].cm||0)>0});
       checks.push({l:"\ud83c\uddfa\ud83c\uddf8 Anagrafica USA",ok:hasUSAAnag,v:hasUSAAnag?(E.filter(function(e){return e.cu==="USD";}).length+" dip. USA"):"Da caricare"});
+    }
+    // Secondi negozi SM (file HR 16_HR): facoltativo
+    if(typeof secondiActive==="function"&&secondiActive()){
+      var _nSec=E.filter(function(e){return e.sec}).length;
+      checks.push({l:"👥 Secondi negozi SM (opt.)",ok:true,v:_nSec?_nSec+" righe":"Opzionale"});
     }
     // Visual In Store: sempre visibile P+C; obbligatorio solo per internazionale
     var hasVL=Object.keys(VL).length>0;
@@ -323,6 +330,8 @@ function rSources(){try{
   // Bind file loaders
   var loadAnag=document.getElementById("loadAnagrafica");
   if(loadAnag)loadAnag.onchange=function(){if(this.files[0]){var f=this.files[0];this.value="";loadAnagraficaExcel(f)}};
+  var loadAnagSec=document.getElementById("loadAnagSecondi");
+  if(loadAnagSec)loadAnagSec.onchange=function(){if(this.files[0]){var f=this.files[0];this.value="";loadAnagSecondi(f)}};
   var loadAnagUSA=document.getElementById("loadAnagraficaUSA");
   if(loadAnagUSA)loadAnagUSA.onchange=function(){if(this.files[0]){var f=this.files[0];this.value="";loadAnagraficaUSA(f)}};
   var loadFcMapping=document.getElementById("loadFcMapping");

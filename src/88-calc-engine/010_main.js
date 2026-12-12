@@ -211,6 +211,8 @@ function getVal(e,kpiKey){
 }
 function _getValRaw(e,kpiKey){
   if(isUSA(e.si,e))return 0; // USA employees use calcUSA(), not individual KPI
+  // Secondo negozio SM "SOLO BDG" (file HR 16_HR): solo il premio BDG del negozio assegnato, nessuna altra voce (Digital, SY, SAS, DCC, Articoli, Visual, QTY...)
+  if(e.sb&&kpiKey!=="rb")return 0;
   if((kpiKey==="rd"||kpiKey==="rs"||kpiKey==="rp")&&subNewActive())return 0; // premi a se' ritirati da gen. 2027
   var sid=String(e.si),tg=D.t[sid]||{},cn=D.c[sid]||{},v=D.v[e.m]||{},dp=isD(e.si);
   if(MODE==="preventivo"){var _rl=e.rl||e.ib||0;switch(kpiKey){
@@ -314,7 +316,7 @@ function premioSteps(e){
 // tracciato pagamenti (prima ricopiata in 7 punti). In consuntivo, con la spunta Workgame e il
 // BDG attivo per il ruolo: % workgame del BDG nominale, al centesimo, fuori da malattia e
 // Coefficiente Inventari. mode: per il Monitor che ricalcola snapshot di un altro periodo.
-function workgameOn(e,mode){return (mode||MODE)==="consuntivo"&&!!e&&e.ov_wg==="SI"&&isOn(e.j,"rb");}
+function workgameOn(e,mode){return (mode||MODE)==="consuntivo"&&!!e&&!e.sb&&e.ov_wg==="SI"&&isOn(e.j,"rb");}
 function workgameAmt(e,mode){return workgameOn(e,mode)?Math.round((e.ib||0)*(PARAMS.workgamePct||0)*100)/100:0;}
 function toEUR(val,e){return(val||0)*(e.ex||1)}
 function calcEUR(e){return toEUR(calcE(e),e)}
