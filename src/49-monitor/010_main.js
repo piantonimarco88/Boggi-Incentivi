@@ -74,7 +74,9 @@ function _buildMensileSnap(){
       rdc_eur:Math.round(rdc*ex*100)/100,rcs_eur:Math.round(rcs*ex*100)/100,
       pq_eur:Math.round(pq*ex*100)/100,
       sub_rid_eur:Math.round(subRid*ex*100)/100,
-      fcvm_actual_eur:0,seasonal_eur:0
+      fcvm_actual_eur:0,seasonal_eur:0,
+      // secondi negozi SM (file HR): ID Workday della persona e tipo; "" per le righe normali (snapshot vecchi: assenti)
+      matricola_base:secMatrBase(e),tipo_assegnazione:secTipoLabel(e)
     });
   });
   MODE=oldMode;
@@ -225,7 +227,7 @@ function exportMonitorExcel(){
     "MTM Incentive "+yr,"Sas Incentive "+yr,"Dcc Incentive "+yr,
     "Customer Incentive "+yr,"Top sales advisor Incentive "+yr,"Seasonal Incentive "+yr,"Subscription Matrix Reduction "+yr];
   var storeHdrs=baseHdrs.slice(0,3).concat(["Store ID","Store Name"]).concat(baseHdrs.slice(3));
-  var matHdrs=baseHdrs.slice(0,3).concat(["Store ID","Store Name","Matricola","Cognome","Nome","Job"]).concat(baseHdrs.slice(3));
+  var matHdrs=baseHdrs.slice(0,3).concat(["Store ID","Store Name","Matricola","Cognome","Nome","Job"]).concat(baseHdrs.slice(3)).concat(["Matricola base","Tipo assegnazione"]); // ultime due colonne: secondi negozi SM
 
   var enteMap={};
   allRows.forEach(function(r){
@@ -257,7 +259,7 @@ function exportMonitorExcel(){
     var ea=String(a.ente),eb=String(b.ente);if(ea!==eb)return ea.localeCompare(eb);
     var sa=String(a.store_id||""),sb=String(b.store_id||"");if(sa!==sb)return sa.localeCompare(sb);
     return String(a.matricola||"").localeCompare(String(b.matricola||""));
-  }).forEach(function(r){ws3data.push(_mBuildMatRow(r));});
+  }).forEach(function(r){ws3data.push(_mBuildMatRow(r).concat([r.matricola_base||r.matricola||"",r.tipo_assegnazione||""]));});
 
   var wb=XLSX.utils.book_new();
   var ws1=XLSX.utils.aoa_to_sheet(ws1data);

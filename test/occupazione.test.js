@@ -80,8 +80,9 @@ test("tab Calcolo premi ed export Excel: colonna occupazione (FT / PT con la %)"
   for (const fn of ["exportExcelConsuntivoIT", "exportExcel"]) {
     app.run(`${fn}();`);
     const rows = JSON.parse(app.run("JSON.stringify(__rows)"));
-    const h = rows[0], last = h.length - 1;
-    assert.strictEqual(h[last], "% OCCUPAZIONE", fn);
+    // la colonna si cerca per nome: in coda all'export generale ci sono anche MATRICOLA BASE / TIPO ASSEGNAZIONE (secondi negozi SM)
+    const h = rows[0], last = h.indexOf("% OCCUPAZIONE");
+    assert.ok(last >= 0, fn);
     const by = Object.fromEntries(rows.slice(1).map(x => [x[3], x[last]]));
     assert.deepStrictEqual(by, { 1: 100, 2: 60, 3: 84.21, 4: "" }, fn);
     assert.ok(rows.slice(1).every(x => x.length === h.length), fn + ": righe e intestazione allineate");

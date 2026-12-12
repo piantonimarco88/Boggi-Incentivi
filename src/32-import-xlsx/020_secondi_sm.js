@@ -8,6 +8,13 @@
 // manuale) e restano in anagrafica anche dopo un nuovo import dell'anagrafica Workday principale.
 function secondiActive(){return REGION==="international"&&PRIZE_MODE==="mensile";}
 function secBaseM(m){return String(m==null?"":m).replace(/_\d+$/,"");}
+// Colonne aggiunte agli export (Excel premi, CSV distribuzione, snapshot, Monitor) perche' chi li importa (statistiche.html, altri file)
+// riconosca le righe dei secondi negozi: MATRICOLA BASE = ID Workday della persona (uguale a MATRICOLA per le righe normali),
+// TIPO ASSEGNAZIONE = vuoto per le righe normali, "SOLO BDG" / "NEGOZIO INDIPENDENTE" per le righe del file HR.
+// Sempre in fondo alle colonne esistenti e con le stesse etichette del file HR: nulla si sposta per chi legge per posizione.
+var SEC_TIPO_BDG="SOLO BDG",SEC_TIPO_IND="NEGOZIO INDIPENDENTE";
+function secTipoLabel(e){return e&&e.sec?(e.sb?SEC_TIPO_BDG:SEC_TIPO_IND):"";}
+function secMatrBase(e){return e?String(e.mb||(e.m==null?"":e.m)):"";}
 
 // Assegna le matricole con suffisso: 1° negozio extra di un ID -> _2, 2° -> _3. Salta i suffissi gia' usati da righe non-sec.
 function secAssignM(list,emps){
@@ -73,6 +80,10 @@ function showSecondiReport(imported,errors,sheet,filename,cutoffStr){
   h+='<div style="background:'+(errors.length?"#fef6f0":"#f0faf2")+';border:1px solid '+(errors.length?"#f8d7da":"#d4edda")+';border-radius:6px;padding:10px 16px;flex:1;text-align:center"><div style="font-size:24px;font-weight:800;color:'+(errors.length?"#cf5b5b":"#2d7a3a")+'">'+errors.length+'</div><div style="font-size:10px;color:#6b6560">Esclusi</div></div></div>';
   if(!imported.length&&!errors.length)h+='<div style="font-size:11px;color:#8a8680;margin-bottom:10px">Nessuna riga compilata nel file: nessun secondo negozio da importare.</div>';
   if(noMain.length)h+='<div style="font-size:10px;color:#a07d2c;margin-bottom:10px">\u26a0 '+noMain.length+' righe con Employee ID non presente nell\'anagrafica principale caricata ('+esc(noMain.slice(0,8).map(function(e){return e.m;}).join(", "))+(noMain.length>8?"\u2026":"")+'): verifica l\'ID oppure carica prima l\'anagrafica.</div>';
+  // Stipendio uguale a quello della riga principale: negli export e in statistiche il costo/RML della persona si conterebbe due volte
+  var mainRl={};E.forEach(function(e){if(!e.sec)mainRl[String(e.m)]=e.rl||0;});
+  var dupSal=imported.filter(function(e){return !e.sb&&e.rl>0&&mainRl[String(e.m)]===e.rl;});
+  if(dupSal.length)h+='<div style="font-size:10px;color:#a07d2c;margin-bottom:10px">\u26a0 '+dupSal.length+' righe INDIPENDENTE hanno lo stesso stipendio della riga principale ('+esc(dupSal.slice(0,6).map(function(e){return e.m;}).join(", "))+(dupSal.length>6?"\u2026":"")+'): negli export e in statistiche l\'RML della persona risulterebbe doppio. Chiedi a HR di indicare per il secondo negozio solo la quota di stipendio attribuita (o lasciarlo vuoto).</div>';
   if(errors.length){
     h+='<div style="margin-bottom:12px"><div style="font-size:11px;font-weight:700;color:#856404;margin-bottom:4px">Dettaglio esclusi:</div>';
     h+='<div class="scroll-wrap" style="max-height:200px"><table style="font-size:9px;width:100%"><thead><tr style="background:#fef6f0"><th style="padding:4px">Riga Excel</th><th style="padding:4px">Dipendente</th><th style="padding:4px">Motivo</th></tr></thead><tbody>';

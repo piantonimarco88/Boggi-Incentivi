@@ -1501,6 +1501,39 @@ TA('cartella: scansione con cartella simulata — carica i JSON, salta gli invar
     return ok?true:JSON.stringify({n1,sas1,snap1,e1:l1.errori,n2:l2.nuovi.length,inv2:l2.invariati,n3:l3.nuovi});
   }finally{sb.__k=keep;vm.runInContext("sasFiles=__k.f;snapFiles=__k.s;folderHandle=__k.h;folderLoaded=__k.l;folderIdbPut=__k.p",sb);}});
 
+// ── secondi negozi SM (app v9.164): MATRICOLA BASE / TIPO ASSEGNAZIONE ─────────────────────
+const _secRow=(m,mb,tipo,store,eur)=>({'MONTH':12,'MATRICOLA DIPENDENTE':m,'MATRICOLA BASE':mb,'TIPO ASSEGNAZIONE':tipo,'COGNOME':'ROSSI','NOME':'ANNA','DESCR FILIALE':store,'JOB':'SM','RML':2000,'RML EURO':2000,'ENTE':215,
+  'IMPORTO BDG':eur,'TOTALE INCENTIVO EROGATO (LC)':eur,'TOTALE INCENTIVO EROGATO (EURO)':eur,'MASSIMALE TOTALE':eur,'MASSIMALE TOTALE EURO':eur,'MASSIMALE BDG EURO':eur});
+T('secondi negozi: la persona e\' l\'ID base, la riga resta distinta (_rk), tipo letto', ()=>{
+  const r=sb.parseRows([_secRow('6000001','6000001','','1103 CRANS',400),_secRow('6000001_2','6000001','SOLO BDG','1104 GENEVA',300)],'Incentivi_consuntivo_12_2026.xlsx',null);
+  if(r.length!==2)return 'righe '+r.length;
+  return r.every(x=>x.matricola==='6000001')&&r[0]._rk===''&&r[1]._rk==='6000001_2'&&r[1]._secTipo==='SOLO BDG'&&r[1].store==='1104 GENEVA'?true:JSON.stringify(r.map(x=>[x.matricola,x._rk,x._secTipo]));});
+T('secondi negozi: file senza le due colonne nuove = comportamento invariato', ()=>{
+  const a=_secRow('6000009','','','1103 CRANS',400);delete a['MATRICOLA BASE'];delete a['TIPO ASSEGNAZIONE'];
+  const r=sb.parseRows([a],'Incentivi_consuntivo_12_2026.xlsx',null);
+  return r.length===1&&r[0].matricola==='6000009'&&r[0]._rk===''?true:JSON.stringify(r);});
+T('secondi negozi: dedupData non scambia la riga del secondo negozio per un doppione; un vero doppione si', ()=>{
+  const r=sb.parseRows([_secRow('6000001','6000001','','1103 CRANS',400),_secRow('6000001_2','6000001','SOLO BDG','1104 GENEVA',300)],'Incentivi_consuntivo_12_2026.xlsx',null);
+  const keep=sb.allData;try{
+    sb.allData=r.slice();sb.dedupData();const n1=sb.allData.length;
+    sb.allData=r.concat(r.map(x=>Object.assign({},x))); sb.dedupData();const n2=sb.allData.length;
+    return n1===2&&n2===2?true:'n1='+n1+' n2='+n2;
+  }finally{sb.allData=keep;}});
+T('secondi negozi: aggregato per persona = una persona, premio somma dei due negozi', ()=>{
+  const r=sb.parseRows([_secRow('6000001','6000001','','1103 CRANS',400),_secRow('6000001_2','6000001','SOLO BDG','1104 GENEVA',300)],'Incentivi_consuntivo_12_2026.xlsx',null);
+  const a=sb.cmpAggByEmp(r);
+  return a.length===1&&Math.round(a[0].erogato)===700?true:JSON.stringify(a.map(x=>[x.matricola,x.erogato]));});
+T('secondi negozi: snapshot — le righe della stessa persona si sommano, snapshot senza campi nuovi invariati', ()=>{
+  const snap=(emps)=>({mode:'consuntivo',schema_version:1,prize_mode:'mensile',region:'international',period:{month:12,year:2026},employees:emps});
+  const e=(m,s,tl,extra)=>Object.assign({m,c:'ROSSI',n:'ANNA',j:'SM',s,cu:'EUR',ex:1,tl,tl_eur:tl,ps:false},extra||{});
+  const keep=vm.runInContext("snapFiles",sb);vm.runInContext("snapFiles={}",sb);
+  try{
+    sb.snapHandle('a.json',snap([e('6000001','1103 CRANS',400),e('6000001_2','1104 GENEVA',300,{mb:'6000001',sec:1,sb:1}),e('6000002','1103 CRANS',250)]));
+    const emps=vm.runInContext("snapFiles['a.json'].emps",sb);
+    const p=emps.find(x=>x.m==='6000001');
+    return emps.length===2&&p&&p.eur===700&&p.loc===700&&p.s==='1103 CRANS'&&emps.find(x=>x.m==='6000002').eur===250?true:JSON.stringify(emps);
+  }finally{vm.runInContext("snapFiles=__k",Object.assign(sb,{__k:keep}));}});
+
 // ── esito ──────────────────────────────────────────────────────
 (async()=>{
   for(const {name,fn} of asyncTests){

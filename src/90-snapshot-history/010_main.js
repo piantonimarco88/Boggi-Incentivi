@@ -65,6 +65,9 @@ function buildSnapshotForHistory(){
           tl_eur:t_eur,
           agg:(typeof aggTotal==="function"?aggTotal(e.m):0)
         };
+        // Secondi negozi SM (file HR): campi in piu' SOLO per quelle righe (schema_version resta 1: chi non li conosce li ignora).
+        // mb = ID Workday della persona (statistiche.html unisce le righe della stessa persona), sb = 1 se SOLO BDG.
+        if(e.sec){emp.mb=e.mb||String(e.m).replace(/_\d+$/,"");emp.sec=1;emp.sb=e.sb?1:0;}
         var kpi={};
         if(typeof IT!=="undefined" && Array.isArray(IT)){
           IT.forEach(function(it){

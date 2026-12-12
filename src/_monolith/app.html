@@ -216,12 +216,13 @@ td{padding:4px 5px;border-bottom:1px solid #eae7e1}
 /*BUNDLE_INSERT:60-fcvm-state*/
 /*BUNDLE_INSERT:70-fcvm-calc*//*BUNDLE_INSERT:80-roles-config*/var SICK_50=1,SICK_0=2;
 // Month/Year config (1-12)
-var APP_VERSION='9.163'; // Auto-update: il wrapper .exe legge questa riga per confrontare versioni
+var APP_VERSION='9.164'; // Auto-update: il wrapper .exe legge questa riga per confrontare versioni
 // Changelog breve mostrato IN-APP (banner a comparsa quando la versione cambia rispetto
 // all'ultima vista su questo PC — vedi _showChangelogBanner più sotto). Si aggiorna da solo
 // col resto di app.html, nessun rebuild/reinstall del wrapper .exe necessario.
 // Aggiungere UNA riga in cima ad ogni bump di APP_VERSION; tenere solo le ultime ~8 per restare corti.
 var APP_CHANGELOG=[
+  "9.164: Secondi negozi SM negli export — Excel premi e Monitor con due colonne in coda (MATRICOLA BASE, TIPO ASSEGNAZIONE), CSV distribuzione con TIPO_ASSEGNAZIONE, snapshot con mb/sec/sb solo sulle righe dei secondi negozi; lettera «SOLO BDG» senza stipendio e senza voci diverse dal BDG; statistiche.html unisce le righe della stessa persona",
   "9.163: Fonti Dati — la riga di completezza dei secondi negozi SM si chiama «Anagrafica doppi SM (opt.)», come il bottone",
   "9.162: Fonti Dati — il bottone dei secondi negozi SM si chiama «Anagrafica doppi SM» e sta subito dopo «Carica Anagrafica Excel»",
   "9.161: Fonti Dati (Internazionale mensile) — nuovo bottone facoltativo «Anagrafica doppi/tripli SM»: importa il file condiviso di HR con i secondi negozi degli SM (non visibili in Workday), che si aggiungono all'anagrafica senza sostituirla e restano dopo un nuovo import. Ogni riga è «SOLO BDG» (solo premio BDG del negozio, nessuna altra voce) oppure «NEGOZIO INDIPENDENTE» (logiche classiche); matricola con suffisso _2/_3, malattia copiata dalla riga principale",

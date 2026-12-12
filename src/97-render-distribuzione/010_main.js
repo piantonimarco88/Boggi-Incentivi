@@ -433,11 +433,11 @@ function exportMailCSV(){
   var psf=getPdfSubfolder();
   var psfFolder=folder==="preventivo"?psf.prev:psf.cons;
   var pathPrefix=CFG_PDF_PATH?(CFG_PDF_PATH.replace(/[\/\\]$/,"")+"/"+psfFolder):psfFolder;
-  var rows=["MATRICOLA;COGNOME;NOME;EMAIL_PERSONALE;EMAIL_FC;NEGOZIO;RUOLO;FILE_PDF;TOTALE_PREMIO;VALUTA"];
+  var rows=["MATRICOLA;COGNOME;NOME;EMAIL_PERSONALE;EMAIL_FC;NEGOZIO;RUOLO;FILE_PDF;TOTALE_PREMIO;VALUTA;TIPO_ASSEGNAZIONE"];
   E.forEach(function(e){
     if(e.ps==="SI")return;
     var tc=calcE(e);
-    rows.push([e.m,e.c,e.n,e.mp||"",e.mf||"",e.s,e.j,pathPrefix+"/"+e.m+"_"+String(CFG_MONTH).padStart(2,"0")+"_"+CFG_YEAR+".pdf",tc,e.cu||"EUR"].join(";"))});
+    rows.push([e.m,e.c,e.n,e.mp||"",e.mf||"",e.s,e.j,pathPrefix+"/"+e.m+"_"+String(CFG_MONTH).padStart(2,"0")+"_"+CFG_YEAR+".pdf",tc,e.cu||"EUR",PRIZE_MODE==="fcvm"?"":secTipoLabel(e)].join(";"))});
   var blob=new Blob(["\ufeff"+rows.join("\n")],{type:"text/csv;charset=utf-8;"});
   var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="distribuzione_"+folder+"_"+psf.fileBase+".csv";a.click();
 }

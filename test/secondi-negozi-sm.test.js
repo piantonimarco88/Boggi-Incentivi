@@ -118,3 +118,74 @@ test("secondi negozi: la colonna finale non disturba l'import dell'anagrafica pr
   assert.strictEqual(imp[0].sec, undefined);
   assert.strictEqual(imp[0].sb, undefined);
 });
+
+// ── export e consumatori: colonne/campi in piu' SOLO in coda, righe normali invariate ──────────────────────────
+function appConSecondi() {
+  const app = nuovaApp();
+  app.run(`E.length=0;E.push({si:1103,s:"1103 CRANS",m:"6000001",c:"ROSSI",n:"ANNA",j:"SM",f:"SM",rl:2000,ib:400,fc:"",en:215,ml:0,ps:"NO",cu:"EUR",ex:1,mp:"anna@example.com"});D.e=E;`);
+  carica(app, "loadAnagSecondi", [HDR, row("6000001", "Rossi", "Anna", "1104 GENEVA", null, 300, "SOLO BDG")], "s.xlsx");
+  app.run("applySecondiSM()");
+  app.run(`D.t["1103"]={to:100000,sy:0.3,pr:40,qt:0};D.t["1104"]={to:100000,sy:0.3,pr:40,qt:0};
+    D.c["1103"]={sc:105000,es:0,sy:0.32,nf:45,pd:0.06,s4:0,dv:20000,ac:0,qc:0};D.c["1104"]={sc:105000,es:0,sy:0.32,nf:45,pd:0.06,s4:0,dv:20000,ac:0,qc:0};`);
+  return app;
+}
+
+test("export Excel premi: MATRICOLA BASE e TIPO ASSEGNAZIONE in coda, righe normali con tipo vuoto", () => {
+  const app = appConSecondi();
+  app.run(`var __rows=null;XLSX={utils:{aoa_to_sheet:function(r){__rows=r;return {}},book_new:function(){return {}},book_append_sheet:function(){}},writeFile:function(){}};exportExcel();`);
+  const rows = JSON.parse(app.run("JSON.stringify(__rows)"));
+  const h = rows[0], n = h.length;
+  assert.deepStrictEqual(h.slice(-2), ["MATRICOLA BASE", "TIPO ASSEGNAZIONE"]);
+  assert.strictEqual(h[3], "MATRICOLA DIPENDENTE");              // le colonne esistenti non si spostano
+  const main = rows[1], sec = rows[2];
+  assert.strictEqual(main.length, n); assert.strictEqual(sec.length, n);
+  assert.deepStrictEqual(main.slice(-2), ["6000001", ""]);
+  assert.deepStrictEqual(sec.slice(-2), ["6000001", "SOLO BDG"]);
+  assert.strictEqual(sec[3], "6000001_2");
+  assert.strictEqual(sec[h.indexOf("TOTALE INCENTIVO EROGATO (LC)")], 300);  // solo BDG
+});
+
+test("CSV distribuzione, snapshot statistiche e Monitor: campi del secondo negozio solo sulle righe sec", () => {
+  const app = appConSecondi();
+  // snapshot per statistiche.html
+  const snap = JSON.parse(app.run("buildSnapshotForHistory()"));
+  assert.strictEqual(snap.schema_version, 1);
+  assert.strictEqual(snap.employees[0].mb, undefined);           // riga normale: identica a prima
+  assert.deepStrictEqual([snap.employees[1].m, snap.employees[1].mb, snap.employees[1].sec, snap.employees[1].sb], ["6000001_2", "6000001", 1, 1]);
+  // snapshot Monitor
+  const ms = JSON.parse(app.run("JSON.stringify(_buildMensileSnap())"));
+  assert.deepStrictEqual(ms.employees.map(x => [x.matricola, x.matricola_base, x.tipo_assegnazione]),
+    [["6000001", "6000001", ""], ["6000001_2", "6000001", "SOLO BDG"]]);
+  // CSV mail merge
+  // CSV mail merge: colonna TIPO_ASSEGNAZIONE in coda
+  app.run(`var __csv="";var __Blob=Blob;Blob=function(p){__csv=p.join("");return {}};URL.createObjectURL=function(){return "x"};exportMailCSV();Blob=__Blob;`);
+  const lines = app.run("__csv").replace(/^\ufeff/, "").split("\n");
+  assert.ok(/;VALUTA;TIPO_ASSEGNAZIONE$/.test(lines[0]));
+  assert.ok(/;EUR;$/.test(lines[1]), "riga normale: tipo vuoto");
+  assert.ok(/;EUR;SOLO BDG$/.test(lines[2]));
+});
+
+test("lettera SOLO BDG: solo sezione BDG, senza stipendio; la lettera della riga normale resta com'era", () => {
+  const app = appConSecondi();
+  const strip = h => String(h).replace(/<[^>]+>/g, "|").replace(/\|+/g, "|");
+  const nSez = i => (app.run(`buildLetter(E[${i}])`).match(/lt-sec/g) || []).length;
+  const solo = strip(app.run("buildLetter(E[1])")), main = strip(app.run("buildLetter(E[0])"));
+  assert.ok(!/SALAIRE BRUT MENSUEL/i.test(solo), "lo stipendio non va in lettera SOLO BDG");
+  assert.ok(/SALAIRE BRUT MENSUEL/i.test(main));
+  assert.ok(/OBJECTIF DE CHIFFRE D'AFFAIRES/i.test(solo));
+  const nSolo = nSez(1);
+  app.run("E[1].sb=0");                                   // lo stesso negozio come INDIPENDENTE: logiche classiche
+  const nInd = nSez(1), indTxt = strip(app.run("buildLetter(E[1])"));
+  assert.ok(nSolo >= 1 && nSolo < nInd, "SOLO BDG ha meno sezioni dell'indipendente (" + nSolo + " vs " + nInd + ")");
+  assert.ok(/SALAIRE BRUT MENSUEL/i.test(indTxt));
+});
+
+test("lettera nuova logica (da gen. 2027) SOLO BDG: nessuno stipendio, nessuna voce diversa dal BDG", () => {
+  const app = appConSecondi();
+  app.run("CFG_YEAR=2027;CFG_MONTH=1;");
+  const strip = h => String(h).replace(/<[^>]+>/g, "|").replace(/\|+/g, "|");
+  assert.strictEqual(app.run("subNewActive()"), true);
+  const solo = strip(app.run("buildLetter(E[1])"));
+  assert.ok(!/SALAIRE BRUT MENSUEL/i.test(solo));
+  assert.ok(/OBJECTIF DE CHIFFRE D'AFFAIRES/i.test(solo));
+});

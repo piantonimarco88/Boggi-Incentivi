@@ -115,7 +115,7 @@ function buildLetterSub(e){
   if(isP)h+='<div style="font-size:9px;color:#c9a96e;font-weight:700">'+modeTag[mtL]+"</div>";
   h+='</div></div><div class="lt-body"><div class="lt-greeting">'+gr+" "+esc(e.n)+",</div>";
   h+='<div class="lt-info">';
-  [[tr(e,"serial","SERIAL NUMBER"),e.m],[tr(e,"month","MONTH YEAR"),mN+" "+CFG_YEAR],[tr(e,"store","STORE"),e.s],[tr(e,"name","NAME"),e.n],[tr(e,"surname","SURNAME"),e.c],[tr(e,"func","FUNCTION"),e.f||e.j],[tr(e,"salary","MONTHLY GROSS SALARY"),fc(e.rl||e.ib||0,cu)]].forEach(function(p){
+  [[tr(e,"serial","SERIAL NUMBER"),e.m],[tr(e,"month","MONTH YEAR"),mN+" "+CFG_YEAR],[tr(e,"store","STORE"),e.s],[tr(e,"name","NAME"),e.n],[tr(e,"surname","SURNAME"),e.c],[tr(e,"func","FUNCTION"),e.f||e.j]].concat(e.sb?[]:[[tr(e,"salary","MONTHLY GROSS SALARY"),fc(e.rl||e.ib||0,cu)]]).forEach(function(p){
     h+='<div class="lt-info-item"><div class="lt-info-label">'+esc(p[0])+'</div><div class="lt-info-val">'+esc(String(p[1]))+"</div></div>"});h+="</div>";
   // KPI SPRINT: la riga SY resta perche' e' la condizione del paracadute
   if(!isP&&tg.sy){var syLyPY=MONTHLY_SYLY[sid];

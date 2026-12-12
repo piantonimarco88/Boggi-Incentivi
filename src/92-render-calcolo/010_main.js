@@ -157,7 +157,7 @@ function exportExcel(){
     "MASSIMALE BDG EURO","MASSIMALE DIGITAL EURO","MASSIMALE SHOPPER YIELD EURO","MASSIMALE NUOVE PRIVILEGE EURO","MASSIMALE SAS EURO","MASSIMALE DCC EURO","MASSIMALE CUSTOMER SERVICE EURO","MASSIMALE ARTICOLI INCENTIVATI EURO","MASSIMALE VISUAL IN STORE EURO","MASSIMALE TOTALE EURO",
     // % occupazione dall'anagrafica HR: 100 = full-time, <100 = part-time (vuoto = dato non presente)
     "% OCCUPAZIONE"
-  ].concat(subExportHeaders());
+  ].concat(subExportHeaders()).concat(["MATRICOLA BASE","TIPO ASSEGNAZIONE"]); // ultime due colonne: ID Workday della persona e tipo (vuoto / SOLO BDG / NEGOZIO INDIPENDENTE), vedi secTipoLabel
   var rows=[headers];
   E.forEach(function(e){
     if(e.ps==="SI")return;
@@ -263,7 +263,7 @@ function exportExcel(){
       // Massimali EURO
       mRb*ex, mRd*ex, mRs*ex, mRp*ex, mRsa*ex, mRdc*ex, mRcs*ex, mRa*ex, mVi*ex, mTot*ex,
       occExport(e)              // % OCCUPAZIONE (100 = full-time)
-    ].concat(subExportValues(e));
+    ].concat(subExportValues(e)).concat([secMatrBase(e),secTipoLabel(e)]); // MATRICOLA BASE, TIPO ASSEGNAZIONE
     rows.push(r);
   });
   var ws=XLSX.utils.aoa_to_sheet(rows);

@@ -1674,7 +1674,7 @@ function loadFiles(files){
         const diag={tenute:0,scartate:0,motivi:{}};
         wb.SheetNames.forEach(sn=>{
           parseRows(sheetToObj(wb.Sheets[sn]),f.name,diag).forEach(r=>{
-            const k=(r.matricola||'')+'_'+(r.monthKey||'');
+            const k=(r.matricola||'')+(r._rk||'')+'_'+(r.monthKey||'');
             if(!seen.has(k)){seen.add(k);rows.push(r);}
           });
         });
@@ -1702,7 +1702,7 @@ function _rowScore(r){
 function dedupData(){
   const best=new Map();
   for(const r of allData){
-    const k=(r.matricola||_empKey(r))+'|'+(r.monthKey||0)+'|'+(r._tipo||'');
+    const k=(r.matricola||_empKey(r))+(r._rk||'')+'|'+(r.monthKey||0)+'|'+(r._tipo||'');
     const ex=best.get(k);
     if(!ex||_rowScore(r)>_rowScore(ex)) best.set(k,r);
   }
@@ -2253,7 +2253,7 @@ function parseRows(raw,fname,diag){
     const job=isFcVmNew?s(r['RUOLO']):isFcVm?s(r['FUNZIONE']):(s(r['FUNZIONE'])||s(r['JOB']));
     // FC/VM: no store column → use FUNZIONE/RUOLO as group; vecchio formato ha NOME
     // completo da spezzare, nuovo formato ha già COGNOME/NOME separati.
-    let store,cognome,nome,matricola;
+    let store,cognome,nome,matricola,_rk='';
     if(isFcVmNew){
       store=s(r['RUOLO'])||'FC/VM';
       cognome=s(r['COGNOME']);
@@ -2271,6 +2271,10 @@ function parseRows(raw,fname,diag){
       nome=s(r['NOME']);
       // Normalizza matricola: vecchio formato "A1234567" → "1234567" per match con nuovo formato
       matricola=s(r['MATRICOLA DIPENDENTE']).replace(/^[A-Za-z](\d+)$/,'$1');
+      // Secondi negozi SM (app v9.164+, file HR 16_HR): MATRICOLA = "<ID>_2/_3" (chiave unica della riga), MATRICOLA BASE = ID della persona.
+      // La persona e' l'ID base (cosi' conteggi, storico e incidenza non la contano due volte); la riga resta distinta tramite _rk.
+      const _mb=s(r['MATRICOLA BASE']).replace(/^[A-Za-z](\d+)$/,'$1');
+      if(_mb&&_mb!==matricola){_rk=matricola;matricola=_mb;}
     }
     // tipo — isNewFmt rimane flag interno, non esposto come tipo separato nel filtro
     const _tipo=isSem?'semestrale':isEci?'semestrale eci':isFcVm?'fc vm':'mensile';
@@ -2278,7 +2282,7 @@ function parseRows(raw,fname,diag){
     return {
       _f:fname,_oldFmt:oldFmt,_unknownEnte,_isNewFmt:isNewFmt,_tipo,_ente:ente,_nazione:enteNazione(ente),
       month,year,monthKey,monthLabel:monthKey?mkLabel(monthKey):month?MESI[month]:'?',
-      store,matricola,cognome,nome,job,
+      store,matricola,_rk,_secTipo:s(r['TIPO ASSEGNAZIONE']),cognome,nome,job,
       massimale,erogato,pct,cambio,valuta,
       _rmlLc:rml_lc,_rmlEur:rml_eur, // grezzi pre-conversione → ricavo cambio reale per ente
       // massimale BDG nominale per tab Stipendi:
@@ -7293,13 +7297,26 @@ function _snEur(e){
   if(typeof e.tl==='number'&&(e.cu==='EUR'||!e.cu))return e.tl;
   return null; // snapshot molto vecchio senza cambio: non convertibile, mai indovinato
 }
+// Secondi negozi SM: lo snapshot ha una riga per negozio (m = "<ID>_2", mb = ID della persona). Prev vs Cons e Storico ragionano
+// per persona, quindi le righe con lo stesso ID base si sommano (importi in valuta locale e EUR; il negozio resta quello principale).
+function _snMergePersona(list){
+  const by=new Map();
+  list.forEach(e=>{const k=e.mb||e.m;(by.get(k)||by.set(k,[]).get(k)).push(e);});
+  const sum=(a,f)=>a.every(x=>x[f]==null)?null:a.reduce((t,x)=>t+(x[f]||0),0);
+  return [...by.entries()].map(([k,a])=>{
+    if(a.length===1&&!a[0].mb)return a[0];
+    const main=a.find(x=>!x.mb)||a[0];
+    return Object.assign({},main,{m:k,mb:'',loc:sum(a,'loc'),eur:sum(a,'eur'),ps:a.every(x=>x.ps)});
+  });
+}
 function snapHandle(fname,s){
   const per=_snPeriod(s);
   snapFiles[fname]={fname,saved_at:s.saved_at||'',mode:s.mode==='consuntivo'?'consuntivo':'preventivo',
     region:s.region||'international',prize:s.prize_mode||'mensile',pLabel:per.label,pKey:per.key,
     app_version:s.app_version||'',
     emps:s.employees.map(e=>({m:String(e.m==null?'':e.m),c:e.c||'',n:e.n||'',j:e.j||'',s:e.s||'',cu:e.cu||'EUR',
-      loc:e.ps?0:(typeof e.tl==='number'?e.tl:null),eur:_snEur(e),ps:!!e.ps}))};
+      loc:e.ps?0:(typeof e.tl==='number'?e.tl:null),eur:_snEur(e),ps:!!e.ps,mb:e.mb?String(e.mb):''}))};
+  if(snapFiles[fname].emps.some(e=>e.mb))snapFiles[fname].emps=_snMergePersona(snapFiles[fname].emps);
 }
 function snapLoadFiles(fileList){
   const files=[...fileList].filter(f=>/\.json$/i.test(f.name));
@@ -7582,7 +7599,7 @@ async function folderParseXlsx(file){
   const seen=new Set(),rows=[],diag={tenute:0,scartate:0,motivi:{}};
   wb.SheetNames.forEach(sn=>{
     parseRows(sheetToObj(wb.Sheets[sn]),file.name,diag).forEach(r=>{
-      const k=(r.matricola||'')+'_'+(r.monthKey||'');
+      const k=(r.matricola||'')+(r._rk||'')+'_'+(r.monthKey||'');
       if(!seen.has(k)){seen.add(k);rows.push(r);}
     });
   });
