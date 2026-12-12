@@ -190,7 +190,7 @@ function rSources(){try{
     // Secondi negozi SM (file HR 16_HR): facoltativo
     if(typeof secondiActive==="function"&&secondiActive()){
       var _nSec=E.filter(function(e){return e.sec}).length;
-      checks.push({l:"👥 Secondi negozi SM (opt.)",ok:true,v:_nSec?_nSec+" righe":"Opzionale"});
+      checks.push({l:"👥 Anagrafica doppi SM (opt.)",ok:true,v:_nSec?_nSec+" righe":"Opzionale"});
     }
     // Visual In Store: sempre visibile P+C; obbligatorio solo per internazionale
     var hasVL=Object.keys(VL).length>0;
