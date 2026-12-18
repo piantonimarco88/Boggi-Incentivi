@@ -209,6 +209,17 @@ function getVal(e,kpiKey){
   }
   return raw;
 }
+// Tetto DCC in valuta locale: PARAMS.dccMax (100) tale e quale per EUR, GBP, CHF; per le altre valute
+// (SEK, DKK, HUF, HKD, SGD...) il controvalore di dccMax euro, arrotondato a 2 cifre significative
+// (es. 1100 SEK, 770 DKK, 40000 HUF) con il cambio di ENTE_CU della valuta.
+function dccMaxFor(e){
+  var cu=(e&&e.cu)||"EUR",base=PARAMS.dccMax;
+  if(cu==="EUR"||cu==="GBP"||cu==="CHF"||typeof ENTE_CU==="undefined"||!ENTE_CU)return base;
+  var ex=0;Object.keys(ENTE_CU).some(function(k){var c=ENTE_CU[k];if(c&&c.cu===cu&&c.ex>0){ex=c.ex;return true;}return false;});
+  if(!(ex>0)||!(base>0))return base;
+  var v=base/ex,p=Math.pow(10,Math.max(0,Math.floor(Math.log(v)/Math.LN10)-1));
+  return Math.round(v/p)*p;
+}
 function _getValRaw(e,kpiKey){
   if(isUSA(e.si,e))return 0; // USA employees use calcUSA(), not individual KPI
   // Secondo negozio SM "SOLO BDG" (file HR 16_HR): solo il premio BDG del negozio assegnato, nessuna altra voce (Digital, SY, SAS, DCC, Articoli, Visual, QTY...)
@@ -218,7 +229,7 @@ function _getValRaw(e,kpiKey){
   if(MODE==="preventivo"){var _rl=e.rl||e.ib||0;switch(kpiKey){
     case "rb":return e.ib;case "rd":return Math.round(e.ib*PARAMS.digPct*100)/100;
     case "rs":return Math.round(_rl*PARAMS.syPct*100)/100;case "rp":return Math.round(_rl*PARAMS.privPct*100)/100;
-    case "rsa":return PARAMS.sasMax;case "rdc":return PARAMS.dccMax;case "rcs":return 0;case "ra":{if(!subNewActive()||!PARAMS.artEnabled)return 0;if((e.ra||0)>0)return e.ra;var _acP=(D.c[sid]||{}).ac||0;return _acP>0?Math.round(e.ib*PARAMS.artPct*_acP*100)/100:0}case "vi":{var _vle=VL[e.m];if(!_vle)return 0;if(Array.isArray(_vle)){var _vs=0;_vle.forEach(function(x){_vs+=x.amt||0;});return _vs;}return Number(_vle)||0;}
+    case "rsa":return PARAMS.sasMax;case "rdc":return dccMaxFor(e);case "rcs":return 0;case "ra":{if(!subNewActive()||!PARAMS.artEnabled)return 0;if((e.ra||0)>0)return e.ra;var _acP=(D.c[sid]||{}).ac||0;return _acP>0?Math.round(e.ib*PARAMS.artPct*_acP*100)/100:0}case "vi":{var _vle=VL[e.m];if(!_vle)return 0;if(Array.isArray(_vle)){var _vs=0;_vle.forEach(function(x){_vs+=x.amt||0;});return _vs;}return Number(_vle)||0;}
     case "pq":return dp?Math.round(e.ib*PARAMS.qtyPct*100)/100:0;default:return 0}}
   if(!tg.to&&!cn.sc)return 0;var storePct=storePctOf(sid);
   switch(kpiKey){
@@ -227,7 +238,7 @@ function _getValRaw(e,kpiKey){
     case "rs":if((tg.sy||0)>0&&(cn.sy||0)>=(tg.sy||0)*PARAMS.kpi100){var _rl2=e.rl||e.ib||0;return Math.round(_rl2*PARAMS.syPct*100)/100}return 0;
     case "rp":if((tg.pr||0)>0&&(cn.nf||0)>=(tg.pr||0)*PARAMS.kpi100){var _rl3=e.rl||e.ib||0;return Math.round(_rl3*PARAMS.privPct*100)/100}return 0;
     case "rsa":if(sasZeroByAcc(e))return 0;return Math.min((cn.s4||0)*PARAMS.sasRate,PARAMS.sasMax);
-    case "rdc":return Math.round(Math.min((cn.dv||0)*PARAMS.dccRate,PARAMS.dccMax)*100)/100;
+    case "rdc":return Math.round(Math.min((cn.dv||0)*PARAMS.dccRate,dccMaxFor(e))*100)/100;
     case "rcs":return e.rcs||0;case "ra":if(!PARAMS.artEnabled||isUSA(e.si,e))return 0;if((e.ra||0)>0)return e.ra;var ac=cn.ac||0;return ac>0?Math.round(e.ib*PARAMS.artPct*ac*100)/100:0;
     case "vi":{var _vle2=VL[e.m];if(!_vle2)return 0;
       if(!Array.isArray(_vle2)){

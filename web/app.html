@@ -1614,12 +1614,13 @@ function paramsMigrate(p){
 initTC();
 var SICK_50=1,SICK_0=2;
 // Month/Year config (1-12)
-var APP_VERSION='9.166'; // Auto-update: il wrapper .exe legge questa riga per confrontare versioni
+var APP_VERSION='9.167'; // Auto-update: il wrapper .exe legge questa riga per confrontare versioni
 // Changelog breve mostrato IN-APP (banner a comparsa quando la versione cambia rispetto
 // all'ultima vista su questo PC — vedi _showChangelogBanner più sotto). Si aggiorna da solo
 // col resto di app.html, nessun rebuild/reinstall del wrapper .exe necessario.
 // Aggiungere UNA riga in cima ad ogni bump di APP_VERSION; tenere solo le ultime ~8 per restare corti.
 var APP_CHANGELOG=[
+  "9.167: DCC — tetto in valuta locale: GBP e CHF restano a 100, per le altre valute (SEK, DKK, HUF, HKD, SGD) il controvalore arrotondato di 100 euro (es. 1100 SEK, 770 DKK, 40000 HUF); lettere e Configurazione allineate",
   "9.164: Secondi negozi SM negli export — Excel premi e Monitor con due colonne in coda (MATRICOLA BASE, TIPO ASSEGNAZIONE), CSV distribuzione con TIPO_ASSEGNAZIONE, snapshot con mb/sec/sb solo sulle righe dei secondi negozi; lettera «SOLO BDG» senza stipendio e senza voci diverse dal BDG; statistiche.html unisce le righe della stessa persona",
   "9.163: Fonti Dati — la riga di completezza dei secondi negozi SM si chiama «Anagrafica doppi SM (opt.)», come il bottone",
   "9.162: Fonti Dati — il bottone dei secondi negozi SM si chiama «Anagrafica doppi SM» e sta subito dopo «Carica Anagrafica Excel»",
@@ -2457,6 +2458,17 @@ function getVal(e,kpiKey){
   }
   return raw;
 }
+// Tetto DCC in valuta locale: PARAMS.dccMax (100) tale e quale per EUR, GBP, CHF; per le altre valute
+// (SEK, DKK, HUF, HKD, SGD...) il controvalore di dccMax euro, arrotondato a 2 cifre significative
+// (es. 1100 SEK, 770 DKK, 40000 HUF) con il cambio di ENTE_CU della valuta.
+function dccMaxFor(e){
+  var cu=(e&&e.cu)||"EUR",base=PARAMS.dccMax;
+  if(cu==="EUR"||cu==="GBP"||cu==="CHF"||typeof ENTE_CU==="undefined"||!ENTE_CU)return base;
+  var ex=0;Object.keys(ENTE_CU).some(function(k){var c=ENTE_CU[k];if(c&&c.cu===cu&&c.ex>0){ex=c.ex;return true;}return false;});
+  if(!(ex>0)||!(base>0))return base;
+  var v=base/ex,p=Math.pow(10,Math.max(0,Math.floor(Math.log(v)/Math.LN10)-1));
+  return Math.round(v/p)*p;
+}
 function _getValRaw(e,kpiKey){
   if(isUSA(e.si,e))return 0; // USA employees use calcUSA(), not individual KPI
   // Secondo negozio SM "SOLO BDG" (file HR 16_HR): solo il premio BDG del negozio assegnato, nessuna altra voce (Digital, SY, SAS, DCC, Articoli, Visual, QTY...)
@@ -2466,7 +2478,7 @@ function _getValRaw(e,kpiKey){
   if(MODE==="preventivo"){var _rl=e.rl||e.ib||0;switch(kpiKey){
     case "rb":return e.ib;case "rd":return Math.round(e.ib*PARAMS.digPct*100)/100;
     case "rs":return Math.round(_rl*PARAMS.syPct*100)/100;case "rp":return Math.round(_rl*PARAMS.privPct*100)/100;
-    case "rsa":return PARAMS.sasMax;case "rdc":return PARAMS.dccMax;case "rcs":return 0;case "ra":{if(!subNewActive()||!PARAMS.artEnabled)return 0;if((e.ra||0)>0)return e.ra;var _acP=(D.c[sid]||{}).ac||0;return _acP>0?Math.round(e.ib*PARAMS.artPct*_acP*100)/100:0}case "vi":{var _vle=VL[e.m];if(!_vle)return 0;if(Array.isArray(_vle)){var _vs=0;_vle.forEach(function(x){_vs+=x.amt||0;});return _vs;}return Number(_vle)||0;}
+    case "rsa":return PARAMS.sasMax;case "rdc":return dccMaxFor(e);case "rcs":return 0;case "ra":{if(!subNewActive()||!PARAMS.artEnabled)return 0;if((e.ra||0)>0)return e.ra;var _acP=(D.c[sid]||{}).ac||0;return _acP>0?Math.round(e.ib*PARAMS.artPct*_acP*100)/100:0}case "vi":{var _vle=VL[e.m];if(!_vle)return 0;if(Array.isArray(_vle)){var _vs=0;_vle.forEach(function(x){_vs+=x.amt||0;});return _vs;}return Number(_vle)||0;}
     case "pq":return dp?Math.round(e.ib*PARAMS.qtyPct*100)/100:0;default:return 0}}
   if(!tg.to&&!cn.sc)return 0;var storePct=storePctOf(sid);
   switch(kpiKey){
@@ -2475,7 +2487,7 @@ function _getValRaw(e,kpiKey){
     case "rs":if((tg.sy||0)>0&&(cn.sy||0)>=(tg.sy||0)*PARAMS.kpi100){var _rl2=e.rl||e.ib||0;return Math.round(_rl2*PARAMS.syPct*100)/100}return 0;
     case "rp":if((tg.pr||0)>0&&(cn.nf||0)>=(tg.pr||0)*PARAMS.kpi100){var _rl3=e.rl||e.ib||0;return Math.round(_rl3*PARAMS.privPct*100)/100}return 0;
     case "rsa":if(sasZeroByAcc(e))return 0;return Math.min((cn.s4||0)*PARAMS.sasRate,PARAMS.sasMax);
-    case "rdc":return Math.round(Math.min((cn.dv||0)*PARAMS.dccRate,PARAMS.dccMax)*100)/100;
+    case "rdc":return Math.round(Math.min((cn.dv||0)*PARAMS.dccRate,dccMaxFor(e))*100)/100;
     case "rcs":return e.rcs||0;case "ra":if(!PARAMS.artEnabled||isUSA(e.si,e))return 0;if((e.ra||0)>0)return e.ra;var ac=cn.ac||0;return ac>0?Math.round(e.ib*PARAMS.artPct*ac*100)/100:0;
     case "vi":{var _vle2=VL[e.m];if(!_vle2)return 0;
       if(!Array.isArray(_vle2)){
@@ -2625,7 +2637,7 @@ function gR(e){
         case "rs":formula=PARAMS.syPct*100+"% RLM"+(e.rl?"":" (RAL non caricata)");break;
         case "rp":formula=PARAMS.privPct*100+"% RLM"+(e.rl?"":" (RAL non caricata)");break;
         case "rsa":formula="\u20ac"+PARAMS.sasRate+"/SAS max \u20ac"+PARAMS.sasMax;break;
-        case "rdc":formula=PARAMS.dccRate*100+"% max \u20ac"+PARAMS.dccMax;break;
+        case "rdc":formula=PARAMS.dccRate*100+"% max \u20ac"+PARAMS.dccMax+" (valuta locale: GBP/CHF "+PARAMS.dccMax+", altre = controvalore)";break;
         case "ra":formula=PARAMS.artPct*100+"% BDG/cat (dati pivot non caricati)";break;
         case "pq":formula=PARAMS.qtyPct*100+"% BDG";break;
       }
@@ -4572,7 +4584,7 @@ function buildLetter(e){
     }
     h+="</div></div>"}
   if(PARAMS.artEnabled&&_on(e.j,"ra")){sN++;var val=getVal(e,"ra"),p=val>0,vS=Math.round(val*sm);var acCnt=cn.ac||0;h+=secHd(sN,tr(e,"articles","ITEMS"),isP?true:p,isP);h+=ltRow("FORMULA",(PARAMS.artPct*100)+"% "+tr(e,"turnover","BDG")+" x N. "+tr(e,"items","CAT"));if(isP){/* nessuna stima in preventivo */}else{if(acCnt>0)h+=ltRow(tr(e,"items","CATEGORIES")+" ON TARGET",String(acCnt));if(acCnt>0)h+=ltRow("INCENTIVE MAX",'<span class="lt-row-cur">'+cu+"</span>"+Math.round(e.ib*PARAMS.artPct*acCnt));h+=secPd(pdLabel,vS,cu,p);h+=demoltVoceNote(_demDr,lang)}h+="</div></div>"}
-  if(_on(e.j,"rdc")){sN++;var val=getVal(e,"rdc"),p=val>0,vS=Math.round(val*sm);h+=secHd(sN,"DCC TARGET",p,isP);h+=ltRow("FORMULA",(PARAMS.dccRate*100).toFixed(1)+"% max "+(cu==="EUR"?"\u20ac":cu+" ")+PARAMS.dccMax);if(!isP)h+=ltRow("DCC VALUE",'<span class="lt-row-cur">'+cu+"</span>"+(cn.dv||0).toLocaleString("it-IT"));h+=secPd(pdLabel,vS,cu,p);if(!isP)h+=demoltVoceNote(_demDr,lang);h+="</div></div>"}
+  if(_on(e.j,"rdc")){sN++;var val=getVal(e,"rdc"),p=val>0,vS=Math.round(val*sm);h+=secHd(sN,"DCC TARGET",p,isP);h+=ltRow("FORMULA",(PARAMS.dccRate*100).toFixed(1)+"% max "+(cu==="EUR"?"\u20ac":cu+" ")+dccMaxFor(e));if(!isP)h+=ltRow("DCC VALUE",'<span class="lt-row-cur">'+cu+"</span>"+(cn.dv||0).toLocaleString("it-IT"));h+=secPd(pdLabel,vS,cu,p);if(!isP)h+=demoltVoceNote(_demDr,lang);h+="</div></div>"}
   var _vlei=VL[e.m];var viVal=getVal(e,"vi");var _hasVI=viVal>0||(!isP&&Array.isArray(_vlei)&&_vlei.length>0);if(_hasVI){sN++;var _vLng=trLang(e);var _vLS={"ITALIANO":"NEGOZIO","INGLESE":"STORE","FRANCESE":"MAGASIN","TEDESCO":"STORE","SPAGNOLO":"TIENDA"};var _vLT={"ITALIANO":"TARGET FATTURATO","INGLESE":"TURNOVER TARGET","FRANCESE":"OBJECTIF CA","TEDESCO":"UMSATZZIEL","SPAGNOLO":"OBJETIVO"};var _vLA={"ITALIANO":"CONSUNTIVO","INGLESE":"ACTUAL","FRANCESE":"RÉEL","TEDESCO":"IST","SPAGNOLO":"REAL"};var _vLP={"ITALIANO":"PREMIO","INGLESE":"INCENTIVE","FRANCESE":"PRIME","TEDESCO":"PRÄMIE","SPAGNOLO":"INCENTIVO"};var _vLN={"ITALIANO":"Obiettivo non raggiunto","INGLESE":"Target not reached","FRANCESE":"Objectif non atteint","TEDESCO":"Ziel nicht erreicht","SPAGNOLO":"Objetivo no alcanzado"};var _vLR={"ITALIANO":"Premio ridotto ("+Math.round(PARAMS.bdg60mult*100)+"%)","INGLESE":"Reduced prize ("+Math.round(PARAMS.bdg60mult*100)+"%)","FRANCESE":"Prime réduite ("+Math.round(PARAMS.bdg60mult*100)+"%)","TEDESCO":"Reduzierte Prämie ("+Math.round(PARAMS.bdg60mult*100)+"%)","SPAGNOLO":"Premio reducido ("+Math.round(PARAMS.bdg60mult*100)+"%)"};h+=secHd(sN,"EXTRA BDG VISUAL IN STORE",viVal>0,isP);if(!isP){if(!Array.isArray(_vlei)){h+=ltRow('','<span style="color:#a09a92;font-size:10px;font-style:italic">Ricarica il file Visual In Store per visualizzare il dettaglio per negozio</span>');}else if(_vlei.length>0){var _nEmptyD=_vlei.filter(function(x){return !String(x.sid||'').trim();}).length;var _allEmpty=_nEmptyD===_vlei.length&&_vlei.length>1;if(_allEmpty){h+=ltRow('','<span style="color:#a09a92;font-size:10px;font-style:italic">Colonna Store ID non rilevata nel file Visual — ricaricarlo per il dettaglio per negozio</span>');}else{var _vOvB100=e.ov_b100==="SI",_vOvRid=e.ov_rid==="SI";_vlei.forEach(function(entry){var _vsid=String(entry.sid||'').trim();if(_vsid){var _pi=parseInt(_vsid);if(!isNaN(_pi))_vsid=String(_pi);}var _ridSid=_vsid||sid;var _vtg=D.t[_ridSid]||{};var _vcn=D.c[_ridSid]||{};var _vpct=storePctOf(_ridSid);var _vsot=storeOvTier(_ridSid);var _vtier=_vOvB100?'full':_vOvRid?'rid':(_vsot==='full'?'full':_vsot==='rid'?'rid':(_vpct>=PARAMS.bdg100?'full':(isRidottoStore(_ridSid)?'rid':'none')));var _vprz=_vtier==='full'?Math.round((entry.amt||0)*sm):(_vtier==='rid'?Math.round((entry.amt||0)*PARAMS.bdg60mult*sm*100)/100:0);var _vname=(function(){var n='';E.forEach(function(emp){if(String(emp.si)===_vsid&&emp.s){n=emp.s;}});return n;}());var _vlbl=(_vLS[_vLng]||'STORE')+' '+(_vsid||String(e.si));if(_vname)_vlbl+='—'+_vname;var _vIcon=_vtier==='full'?'✅':(_vtier==='rid'?'🟡':'❌');h+=ltRow(_vlbl,_vIcon+' '+fPct(_vpct));if((_vtg.to||0)>0){h+=ltRow(_vLT[_vLng]||'TARGET','<span class="lt-row-cur">'+cu+'</span>'+(_vtg.to).toLocaleString('it-IT'));h+=ltRow(_vLA[_vLng]||'ACTUAL','<span class="lt-row-cur">'+cu+'</span>'+Math.round((_vcn.sc||0)+(_vcn.es||0)).toLocaleString('it-IT'));}h+=ltRow(_vLP[_vLng]||'INCENTIVE',_vtier==='full'?('<span class="lt-row-cur">'+cu+'</span>'+_vprz):(_vtier==='rid'?('<span class="lt-row-cur">'+cu+'</span>'+_vprz+' <span style="color:#c9a96e;font-size:9px">('+esc(_vLR[_vLng]||_vLR["INGLESE"])+')</span>'):('<span style="color:#cf5b5b;font-style:italic">'+esc(_vLN[_vLng]||'Target not reached')+'</span>')));});}}}if(viVal>0){h+=secPd(pdLabel,Math.round(viVal*sm),cu,true);if(!isP)h+=demoltVoceNote(_demDr,lang);}h+="</div></div>"}
 
   // AGGIUNTE section in letter (if any)
@@ -5623,7 +5635,7 @@ function buildLetterSub(e){
     var al='',a=stp.altri;
     if(a.ra>0)al+=ltRow((e.ra||0)>0?T.artInd:_sf(T.artRow,{n:(cn.ac||0),p:catsBdgPct}),_lm(a.ra,cu));
     if(a.vi>0||(Array.isArray(viewVL)&&viewVL.length>0)){al+=ltRow(T.visRow,_lm(a.vi,cu));al+=visualRows();}
-    if(a.rdc>0)al+=ltRow(_sf(T.dccRow,{p:(PARAMS.dccRate*100).toFixed(1),v:_lm(cn.dv||0,cu),m:(cu==="EUR"?"€":cu+" ")+PARAMS.dccMax}),_lm(a.rdc,cu));
+    if(a.rdc>0)al+=ltRow(_sf(T.dccRow,{p:(PARAMS.dccRate*100).toFixed(1),v:_lm(cn.dv||0,cu),m:(cu==="EUR"?"€":cu+" ")+dccMaxFor(e)}),_lm(a.rdc,cu));
     if(a.pq>0)al+=ltRow(_sf(T.qtyRow,{t:(tg.qt||0),r:(cn.qc||0)}),_lm(a.pq,cu));
     if(a.rcs>0)al+=ltRow(T.csRow,_lm(a.rcs,cu));
     if(a.rsa>0)al+=ltRow(T.sasRow,_lm(a.rsa,cu));
@@ -5641,7 +5653,7 @@ function buildLetterSub(e){
       vb+=secPd(T.preMax,Math.round(stp.altri.vi),cu,true);
       h+=S(T.visRow,null,vb);
     }
-    if(isOn(e.j,"rdc")&&stp.altri.rdc>0)h+=S("DCC",null,ltRow(T.preFormula,(PARAMS.dccRate*100).toFixed(1)+"% max "+(cu==="EUR"?"€":cu+" ")+PARAMS.dccMax)+secPd(T.preMax,Math.round(stp.altri.rdc),cu,true));
+    if(isOn(e.j,"rdc")&&stp.altri.rdc>0)h+=S("DCC",null,ltRow(T.preFormula,(PARAMS.dccRate*100).toFixed(1)+"% max "+(cu==="EUR"?"€":cu+" ")+dccMaxFor(e))+secPd(T.preMax,Math.round(stp.altri.rdc),cu,true));
     if(isOn(e.j,"pq")&&stp.altri.pq>0)h+=S("QTY",null,ltRow(T.preFormula,Math.round(PARAMS.qtyPct*100)+"% BDG")+(tg.qt?ltRow(tr(e,"target","TARGET"),"QTY "+tg.qt):"")+secPd(T.preMax,Math.round(stp.altri.pq),cu,true));
   }
 
@@ -6716,7 +6728,7 @@ function rT(){try{
   h+='</div></div>';
   h+='<div class="wg" style="margin-bottom:20px">';
   h+='<div style="font-size:11px;font-weight:700;color:#cf5b5b;margin:12px 0 6px;text-transform:uppercase;letter-spacing:1px">DCC</div>';
-  h+=pRow("dccRate","Aliquota","",PARAMS.dccRate*100,"%",0.01)+pRow("dccMax","Max","",PARAMS.dccMax,"\u20ac",10);
+  h+=pRow("dccRate","Aliquota","",PARAMS.dccRate*100,"%",0.01)+pRow("dccMax","Max","EUR, GBP e CHF: importo tale e quale; altre valute (SEK, DKK, HUF...): controvalore arrotondato",PARAMS.dccMax,"\u20ac",10);
   h+='<div style="font-size:11px;font-weight:700;color:#cf8b4e;margin:12px 0 6px;text-transform:uppercase;letter-spacing:1px;display:flex;align-items:center;justify-content:space-between">Articoli Incentivati<label style="display:flex;align-items:center;gap:5px;cursor:pointer;font-size:10px;font-weight:400;color:#6b6560;text-transform:none;letter-spacing:0"><input type="checkbox" id="artEnabled"'+(PARAMS.artEnabled?' checked':'')+' style="accent-color:#cf8b4e;width:14px;height:14px;cursor:pointer"> Attivo</label></div>';
   h+='<div id="artEnabledWrap"'+(PARAMS.artEnabled?'':' style="display:none"')+'>'+pRow("artPct","% BDG per categoria","Premio = % x BDG nominale x n. categorie raggiunte",PARAMS.artPct*100,"%",0.01)+'</div>';
   h+='<div style="font-size:11px;font-weight:700;color:#9b6ec9;margin:12px 0 6px;text-transform:uppercase;letter-spacing:1px">QTY</div>';
@@ -11983,7 +11995,7 @@ function rSources(){try{
     sh+=" &nbsp;&#183;&nbsp; <b>SY:</b> "+(PARAMS.syPct*100)+"%";
     sh+=" &nbsp;&#183;&nbsp; <b>Privilege:</b> "+(PARAMS.privPct*100)+"%<br>";}
     sh+="<b>SAS:</b> &euro;"+PARAMS.sasRate+" max &euro;"+PARAMS.sasMax;
-    sh+=" &nbsp;&#183;&nbsp; <b>DCC:</b> "+(PARAMS.dccRate*100).toFixed(1)+"% max &euro;"+PARAMS.dccMax;
+    sh+=" &nbsp;&#183;&nbsp; <b>DCC:</b> "+(PARAMS.dccRate*100).toFixed(1)+"% max &euro;"+PARAMS.dccMax+" <span style=\"opacity:.7\">(GBP/CHF "+PARAMS.dccMax+"; altre valute = controvalore)</span>";
     if(PARAMS.artEnabled)sh+=" &nbsp;&#183;&nbsp; <b>Art.Inc:</b> "+(PARAMS.artPct*100)+"% BDG/cat";
     sh+=" &nbsp;&#183;&nbsp; <b>QTY:</b> "+(PARAMS.qtyPct*100)+"%";
     sh+=" &nbsp;&#183;&nbsp; <b>Malattia:</b> "+SICK_50+"gg=50%, "+SICK_0+"gg=0%";

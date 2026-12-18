@@ -212,7 +212,7 @@ function buildLetterSub(e){
     var al='',a=stp.altri;
     if(a.ra>0)al+=ltRow((e.ra||0)>0?T.artInd:_sf(T.artRow,{n:(cn.ac||0),p:catsBdgPct}),_lm(a.ra,cu));
     if(a.vi>0||(Array.isArray(viewVL)&&viewVL.length>0)){al+=ltRow(T.visRow,_lm(a.vi,cu));al+=visualRows();}
-    if(a.rdc>0)al+=ltRow(_sf(T.dccRow,{p:(PARAMS.dccRate*100).toFixed(1),v:_lm(cn.dv||0,cu),m:(cu==="EUR"?"€":cu+" ")+PARAMS.dccMax}),_lm(a.rdc,cu));
+    if(a.rdc>0)al+=ltRow(_sf(T.dccRow,{p:(PARAMS.dccRate*100).toFixed(1),v:_lm(cn.dv||0,cu),m:(cu==="EUR"?"€":cu+" ")+dccMaxFor(e)}),_lm(a.rdc,cu));
     if(a.pq>0)al+=ltRow(_sf(T.qtyRow,{t:(tg.qt||0),r:(cn.qc||0)}),_lm(a.pq,cu));
     if(a.rcs>0)al+=ltRow(T.csRow,_lm(a.rcs,cu));
     if(a.rsa>0)al+=ltRow(T.sasRow,_lm(a.rsa,cu));
@@ -230,7 +230,7 @@ function buildLetterSub(e){
       vb+=secPd(T.preMax,Math.round(stp.altri.vi),cu,true);
       h+=S(T.visRow,null,vb);
     }
-    if(isOn(e.j,"rdc")&&stp.altri.rdc>0)h+=S("DCC",null,ltRow(T.preFormula,(PARAMS.dccRate*100).toFixed(1)+"% max "+(cu==="EUR"?"€":cu+" ")+PARAMS.dccMax)+secPd(T.preMax,Math.round(stp.altri.rdc),cu,true));
+    if(isOn(e.j,"rdc")&&stp.altri.rdc>0)h+=S("DCC",null,ltRow(T.preFormula,(PARAMS.dccRate*100).toFixed(1)+"% max "+(cu==="EUR"?"€":cu+" ")+dccMaxFor(e))+secPd(T.preMax,Math.round(stp.altri.rdc),cu,true));
     if(isOn(e.j,"pq")&&stp.altri.pq>0)h+=S("QTY",null,ltRow(T.preFormula,Math.round(PARAMS.qtyPct*100)+"% BDG")+(tg.qt?ltRow(tr(e,"target","TARGET"),"QTY "+tg.qt):"")+secPd(T.preMax,Math.round(stp.altri.pq),cu,true));
   }
 

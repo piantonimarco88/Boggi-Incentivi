@@ -53,7 +53,7 @@ function gR(e){
         case "rs":formula=PARAMS.syPct*100+"% RLM"+(e.rl?"":" (RAL non caricata)");break;
         case "rp":formula=PARAMS.privPct*100+"% RLM"+(e.rl?"":" (RAL non caricata)");break;
         case "rsa":formula="\u20ac"+PARAMS.sasRate+"/SAS max \u20ac"+PARAMS.sasMax;break;
-        case "rdc":formula=PARAMS.dccRate*100+"% max \u20ac"+PARAMS.dccMax;break;
+        case "rdc":formula=PARAMS.dccRate*100+"% max \u20ac"+PARAMS.dccMax+" (valuta locale: GBP/CHF "+PARAMS.dccMax+", altre = controvalore)";break;
         case "ra":formula=PARAMS.artPct*100+"% BDG/cat (dati pivot non caricati)";break;
         case "pq":formula=PARAMS.qtyPct*100+"% BDG";break;
       }

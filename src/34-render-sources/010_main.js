@@ -318,7 +318,7 @@ function rSources(){try{
     sh+=" &nbsp;&#183;&nbsp; <b>SY:</b> "+(PARAMS.syPct*100)+"%";
     sh+=" &nbsp;&#183;&nbsp; <b>Privilege:</b> "+(PARAMS.privPct*100)+"%<br>";}
     sh+="<b>SAS:</b> &euro;"+PARAMS.sasRate+" max &euro;"+PARAMS.sasMax;
-    sh+=" &nbsp;&#183;&nbsp; <b>DCC:</b> "+(PARAMS.dccRate*100).toFixed(1)+"% max &euro;"+PARAMS.dccMax;
+    sh+=" &nbsp;&#183;&nbsp; <b>DCC:</b> "+(PARAMS.dccRate*100).toFixed(1)+"% max &euro;"+PARAMS.dccMax+" <span style=\"opacity:.7\">(GBP/CHF "+PARAMS.dccMax+"; altre valute = controvalore)</span>";
     if(PARAMS.artEnabled)sh+=" &nbsp;&#183;&nbsp; <b>Art.Inc:</b> "+(PARAMS.artPct*100)+"% BDG/cat";
     sh+=" &nbsp;&#183;&nbsp; <b>QTY:</b> "+(PARAMS.qtyPct*100)+"%";
     sh+=" &nbsp;&#183;&nbsp; <b>Malattia:</b> "+SICK_50+"gg=50%, "+SICK_0+"gg=0%";

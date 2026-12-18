@@ -495,7 +495,7 @@ function rT(){try{
   h+='</div></div>';
   h+='<div class="wg" style="margin-bottom:20px">';
   h+='<div style="font-size:11px;font-weight:700;color:#cf5b5b;margin:12px 0 6px;text-transform:uppercase;letter-spacing:1px">DCC</div>';
-  h+=pRow("dccRate","Aliquota","",PARAMS.dccRate*100,"%",0.01)+pRow("dccMax","Max","",PARAMS.dccMax,"\u20ac",10);
+  h+=pRow("dccRate","Aliquota","",PARAMS.dccRate*100,"%",0.01)+pRow("dccMax","Max","EUR, GBP e CHF: importo tale e quale; altre valute (SEK, DKK, HUF...): controvalore arrotondato",PARAMS.dccMax,"\u20ac",10);
   h+='<div style="font-size:11px;font-weight:700;color:#cf8b4e;margin:12px 0 6px;text-transform:uppercase;letter-spacing:1px;display:flex;align-items:center;justify-content:space-between">Articoli Incentivati<label style="display:flex;align-items:center;gap:5px;cursor:pointer;font-size:10px;font-weight:400;color:#6b6560;text-transform:none;letter-spacing:0"><input type="checkbox" id="artEnabled"'+(PARAMS.artEnabled?' checked':'')+' style="accent-color:#cf8b4e;width:14px;height:14px;cursor:pointer"> Attivo</label></div>';
   h+='<div id="artEnabledWrap"'+(PARAMS.artEnabled?'':' style="display:none"')+'>'+pRow("artPct","% BDG per categoria","Premio = % x BDG nominale x n. categorie raggiunte",PARAMS.artPct*100,"%",0.01)+'</div>';
   h+='<div style="font-size:11px;font-weight:700;color:#9b6ec9;margin:12px 0 6px;text-transform:uppercase;letter-spacing:1px">QTY</div>';
