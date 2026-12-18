@@ -132,3 +132,33 @@ test("lettera Dept con la nuova logica 2027 e in preventivo: stessa matrice Dept
   const prev = app.run("(function(){MODE='preventivo';return buildLetter(E[0])})()");
   assert.ok(prev.includes("92-95%"), "preventivo: matrice Dept mostrata a scopo informativo");
 });
+
+// ── Dept stores: niente box SAS in lettera; elenco Dept di default ───────────────────────
+test("lettera Dept: nessun box «Valore SAS → fatturato» (né nel mensile né nella nuova logica 2027); negozio normale sì", () => {
+  const app = loadBundle(); app.run(SETUP); app.run(IMPORT);
+  app.run("_applyRuleCfg({sas:[2026,7]})");
+  const sas = (i) => /SAS\s*(→|&rarr;|\u2192)\s*(FATTURAT|TURNOVER)|SAS VALUE|VALOR SAS/i.test(app.run("buildLetter(E[" + i + "])"));
+  assert.strictEqual(app.run("sasNewActive()"), true);
+  assert.strictEqual(sas(0), false, "SM Dept: niente box SAS");
+  assert.strictEqual(sas(1), true, "SM negozio normale: box SAS presente");
+  app.run("CFG_YEAR=2027;CFG_MONTH=1");
+  assert.strictEqual(sas(0), false, "gennaio 2027: SM Dept senza box SAS");
+  assert.strictEqual(sas(1), true, "gennaio 2027: negozio normale con box SAS");
+  // il flag No SAS continua a funzionare come prima
+  app.run("STORE_FLAGS['1401'].noSas=true");
+  assert.strictEqual(sas(1), false);
+});
+
+test("Dept di default: 1347, 1348, 1349, 1355 e 1370 hanno il flag Dept acceso (ruolo «… DEPT»)", () => {
+  const app = loadBundle();
+  app.run("STORE_FLAGS={};initStoreFlags()");
+  for (const sid of [1347, 1348, 1349, 1355, 1370]) {
+    assert.strictEqual(app.run("isD(" + sid + ")"), true, "negozio " + sid);
+  }
+  assert.strictEqual(app.run("isD(1401)"), false);
+  assert.strictEqual(app.run("getEffectiveJob({f:'SM',si:1370})"), "SM DEPT");
+  assert.strictEqual(app.run("getEffectiveJob({f:'SA',si:1355})"), "SA DEPT");
+  // un flag già impostato a mano non viene sovrascritto
+  app.run("STORE_FLAGS={'1370':{dept:false,noSas:false,noDig:true}};initStoreFlags()");
+  assert.strictEqual(app.run("isD(1370)"), false);
+});

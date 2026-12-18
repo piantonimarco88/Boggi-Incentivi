@@ -140,7 +140,7 @@ function buildLetterSub(e){
     }
     b1+='<div style="font-size:9px;color:#8a8680;margin-top:4px">Store: '+pctStore+"%</div>";
   }
-  if(!(STORE_FLAGS[sid]&&STORE_FLAGS[sid].noSas))b1+=sasLetterBlock(lang,ssi,isP,cu);
+  if(storeHasSasLetter(sid))b1+=sasLetterBlock(lang,ssi,isP,cu);
   if(e.ibFromAY)b1+='<div style="font-size:9px;margin-top:6px;padding:4px 8px;background:#fff8ee;border-left:3px solid #c9a96e;color:#856404;border-radius:0 4px 4px 0">BDG NETTO — pagato in busta paga come TRASFERTE (cod. 380)</div>';
   b1+=ltRow(isP?T.bdgMax:T.bdgFull,_lm(e.ib||0,cu));
   if(!isP){b1+=secPd(T.stepBdg,Math.round(fullStore?bdgFullAmt:0),cu,fullStore);}
