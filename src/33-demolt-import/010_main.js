@@ -6,7 +6,10 @@
 // MONTH in poi (preventivo ottobre 2026) — stesso pattern del blocco
 // SAS (SAS_MATRIX/sasNewActive in 50-params/010_main.js).
 // ============================================================
-var DEMOLT_MATRIX_STORE={bpA:[0.70,0.90],bpB:[0.95,0.98],grid:[[0.50,0.65,0.80],[0.60,0.75,0.90],[0.70,0.85,1.00]]};
+// bpBDept: fasce ACCURACY dei Dept stores (decisione 18/12/2026: −3 punti per fascia rispetto ai negozi normali,
+// quindi <92 / 92-95 / ≥95). Fasce «% DCC eseguiti» (bpA) e griglia restano quelle del negozio: stessa matrice.
+// Vive dentro DEMOLT_MATRIX_STORE così si salva/ripristina con la configurazione e con la sessione.
+var DEMOLT_MATRIX_STORE={bpA:[0.70,0.90],bpB:[0.95,0.98],bpBDept:[0.92,0.95],grid:[[0.50,0.65,0.80],[0.60,0.75,0.90],[0.70,0.85,1.00]]};
 var DEMOLT_MATRIX_FC={bpA:[0.80,0.95],bpB:[0.80,0.95],grid:[[0.50,0.65,0.80],[0.60,0.75,0.90],[0.70,0.85,1.00]]};
 var DEMOLT_CUTOFF_YEAR=2026,DEMOLT_CUTOFF_MONTH=10;
 function demoltActive(){return (CFG_YEAR>DEMOLT_CUTOFF_YEAR)||(CFG_YEAR===DEMOLT_CUTOFF_YEAR&&CFG_MONTH>=DEMOLT_CUTOFF_MONTH);}
@@ -33,6 +36,22 @@ function demoltFcAligned(){return (CFG_YEAR>DEMOLT_FCALIGN_YEAR)||(CFG_YEAR===DE
 function demoltMatrixFc(){
   if(!demoltFcAligned())return DEMOLT_MATRIX_FC;
   return {bpA:DEMOLT_MATRIX_FC.bpA,bpB:DEMOLT_MATRIX_STORE.bpA.slice(),grid:DEMOLT_MATRIX_FC.grid};
+}
+// Matrice negozio per uno store: i Dept stores usano le fasce accuracy dedicate (bpBDept), tutto il resto è del negozio normale.
+function demoltMatrixStoreFor(sid){
+  var M=DEMOLT_MATRIX_STORE;
+  if(typeof isD==="function"&&isD(sid)&&M.bpBDept)return {bpA:M.bpA,bpB:M.bpBDept,grid:M.grid};
+  return M;
+}
+// Ricalcola la % riconosciuta dei soli Dept stores già importati (compl/acc sono salvati): serve quando si
+// modificano le fasce accuracy Dept in Configurazione. Non si usa al ripristino sessione: i risultati importati
+// restano congelati com'erano.
+function demoltRepriceStores(){
+  Object.keys(DEMOLT_RESULT_STORE||{}).forEach(function(sid){
+    var r=DEMOLT_RESULT_STORE[sid];if(!r||typeof isD!=="function"||!isD(sid))return;
+    var p=demoltPct(demoltMatrixStoreFor(sid),r.compl,r.acc);
+    if(p!=null)r.pct=p;
+  });
 }
 function demoltBandIdx(v,bp){if(v==null)return null;return v<bp[0]?0:(v<bp[1]?1:2);}
 function demoltPct(matrix,valA,valB){var ai=demoltBandIdx(valA,matrix.bpA),bi=demoltBandIdx(valB,matrix.bpB);if(ai==null||bi==null)return null;return matrix.grid[ai][bi];}
@@ -108,7 +127,7 @@ function demoltProcessInventari(sh){
   var nStore=0;
   Object.keys(byStore).forEach(function(sid){
     var s=byStore[sid];if(s.usa)return;
-    var pct=demoltPct(DEMOLT_MATRIX_STORE,s.compl,s.acc);
+    var pct=demoltPct(demoltMatrixStoreFor(sid),s.compl,s.acc);
     if(pct==null)return;
     DEMOLT_RESULT_STORE[sid]={pct:pct,compl:s.compl,acc:s.acc};nStore++;
   });

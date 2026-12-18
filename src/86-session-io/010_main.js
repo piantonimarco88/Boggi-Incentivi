@@ -163,6 +163,7 @@ function loadSession(input){
       if(state.demolt_matrix_store.grid)DEMOLT_MATRIX_STORE.grid=state.demolt_matrix_store.grid;
       if(state.demolt_matrix_store.bpA)DEMOLT_MATRIX_STORE.bpA=state.demolt_matrix_store.bpA;
       if(state.demolt_matrix_store.bpB)DEMOLT_MATRIX_STORE.bpB=state.demolt_matrix_store.bpB;
+      if(state.demolt_matrix_store.bpBDept)DEMOLT_MATRIX_STORE.bpBDept=state.demolt_matrix_store.bpBDept;
     }
     if(state.demolt_matrix_fc){
       if(state.demolt_matrix_fc.grid)DEMOLT_MATRIX_FC.grid=state.demolt_matrix_fc.grid;
@@ -239,6 +240,7 @@ function loadConfig(evt){var f=evt.target.files[0];if(!f)return;var reader=new F
       if(cfg.demolt_matrix_store.grid)DEMOLT_MATRIX_STORE.grid=cfg.demolt_matrix_store.grid;
       if(cfg.demolt_matrix_store.bpA)DEMOLT_MATRIX_STORE.bpA=cfg.demolt_matrix_store.bpA;
       if(cfg.demolt_matrix_store.bpB)DEMOLT_MATRIX_STORE.bpB=cfg.demolt_matrix_store.bpB;
+      if(cfg.demolt_matrix_store.bpBDept)DEMOLT_MATRIX_STORE.bpBDept=cfg.demolt_matrix_store.bpBDept;
     }
     if(cfg.demolt_matrix_fc){
       if(cfg.demolt_matrix_fc.grid)DEMOLT_MATRIX_FC.grid=cfg.demolt_matrix_fc.grid;

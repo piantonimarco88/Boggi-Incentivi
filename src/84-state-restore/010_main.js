@@ -31,6 +31,7 @@ if(window._autoState){try{
     if(as.demolt_matrix_store.grid)DEMOLT_MATRIX_STORE.grid=as.demolt_matrix_store.grid;
     if(as.demolt_matrix_store.bpA)DEMOLT_MATRIX_STORE.bpA=as.demolt_matrix_store.bpA;
     if(as.demolt_matrix_store.bpB)DEMOLT_MATRIX_STORE.bpB=as.demolt_matrix_store.bpB;
+    if(as.demolt_matrix_store.bpBDept)DEMOLT_MATRIX_STORE.bpBDept=as.demolt_matrix_store.bpBDept;
   }
   if(as.demolt_matrix_fc){
     if(as.demolt_matrix_fc.grid)DEMOLT_MATRIX_FC.grid=as.demolt_matrix_fc.grid;

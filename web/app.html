@@ -1125,7 +1125,10 @@ var SEAS_TARGETS_DEFAULT=JSON.parse(JSON.stringify(SEAS_TARGETS));
 // MONTH in poi (preventivo ottobre 2026) — stesso pattern del blocco
 // SAS (SAS_MATRIX/sasNewActive in 50-params/010_main.js).
 // ============================================================
-var DEMOLT_MATRIX_STORE={bpA:[0.70,0.90],bpB:[0.95,0.98],grid:[[0.50,0.65,0.80],[0.60,0.75,0.90],[0.70,0.85,1.00]]};
+// bpBDept: fasce ACCURACY dei Dept stores (decisione 18/12/2026: −3 punti per fascia rispetto ai negozi normali,
+// quindi <92 / 92-95 / ≥95). Fasce «% DCC eseguiti» (bpA) e griglia restano quelle del negozio: stessa matrice.
+// Vive dentro DEMOLT_MATRIX_STORE così si salva/ripristina con la configurazione e con la sessione.
+var DEMOLT_MATRIX_STORE={bpA:[0.70,0.90],bpB:[0.95,0.98],bpBDept:[0.92,0.95],grid:[[0.50,0.65,0.80],[0.60,0.75,0.90],[0.70,0.85,1.00]]};
 var DEMOLT_MATRIX_FC={bpA:[0.80,0.95],bpB:[0.80,0.95],grid:[[0.50,0.65,0.80],[0.60,0.75,0.90],[0.70,0.85,1.00]]};
 var DEMOLT_CUTOFF_YEAR=2026,DEMOLT_CUTOFF_MONTH=10;
 function demoltActive(){return (CFG_YEAR>DEMOLT_CUTOFF_YEAR)||(CFG_YEAR===DEMOLT_CUTOFF_YEAR&&CFG_MONTH>=DEMOLT_CUTOFF_MONTH);}
@@ -1152,6 +1155,22 @@ function demoltFcAligned(){return (CFG_YEAR>DEMOLT_FCALIGN_YEAR)||(CFG_YEAR===DE
 function demoltMatrixFc(){
   if(!demoltFcAligned())return DEMOLT_MATRIX_FC;
   return {bpA:DEMOLT_MATRIX_FC.bpA,bpB:DEMOLT_MATRIX_STORE.bpA.slice(),grid:DEMOLT_MATRIX_FC.grid};
+}
+// Matrice negozio per uno store: i Dept stores usano le fasce accuracy dedicate (bpBDept), tutto il resto è del negozio normale.
+function demoltMatrixStoreFor(sid){
+  var M=DEMOLT_MATRIX_STORE;
+  if(typeof isD==="function"&&isD(sid)&&M.bpBDept)return {bpA:M.bpA,bpB:M.bpBDept,grid:M.grid};
+  return M;
+}
+// Ricalcola la % riconosciuta dei soli Dept stores già importati (compl/acc sono salvati): serve quando si
+// modificano le fasce accuracy Dept in Configurazione. Non si usa al ripristino sessione: i risultati importati
+// restano congelati com'erano.
+function demoltRepriceStores(){
+  Object.keys(DEMOLT_RESULT_STORE||{}).forEach(function(sid){
+    var r=DEMOLT_RESULT_STORE[sid];if(!r||typeof isD!=="function"||!isD(sid))return;
+    var p=demoltPct(demoltMatrixStoreFor(sid),r.compl,r.acc);
+    if(p!=null)r.pct=p;
+  });
 }
 function demoltBandIdx(v,bp){if(v==null)return null;return v<bp[0]?0:(v<bp[1]?1:2);}
 function demoltPct(matrix,valA,valB){var ai=demoltBandIdx(valA,matrix.bpA),bi=demoltBandIdx(valB,matrix.bpB);if(ai==null||bi==null)return null;return matrix.grid[ai][bi];}
@@ -1227,7 +1246,7 @@ function demoltProcessInventari(sh){
   var nStore=0;
   Object.keys(byStore).forEach(function(sid){
     var s=byStore[sid];if(s.usa)return;
-    var pct=demoltPct(DEMOLT_MATRIX_STORE,s.compl,s.acc);
+    var pct=demoltPct(demoltMatrixStoreFor(sid),s.compl,s.acc);
     if(pct==null)return;
     DEMOLT_RESULT_STORE[sid]={pct:pct,compl:s.compl,acc:s.acc};nStore++;
   });
@@ -1595,7 +1614,7 @@ function paramsMigrate(p){
 initTC();
 var SICK_50=1,SICK_0=2;
 // Month/Year config (1-12)
-var APP_VERSION='9.164'; // Auto-update: il wrapper .exe legge questa riga per confrontare versioni
+var APP_VERSION='9.166'; // Auto-update: il wrapper .exe legge questa riga per confrontare versioni
 // Changelog breve mostrato IN-APP (banner a comparsa quando la versione cambia rispetto
 // all'ultima vista su questo PC — vedi _showChangelogBanner più sotto). Si aggiorna da solo
 // col resto di app.html, nessun rebuild/reinstall del wrapper .exe necessario.
@@ -1782,6 +1801,7 @@ if(window._autoState){try{
     if(as.demolt_matrix_store.grid)DEMOLT_MATRIX_STORE.grid=as.demolt_matrix_store.grid;
     if(as.demolt_matrix_store.bpA)DEMOLT_MATRIX_STORE.bpA=as.demolt_matrix_store.bpA;
     if(as.demolt_matrix_store.bpB)DEMOLT_MATRIX_STORE.bpB=as.demolt_matrix_store.bpB;
+    if(as.demolt_matrix_store.bpBDept)DEMOLT_MATRIX_STORE.bpBDept=as.demolt_matrix_store.bpBDept;
   }
   if(as.demolt_matrix_fc){
     if(as.demolt_matrix_fc.grid)DEMOLT_MATRIX_FC.grid=as.demolt_matrix_fc.grid;
@@ -2102,6 +2122,7 @@ function loadSession(input){
       if(state.demolt_matrix_store.grid)DEMOLT_MATRIX_STORE.grid=state.demolt_matrix_store.grid;
       if(state.demolt_matrix_store.bpA)DEMOLT_MATRIX_STORE.bpA=state.demolt_matrix_store.bpA;
       if(state.demolt_matrix_store.bpB)DEMOLT_MATRIX_STORE.bpB=state.demolt_matrix_store.bpB;
+      if(state.demolt_matrix_store.bpBDept)DEMOLT_MATRIX_STORE.bpBDept=state.demolt_matrix_store.bpBDept;
     }
     if(state.demolt_matrix_fc){
       if(state.demolt_matrix_fc.grid)DEMOLT_MATRIX_FC.grid=state.demolt_matrix_fc.grid;
@@ -2178,6 +2199,7 @@ function loadConfig(evt){var f=evt.target.files[0];if(!f)return;var reader=new F
       if(cfg.demolt_matrix_store.grid)DEMOLT_MATRIX_STORE.grid=cfg.demolt_matrix_store.grid;
       if(cfg.demolt_matrix_store.bpA)DEMOLT_MATRIX_STORE.bpA=cfg.demolt_matrix_store.bpA;
       if(cfg.demolt_matrix_store.bpB)DEMOLT_MATRIX_STORE.bpB=cfg.demolt_matrix_store.bpB;
+      if(cfg.demolt_matrix_store.bpBDept)DEMOLT_MATRIX_STORE.bpBDept=cfg.demolt_matrix_store.bpBDept;
     }
     if(cfg.demolt_matrix_fc){
       if(cfg.demolt_matrix_fc.grid)DEMOLT_MATRIX_FC.grid=cfg.demolt_matrix_fc.grid;
@@ -4386,10 +4408,11 @@ var _DEMOLT_LT={
 };
 // % con 2 decimali (virgola, come il resto della lettera), troncata e non arrotondata: un 94,996% non deve comparire come "95,00%" dentro la fascia <95%.
 function demoltPct2(v){return (Math.floor((v||0)*10000+1e-6)/100).toFixed(2).replace('.',',')+'%';}
-function demoltLetterBlock(lang,dr,isP,cu,isArea){
+// storeSid (opzionale, solo negozio): id del negozio, per usare le fasce accuracy dedicate ai Dept stores.
+function demoltLetterBlock(lang,dr,isP,cu,isArea,storeSid){
   if(typeof demoltActive!=='function'||!demoltActive())return '';
   var T=_DEMOLT_LT[lang]||_DEMOLT_LT.INGLESE;
-  var matrix=isArea?demoltMatrixFc():DEMOLT_MATRIX_STORE;
+  var matrix=isArea?demoltMatrixFc():(storeSid!=null?demoltMatrixStoreFor(String(storeSid)):DEMOLT_MATRIX_STORE);
   var bpA=matrix.bpA,bpB=matrix.bpB;
   var hasData=!isP&&dr&&dr.pct!=null; // import inventari disponibile solo in consuntivo
   var valA=hasData?(isArea?dr.invio:dr.compl):null,valB=hasData?(isArea?dr.compl:dr.acc):null;
@@ -4580,17 +4603,17 @@ function buildLetter(e){
     var _demT=_DEMOLT_LT[lang]||_DEMOLT_LT.INGLESE;
     var _demMaturato=_demDr.pct>0?Math.round(tc/_demDr.pct):tc;
     h+='<div class="lt-total" style="opacity:.6"><div><div class="lt-total-label">'+esc(_demT.maturato)+'</div></div><div class="lt-total-val">'+fc(_demMaturato,cu)+'</div></div>';
-    h+=demoltLetterBlock(lang,_demDr,isP,cu,false);
+    h+=demoltLetterBlock(lang,_demDr,isP,cu,false,sid);
     h+='<div style="text-align:center;font-size:12px;font-weight:700;color:#a07d2c;margin:4px 0">× '+Math.round(_demDr.pct*100)+'% → </div>';
     h+='<div class="lt-total"><div><div class="lt-total-label">'+esc(_demT.erogare)+'</div><div class="lt-total-pct">'+pctSal+esc(tr(e,"over_sal","% OVER SALARY"))+"</div></div><div class=\"lt-total-val\">"+fc(tc,cu)+"</div></div>";
   }
   else if(tc>0){
     h+='<div class="lt-total"><div><div class="lt-total-label">'+totalLabel+'</div><div class="lt-total-pct">'+pctSal+esc(tr(e,"over_sal","% OVER SALARY"))+"</div></div><div class=\"lt-total-val\">"+fc(tc,cu)+"</div></div>";
-    if(_demActive)h+=demoltLetterBlock(lang,_demDr,isP,cu,false);
+    if(_demActive)h+=demoltLetterBlock(lang,_demDr,isP,cu,false,sid);
   }
   else{
     h+='<div class="lt-total"><div><div class="lt-total-label" style="color:#cf5b5b">NO INCENTIVE</div></div><div class="lt-total-val" style="color:#6b6560">'+fc(0,cu)+"</div></div>";
-    if(_demActive)h+=demoltLetterBlock(lang,_demDr,isP,cu,false);
+    if(_demActive)h+=demoltLetterBlock(lang,_demDr,isP,cu,false,sid);
   }
   h+='<div class="lt-footer"><div style="font-weight:600;margin-bottom:6px">'+esc(tr(e,"rules","THE DELIVERED INCENTIVES FOLLOW THE RULE"))+'</div><div style="white-space:pre-wrap">'+esc(getDiscl(e))+"</div></div></div>";
   return h}
@@ -5644,12 +5667,12 @@ function buildLetterSub(e){
     :'<div class="lt-total"><div><div class="lt-total-label" style="color:#cf5b5b">NO INCENTIVE</div></div><div class="lt-total-val" style="color:#6b6560">'+fc(0,cu)+'</div></div>';
   var DT=_DEMOLT_LT[lang]||_DEMOLT_LT.INGLESE;
   if(demOn&&isP){
-    h+='</div><div style="padding:0 28px;background:#fff">'+demoltLetterBlock(lang,null,true,cu,false)+'</div>'+totHtml;
+    h+='</div><div style="padding:0 28px;background:#fff">'+demoltLetterBlock(lang,null,true,cu,false,sid)+'</div>'+totHtml;
   }else if(demOn){
     // Coefficiente Inventari su tutte le voci: premio maturato -> matrice -> premio dopo Inventari
     h+='</div>';
     h+='<div class="lt-total" style="opacity:.6"><div><div class="lt-total-label">'+esc(DT.maturato)+'</div></div><div class="lt-total-val">'+fc(stp.maturato,cu)+'</div></div>';
-    h+='<div style="padding:0 28px;background:#fff">'+demoltLetterBlock(lang,dr,isP,cu,false);
+    h+='<div style="padding:0 28px;background:#fff">'+demoltLetterBlock(lang,dr,isP,cu,false,sid);
     if(dr&&dr.pct!=null)h+='<div style="text-align:center;font-size:12px;font-weight:700;color:#a07d2c;margin:8px 0">× '+Math.round(dr.pct*100)+'% →</div>';
     h+='</div>';
     {
@@ -6686,6 +6709,10 @@ function rT(){try{
   h+='</div>';
   h+='<div style="font-size:10px;color:#8a8680;margin:2px 0">Soglie fasce <b>accuracy</b> (%, bassa\u2192alta)</div><div style="display:flex;gap:6px;margin-bottom:8px">';
   for(var _dsi2=0;_dsi2<2;_dsi2++)h+='<input class="cfg-input dem-st-bandB" type="number" data-i="'+_dsi2+'" value="'+Math.round(_dsbb[_dsi2]*100)+'" step="1" min="0" max="100" style="width:56px;text-align:center">';
+  h+='</div>';
+  var _dsbd=DEMOLT_MATRIX_STORE.bpBDept||[0.92,0.95];
+  h+='<div style="font-size:10px;color:#8a8680;margin:2px 0">Soglie fasce <b>accuracy</b> &mdash; <b>Dept stores</b> (%, bassa\u2192alta). Stessa griglia e stesse fasce completamento del negozio; vale dal mese di attivazione Dept (sezione Date di attivazione).</div><div style="display:flex;gap:6px;margin-bottom:8px">';
+  for(var _dsi3=0;_dsi3<2;_dsi3++)h+='<input class="cfg-input dem-st-bandBDept" type="number" data-i="'+_dsi3+'" value="'+Math.round(_dsbd[_dsi3]*100)+'" step="1" min="0" max="100" style="width:56px;text-align:center">';
   h+='</div></div>';
   h+='<div class="wg" style="margin-bottom:20px">';
   h+='<div style="font-size:11px;font-weight:700;color:#cf5b5b;margin:12px 0 6px;text-transform:uppercase;letter-spacing:1px">DCC</div>';
@@ -6820,6 +6847,10 @@ function rT(){try{
   document.querySelectorAll(".dem-st-bandB").forEach(function(inp){inp.onchange=function(){
     var i=parseInt(inp.getAttribute("data-i")),v=parseFloat(inp.value);
     if(isNaN(v))return;DEMOLT_MATRIX_STORE.bpB[i]=v/100;markDirty();rT();}});
+  document.querySelectorAll(".dem-st-bandBDept").forEach(function(inp){inp.onchange=function(){
+    var i=parseInt(inp.getAttribute("data-i")),v=parseFloat(inp.value);
+    if(isNaN(v))return;if(!DEMOLT_MATRIX_STORE.bpBDept)DEMOLT_MATRIX_STORE.bpBDept=[0.92,0.95];
+    DEMOLT_MATRIX_STORE.bpBDept[i]=v/100;demoltRepriceStores();markDirty();rT();}});
   var artEnabledCb=document.getElementById("artEnabled");if(artEnabledCb)artEnabledCb.onchange=function(){PARAMS.artEnabled=this.checked;var wrap=document.getElementById("artEnabledWrap");if(wrap)wrap.style.display=this.checked?"":"none";markDirty();rC();};
   document.querySelectorAll(".tb").forEach(function(b){
     if(b.getAttribute("data-r")){b.onclick=function(){var r=b.getAttribute("data-r"),k=b.getAttribute("data-k");if(!TC[r]){TC[r]={};KP.forEach(function(kk){TC[r][kk]=false})}TC[r][k]=!TC[r][k];markDirty();rC();rT()}}

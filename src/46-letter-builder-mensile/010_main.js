@@ -208,10 +208,11 @@ var _DEMOLT_LT={
 };
 // % con 2 decimali (virgola, come il resto della lettera), troncata e non arrotondata: un 94,996% non deve comparire come "95,00%" dentro la fascia <95%.
 function demoltPct2(v){return (Math.floor((v||0)*10000+1e-6)/100).toFixed(2).replace('.',',')+'%';}
-function demoltLetterBlock(lang,dr,isP,cu,isArea){
+// storeSid (opzionale, solo negozio): id del negozio, per usare le fasce accuracy dedicate ai Dept stores.
+function demoltLetterBlock(lang,dr,isP,cu,isArea,storeSid){
   if(typeof demoltActive!=='function'||!demoltActive())return '';
   var T=_DEMOLT_LT[lang]||_DEMOLT_LT.INGLESE;
-  var matrix=isArea?demoltMatrixFc():DEMOLT_MATRIX_STORE;
+  var matrix=isArea?demoltMatrixFc():(storeSid!=null?demoltMatrixStoreFor(String(storeSid)):DEMOLT_MATRIX_STORE);
   var bpA=matrix.bpA,bpB=matrix.bpB;
   var hasData=!isP&&dr&&dr.pct!=null; // import inventari disponibile solo in consuntivo
   var valA=hasData?(isArea?dr.invio:dr.compl):null,valB=hasData?(isArea?dr.compl:dr.acc):null;
@@ -402,17 +403,17 @@ function buildLetter(e){
     var _demT=_DEMOLT_LT[lang]||_DEMOLT_LT.INGLESE;
     var _demMaturato=_demDr.pct>0?Math.round(tc/_demDr.pct):tc;
     h+='<div class="lt-total" style="opacity:.6"><div><div class="lt-total-label">'+esc(_demT.maturato)+'</div></div><div class="lt-total-val">'+fc(_demMaturato,cu)+'</div></div>';
-    h+=demoltLetterBlock(lang,_demDr,isP,cu,false);
+    h+=demoltLetterBlock(lang,_demDr,isP,cu,false,sid);
     h+='<div style="text-align:center;font-size:12px;font-weight:700;color:#a07d2c;margin:4px 0">× '+Math.round(_demDr.pct*100)+'% → </div>';
     h+='<div class="lt-total"><div><div class="lt-total-label">'+esc(_demT.erogare)+'</div><div class="lt-total-pct">'+pctSal+esc(tr(e,"over_sal","% OVER SALARY"))+"</div></div><div class=\"lt-total-val\">"+fc(tc,cu)+"</div></div>";
   }
   else if(tc>0){
     h+='<div class="lt-total"><div><div class="lt-total-label">'+totalLabel+'</div><div class="lt-total-pct">'+pctSal+esc(tr(e,"over_sal","% OVER SALARY"))+"</div></div><div class=\"lt-total-val\">"+fc(tc,cu)+"</div></div>";
-    if(_demActive)h+=demoltLetterBlock(lang,_demDr,isP,cu,false);
+    if(_demActive)h+=demoltLetterBlock(lang,_demDr,isP,cu,false,sid);
   }
   else{
     h+='<div class="lt-total"><div><div class="lt-total-label" style="color:#cf5b5b">NO INCENTIVE</div></div><div class="lt-total-val" style="color:#6b6560">'+fc(0,cu)+"</div></div>";
-    if(_demActive)h+=demoltLetterBlock(lang,_demDr,isP,cu,false);
+    if(_demActive)h+=demoltLetterBlock(lang,_demDr,isP,cu,false,sid);
   }
   h+='<div class="lt-footer"><div style="font-weight:600;margin-bottom:6px">'+esc(tr(e,"rules","THE DELIVERED INCENTIVES FOLLOW THE RULE"))+'</div><div style="white-space:pre-wrap">'+esc(getDiscl(e))+"</div></div></div>";
   return h}

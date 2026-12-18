@@ -488,6 +488,10 @@ function rT(){try{
   h+='</div>';
   h+='<div style="font-size:10px;color:#8a8680;margin:2px 0">Soglie fasce <b>accuracy</b> (%, bassa\u2192alta)</div><div style="display:flex;gap:6px;margin-bottom:8px">';
   for(var _dsi2=0;_dsi2<2;_dsi2++)h+='<input class="cfg-input dem-st-bandB" type="number" data-i="'+_dsi2+'" value="'+Math.round(_dsbb[_dsi2]*100)+'" step="1" min="0" max="100" style="width:56px;text-align:center">';
+  h+='</div>';
+  var _dsbd=DEMOLT_MATRIX_STORE.bpBDept||[0.92,0.95];
+  h+='<div style="font-size:10px;color:#8a8680;margin:2px 0">Soglie fasce <b>accuracy</b> &mdash; <b>Dept stores</b> (%, bassa\u2192alta). Stessa griglia e stesse fasce completamento del negozio; vale dal mese di attivazione Dept (sezione Date di attivazione).</div><div style="display:flex;gap:6px;margin-bottom:8px">';
+  for(var _dsi3=0;_dsi3<2;_dsi3++)h+='<input class="cfg-input dem-st-bandBDept" type="number" data-i="'+_dsi3+'" value="'+Math.round(_dsbd[_dsi3]*100)+'" step="1" min="0" max="100" style="width:56px;text-align:center">';
   h+='</div></div>';
   h+='<div class="wg" style="margin-bottom:20px">';
   h+='<div style="font-size:11px;font-weight:700;color:#cf5b5b;margin:12px 0 6px;text-transform:uppercase;letter-spacing:1px">DCC</div>';
@@ -622,6 +626,10 @@ function rT(){try{
   document.querySelectorAll(".dem-st-bandB").forEach(function(inp){inp.onchange=function(){
     var i=parseInt(inp.getAttribute("data-i")),v=parseFloat(inp.value);
     if(isNaN(v))return;DEMOLT_MATRIX_STORE.bpB[i]=v/100;markDirty();rT();}});
+  document.querySelectorAll(".dem-st-bandBDept").forEach(function(inp){inp.onchange=function(){
+    var i=parseInt(inp.getAttribute("data-i")),v=parseFloat(inp.value);
+    if(isNaN(v))return;if(!DEMOLT_MATRIX_STORE.bpBDept)DEMOLT_MATRIX_STORE.bpBDept=[0.92,0.95];
+    DEMOLT_MATRIX_STORE.bpBDept[i]=v/100;demoltRepriceStores();markDirty();rT();}});
   var artEnabledCb=document.getElementById("artEnabled");if(artEnabledCb)artEnabledCb.onchange=function(){PARAMS.artEnabled=this.checked;var wrap=document.getElementById("artEnabledWrap");if(wrap)wrap.style.display=this.checked?"":"none";markDirty();rC();};
   document.querySelectorAll(".tb").forEach(function(b){
     if(b.getAttribute("data-r")){b.onclick=function(){var r=b.getAttribute("data-r"),k=b.getAttribute("data-k");if(!TC[r]){TC[r]={};KP.forEach(function(kk){TC[r][kk]=false})}TC[r][k]=!TC[r][k];markDirty();rC();rT()}}

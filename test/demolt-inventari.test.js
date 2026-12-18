@@ -166,3 +166,38 @@ test("FC con due aree (stesso nome): la riga si sceglie dalla colonna Area, non 
     assert.strictEqual(res["Z2"].compl, 0.875); // area FR
   }
 });
+
+// ── Dept stores: fasce accuracy dedicate (−3 punti: <92 / 92-95 / ≥95), DCC e griglia come il negozio ──
+test("Dept stores: accuracy con fasce 92/95, negozio normale 95/98, stessa griglia e stesso DCC", () => {
+  const c = vm.createContext({
+    CFG_YEAR: 2026, CFG_MONTH: 12, MODE: "consuntivo",
+    FC_EMP: {}, FC_MAP: {},
+    isUSA: () => false,
+    isD: (sid) => ["2", "4", "5"].includes(String(sid)),
+  });
+  vm.runInContext(SRC, c);
+  assert.strictEqual(JSON.stringify(get(c, "DEMOLT_MATRIX_STORE").bpBDept), "[0.92,0.95]");
+  // stessi dati per un negozio normale (1) e un Dept (2): compl 95% (≥90), accuracy 96%
+  run(c, { negozi: neg([
+    ["1", "Normale", "MARIO ROSSI", "DCC", 0.96, 15, 15, 15, 0.95],
+    ["2", "Dept", "MARIO ROSSI", "DCC", 0.96, 15, 15, 15, 0.95],
+    ["3", "Normale", "MARIO ROSSI", "DCC", 0.93, 15, 15, 15, 0.95],
+    ["4", "Dept", "MARIO ROSSI", "DCC", 0.93, 15, 15, 15, 0.95],
+    ["5", "Dept", "MARIO ROSSI", "DCC", 0.91, 15, 15, 15, 0.95],
+  ]) });
+  const st = get(c, "DEMOLT_RESULT_STORE");
+  assert.strictEqual(st["1"].pct, 0.85); // 96% < 98 → fascia centrale (95-98) × DCC ≥90
+  assert.strictEqual(st["2"].pct, 1);    // Dept: 96% ≥ 95 → fascia alta
+  assert.strictEqual(st["3"].pct, 0.7);  // 93% < 95 → fascia bassa negozio normale
+  assert.strictEqual(st["4"].pct, 0.85); // Dept: 93% nella fascia 92-95
+  assert.strictEqual(st["5"].pct, 0.7);  // Dept: 91% < 92 → fascia bassa
+});
+
+test("Dept stores: demoltRepriceStores riallinea la % già salvata dei soli Dept (fasce Dept modificate)", () => {
+  const c = vm.createContext({ CFG_YEAR: 2026, CFG_MONTH: 12, isUSA: () => false, isD: (sid) => String(sid) === "2" });
+  vm.runInContext(SRC, c);
+  vm.runInContext(`DEMOLT_RESULT_STORE={"1":{pct:0.85,compl:0.95,acc:0.96},"2":{pct:0.85,compl:0.95,acc:0.96}};demoltRepriceStores();`, c);
+  const st = get(c, "DEMOLT_RESULT_STORE");
+  assert.strictEqual(st["1"].pct, 0.85);
+  assert.strictEqual(st["2"].pct, 1);
+});

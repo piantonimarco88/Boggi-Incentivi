@@ -256,12 +256,12 @@ function buildLetterSub(e){
     :'<div class="lt-total"><div><div class="lt-total-label" style="color:#cf5b5b">NO INCENTIVE</div></div><div class="lt-total-val" style="color:#6b6560">'+fc(0,cu)+'</div></div>';
   var DT=_DEMOLT_LT[lang]||_DEMOLT_LT.INGLESE;
   if(demOn&&isP){
-    h+='</div><div style="padding:0 28px;background:#fff">'+demoltLetterBlock(lang,null,true,cu,false)+'</div>'+totHtml;
+    h+='</div><div style="padding:0 28px;background:#fff">'+demoltLetterBlock(lang,null,true,cu,false,sid)+'</div>'+totHtml;
   }else if(demOn){
     // Coefficiente Inventari su tutte le voci: premio maturato -> matrice -> premio dopo Inventari
     h+='</div>';
     h+='<div class="lt-total" style="opacity:.6"><div><div class="lt-total-label">'+esc(DT.maturato)+'</div></div><div class="lt-total-val">'+fc(stp.maturato,cu)+'</div></div>';
-    h+='<div style="padding:0 28px;background:#fff">'+demoltLetterBlock(lang,dr,isP,cu,false);
+    h+='<div style="padding:0 28px;background:#fff">'+demoltLetterBlock(lang,dr,isP,cu,false,sid);
     if(dr&&dr.pct!=null)h+='<div style="text-align:center;font-size:12px;font-weight:700;color:#a07d2c;margin:8px 0">× '+Math.round(dr.pct*100)+'% →</div>';
     h+='</div>';
     {
