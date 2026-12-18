@@ -51,7 +51,7 @@ function saveSession(){
       D:{e:E,t:D.t,c:D.c,cs:D.cs,s:D.s,v:D.v,tr:D.tr,usa:D.usa,uq:D.uq,us:D.us,d:D.d,vl:D.vl,ur:D.ur},
       tc:TC,sick50:SICK_50,sick0:SICK_0,params:PARAMS,mode:MODE,region:REGION,prize_mode:PRIZE_MODE,season_period:SEASON_PERIOD,
       seas:SEAS,seas_cfg:SEAS_CFG,seas_targets:SEAS_TARGETS,sas_matrix:SAS_MATRIX,
-      demolt_matrix_store:DEMOLT_MATRIX_STORE,demolt_matrix_fc:DEMOLT_MATRIX_FC,
+      demolt_matrix_store:DEMOLT_MATRIX_STORE,demolt_matrix_dept:DEMOLT_MATRIX_DEPT,demolt_matrix_fc:DEMOLT_MATRIX_FC,
       demolt_result_store:DEMOLT_RESULT_STORE,demolt_result_fc:DEMOLT_RESULT_FC,demolt_check:DEMOLT_CHECK,
       agg:AGG,vl:VL,usa_p:USA_P,store_flags:STORE_FLAGS,
       cfg_month:CFG_MONTH,cfg_year:CFG_YEAR,cfg_pdf_path:CFG_PDF_PATH,cfg_season:CFG_SEASON,
@@ -163,8 +163,8 @@ function loadSession(input){
       if(state.demolt_matrix_store.grid)DEMOLT_MATRIX_STORE.grid=state.demolt_matrix_store.grid;
       if(state.demolt_matrix_store.bpA)DEMOLT_MATRIX_STORE.bpA=state.demolt_matrix_store.bpA;
       if(state.demolt_matrix_store.bpB)DEMOLT_MATRIX_STORE.bpB=state.demolt_matrix_store.bpB;
-      if(state.demolt_matrix_store.bpBDept)DEMOLT_MATRIX_STORE.bpBDept=state.demolt_matrix_store.bpBDept;
     }
+    demoltLoadDept(state.demolt_matrix_store,state.demolt_matrix_dept);
     if(state.demolt_matrix_fc){
       if(state.demolt_matrix_fc.grid)DEMOLT_MATRIX_FC.grid=state.demolt_matrix_fc.grid;
       if(state.demolt_matrix_fc.bpA)DEMOLT_MATRIX_FC.bpA=state.demolt_matrix_fc.bpA;
@@ -211,7 +211,7 @@ var _origTC=JSON.stringify(TC),_origS50=SICK_50,_origS0=SICK_0,_origP=JSON.strin
 function markDirty(){var dirty=JSON.stringify(TC)!==_origTC||SICK_50!==_origS50||SICK_0!==_origS0||JSON.stringify(PARAMS)!==_origP||JSON.stringify(USA_P)!==_origUSA||CFG_MONTH!==_origMonth||CFG_YEAR!==_origYear||CFG_PDF_PATH!==_origPdfPath||CFG_SEASON!==_origSeason||JSON.stringify(STORE_FLAGS)!==_origSF||JSON.stringify(ENTE_CU)!==_origCU||(_origRC!==null&&JSON.stringify(_ruleCfgGet())!==_origRC)||JSON.stringify(SEAS_CFG)!==_origSeasCfg||JSON.stringify(SAS_MATRIX)!==_origSasMatrix||JSON.stringify(DEMOLT_MATRIX_STORE)!==_origDemoltMatrixStore||JSON.stringify(DEMOLT_MATRIX_FC)!==_origDemoltMatrixFc||PRIZE_MODE!==_origPrizeMode||SEASON_PERIOD!==_origSeasonPeriod;document.getElementById("saveBar").className="save-bar"+(dirty?" show":"");var cnt=document.querySelector(".cnt");if(cnt)cnt.style.paddingBottom=dirty?"60px":""}
 function saveConfig(){
   _flushDigMobInputs();
-  var cfg={tc:TC,sick50:SICK_50,sick0:SICK_0,params:PARAMS,mode:MODE,region:REGION,prize_mode:PRIZE_MODE,season_period:SEASON_PERIOD,seas_cfg:SEAS_CFG,sas_matrix:SAS_MATRIX,demolt_matrix_store:DEMOLT_MATRIX_STORE,demolt_matrix_fc:DEMOLT_MATRIX_FC,usa_p:USA_P,store_flags:STORE_FLAGS,fcvm_params:FCVM_PARAMS,ente_cu:ENTE_CU,rule_cfg:_ruleCfgGet(),cfg_month:CFG_MONTH,cfg_year:CFG_YEAR,cfg_pdf_path:CFG_PDF_PATH,cfg_season:CFG_SEASON,saved:new Date().toISOString()};
+  var cfg={tc:TC,sick50:SICK_50,sick0:SICK_0,params:PARAMS,mode:MODE,region:REGION,prize_mode:PRIZE_MODE,season_period:SEASON_PERIOD,seas_cfg:SEAS_CFG,sas_matrix:SAS_MATRIX,demolt_matrix_store:DEMOLT_MATRIX_STORE,demolt_matrix_dept:DEMOLT_MATRIX_DEPT,demolt_matrix_fc:DEMOLT_MATRIX_FC,usa_p:USA_P,store_flags:STORE_FLAGS,fcvm_params:FCVM_PARAMS,ente_cu:ENTE_CU,rule_cfg:_ruleCfgGet(),cfg_month:CFG_MONTH,cfg_year:CFG_YEAR,cfg_pdf_path:CFG_PDF_PATH,cfg_season:CFG_SEASON,saved:new Date().toISOString()};
   var blob=new Blob([JSON.stringify(cfg,null,2)],{type:"application/json"});var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="boggi_config_"+_sessionFileTag()+".json";a.click();
   _origTC=JSON.stringify(TC);_origS50=SICK_50;_origS0=SICK_0;_origP=JSON.stringify(PARAMS);_origUSA=JSON.stringify(USA_P);_origMonth=CFG_MONTH;_origYear=CFG_YEAR;_origPdfPath=CFG_PDF_PATH;_origSeason=CFG_SEASON;_origSF=JSON.stringify(STORE_FLAGS);_origCU=JSON.stringify(ENTE_CU);_origRC=JSON.stringify(_ruleCfgGet());_origSeasCfg=JSON.stringify(SEAS_CFG);_origPrizeMode=PRIZE_MODE;_origSeasonPeriod=SEASON_PERIOD;_origSasMatrix=JSON.stringify(SAS_MATRIX);_origDemoltMatrixStore=JSON.stringify(DEMOLT_MATRIX_STORE);_origDemoltMatrixFc=JSON.stringify(DEMOLT_MATRIX_FC);document.getElementById("saveBar").className="save-bar";autoSave()}
 function discardChanges(){TC=JSON.parse(_origTC);SICK_50=_origS50;SICK_0=_origS0;PARAMS=JSON.parse(_origP);USA_P=JSON.parse(_origUSA);CFG_MONTH=_origMonth;CFG_YEAR=_origYear;CFG_PDF_PATH=_origPdfPath;CFG_SEASON=_origSeason;STORE_FLAGS=JSON.parse(_origSF);ENTE_CU=JSON.parse(_origCU);if(_origRC)_applyRuleCfg(JSON.parse(_origRC));SEAS_CFG=JSON.parse(_origSeasCfg);SAS_MATRIX=JSON.parse(_origSasMatrix);DEMOLT_MATRIX_STORE=JSON.parse(_origDemoltMatrixStore);DEMOLT_MATRIX_FC=JSON.parse(_origDemoltMatrixFc);PRIZE_MODE=_origPrizeMode;SEASON_PERIOD=_origSeasonPeriod;document.getElementById("saveBar").className="save-bar";setPrizeMode(PRIZE_MODE);setSeasonPeriod(SEASON_PERIOD);rT();rC()}
@@ -240,8 +240,8 @@ function loadConfig(evt){var f=evt.target.files[0];if(!f)return;var reader=new F
       if(cfg.demolt_matrix_store.grid)DEMOLT_MATRIX_STORE.grid=cfg.demolt_matrix_store.grid;
       if(cfg.demolt_matrix_store.bpA)DEMOLT_MATRIX_STORE.bpA=cfg.demolt_matrix_store.bpA;
       if(cfg.demolt_matrix_store.bpB)DEMOLT_MATRIX_STORE.bpB=cfg.demolt_matrix_store.bpB;
-      if(cfg.demolt_matrix_store.bpBDept)DEMOLT_MATRIX_STORE.bpBDept=cfg.demolt_matrix_store.bpBDept;
     }
+    demoltLoadDept(cfg.demolt_matrix_store,cfg.demolt_matrix_dept);
     if(cfg.demolt_matrix_fc){
       if(cfg.demolt_matrix_fc.grid)DEMOLT_MATRIX_FC.grid=cfg.demolt_matrix_fc.grid;
       if(cfg.demolt_matrix_fc.bpA)DEMOLT_MATRIX_FC.bpA=cfg.demolt_matrix_fc.bpA;

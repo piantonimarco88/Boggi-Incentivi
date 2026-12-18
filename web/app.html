@@ -1125,10 +1125,11 @@ var SEAS_TARGETS_DEFAULT=JSON.parse(JSON.stringify(SEAS_TARGETS));
 // MONTH in poi (preventivo ottobre 2026) — stesso pattern del blocco
 // SAS (SAS_MATRIX/sasNewActive in 50-params/010_main.js).
 // ============================================================
-// bpBDept: fasce ACCURACY dei Dept stores (decisione 18/12/2026: −3 punti per fascia rispetto ai negozi normali,
-// quindi <92 / 92-95 / ≥95). Fasce «% DCC eseguiti» (bpA) e griglia restano quelle del negozio: stessa matrice.
-// Vive dentro DEMOLT_MATRIX_STORE così si salva/ripristina con la configurazione e con la sessione.
-var DEMOLT_MATRIX_STORE={bpA:[0.70,0.90],bpB:[0.95,0.98],bpBDept:[0.92,0.95],grid:[[0.50,0.65,0.80],[0.60,0.75,0.90],[0.70,0.85,1.00]]};
+var DEMOLT_MATRIX_STORE={bpA:[0.70,0.90],bpB:[0.95,0.98],grid:[[0.50,0.65,0.80],[0.60,0.75,0.90],[0.70,0.85,1.00]]};
+// Matrice DEDICATA ai Dept stores (SM/VSM), configurabile a parte in Configurazione. Default (decisione 18/12/2026):
+// stesse fasce «% DCC eseguiti» e stessa griglia del negozio, accuracy −3 punti per fascia (<92 / 92-95 / ≥95).
+// Si applica dal mese rule_cfg.demoltDept (default dicembre 2026), vedi demoltAppliesStore.
+var DEMOLT_MATRIX_DEPT={bpA:[0.70,0.90],bpB:[0.92,0.95],grid:[[0.50,0.65,0.80],[0.60,0.75,0.90],[0.70,0.85,1.00]]};
 var DEMOLT_MATRIX_FC={bpA:[0.80,0.95],bpB:[0.80,0.95],grid:[[0.50,0.65,0.80],[0.60,0.75,0.90],[0.70,0.85,1.00]]};
 var DEMOLT_CUTOFF_YEAR=2026,DEMOLT_CUTOFF_MONTH=10;
 function demoltActive(){return (CFG_YEAR>DEMOLT_CUTOFF_YEAR)||(CFG_YEAR===DEMOLT_CUTOFF_YEAR&&CFG_MONTH>=DEMOLT_CUTOFF_MONTH);}
@@ -1156,14 +1157,27 @@ function demoltMatrixFc(){
   if(!demoltFcAligned())return DEMOLT_MATRIX_FC;
   return {bpA:DEMOLT_MATRIX_FC.bpA,bpB:DEMOLT_MATRIX_STORE.bpA.slice(),grid:DEMOLT_MATRIX_FC.grid};
 }
-// Matrice negozio per uno store: i Dept stores usano le fasce accuracy dedicate (bpBDept), tutto il resto è del negozio normale.
+// Matrice Inventari di uno store: i Dept stores hanno la loro (DEMOLT_MATRIX_DEPT), tutti gli altri quella del negozio.
 function demoltMatrixStoreFor(sid){
-  var M=DEMOLT_MATRIX_STORE;
-  if(typeof isD==="function"&&isD(sid)&&M.bpBDept)return {bpA:M.bpA,bpB:M.bpBDept,grid:M.grid};
-  return M;
+  if(typeof isD==="function"&&isD(sid))return DEMOLT_MATRIX_DEPT;
+  return DEMOLT_MATRIX_STORE;
+}
+// Ripristino matrice Dept da configurazione/sessione. Salvataggi precedenti (v9.166) non hanno demolt_matrix_dept:
+// in quel caso i Dept seguivano la griglia e le fasce DCC del negozio, con la sola accuracy dedicata (bpBDept).
+function demoltLoadDept(st,dp){
+  var cl=function(x){return JSON.parse(JSON.stringify(x));};
+  if(dp){
+    if(dp.grid)DEMOLT_MATRIX_DEPT.grid=dp.grid;
+    if(dp.bpA)DEMOLT_MATRIX_DEPT.bpA=dp.bpA;
+    if(dp.bpB)DEMOLT_MATRIX_DEPT.bpB=dp.bpB;
+  }else if(st){
+    DEMOLT_MATRIX_DEPT.grid=cl(DEMOLT_MATRIX_STORE.grid);
+    DEMOLT_MATRIX_DEPT.bpA=cl(DEMOLT_MATRIX_STORE.bpA);
+    DEMOLT_MATRIX_DEPT.bpB=st.bpBDept?cl(st.bpBDept):[0.92,0.95];
+  }
 }
 // Ricalcola la % riconosciuta dei soli Dept stores già importati (compl/acc sono salvati): serve quando si
-// modificano le fasce accuracy Dept in Configurazione. Non si usa al ripristino sessione: i risultati importati
+// modifica la matrice Dept in Configurazione. Non si usa al ripristino sessione: i risultati importati
 // restano congelati com'erano.
 function demoltRepriceStores(){
   Object.keys(DEMOLT_RESULT_STORE||{}).forEach(function(sid){
@@ -1614,7 +1628,7 @@ function paramsMigrate(p){
 initTC();
 var SICK_50=1,SICK_0=2;
 // Month/Year config (1-12)
-var APP_VERSION='9.167'; // Auto-update: il wrapper .exe legge questa riga per confrontare versioni
+var APP_VERSION='9.168'; // Auto-update: il wrapper .exe legge questa riga per confrontare versioni
 // Changelog breve mostrato IN-APP (banner a comparsa quando la versione cambia rispetto
 // all'ultima vista su questo PC — vedi _showChangelogBanner più sotto). Si aggiorna da solo
 // col resto di app.html, nessun rebuild/reinstall del wrapper .exe necessario.
@@ -1802,8 +1816,8 @@ if(window._autoState){try{
     if(as.demolt_matrix_store.grid)DEMOLT_MATRIX_STORE.grid=as.demolt_matrix_store.grid;
     if(as.demolt_matrix_store.bpA)DEMOLT_MATRIX_STORE.bpA=as.demolt_matrix_store.bpA;
     if(as.demolt_matrix_store.bpB)DEMOLT_MATRIX_STORE.bpB=as.demolt_matrix_store.bpB;
-    if(as.demolt_matrix_store.bpBDept)DEMOLT_MATRIX_STORE.bpBDept=as.demolt_matrix_store.bpBDept;
   }
+  demoltLoadDept(as.demolt_matrix_store,as.demolt_matrix_dept);
   if(as.demolt_matrix_fc){
     if(as.demolt_matrix_fc.grid)DEMOLT_MATRIX_FC.grid=as.demolt_matrix_fc.grid;
     if(as.demolt_matrix_fc.bpA)DEMOLT_MATRIX_FC.bpA=as.demolt_matrix_fc.bpA;
@@ -1898,7 +1912,7 @@ function autoSave(){
       D:{e:E,t:D.t,c:D.c,cs:D.cs,s:D.s,v:D.v,tr:D.tr,usa:D.usa,uq:D.uq,us:D.us,d:D.d,vl:D.vl},
       tc:TC,sick50:SICK_50,sick0:SICK_0,params:PARAMS,mode:MODE,region:REGION,prize_mode:PRIZE_MODE,season_period:SEASON_PERIOD,
       seas:SEAS,seas_cfg:SEAS_CFG,seas_targets:SEAS_TARGETS,sas_matrix:SAS_MATRIX,
-      demolt_matrix_store:DEMOLT_MATRIX_STORE,demolt_matrix_fc:DEMOLT_MATRIX_FC,
+      demolt_matrix_store:DEMOLT_MATRIX_STORE,demolt_matrix_dept:DEMOLT_MATRIX_DEPT,demolt_matrix_fc:DEMOLT_MATRIX_FC,
       demolt_result_store:DEMOLT_RESULT_STORE,demolt_result_fc:DEMOLT_RESULT_FC,demolt_check:DEMOLT_CHECK,
       agg:AGG,vl:VL,usa_p:USA_P,store_flags:STORE_FLAGS,
       cfg_month:CFG_MONTH,cfg_year:CFG_YEAR,cfg_pdf_path:CFG_PDF_PATH,cfg_season:CFG_SEASON,
@@ -2011,7 +2025,7 @@ function saveSession(){
       D:{e:E,t:D.t,c:D.c,cs:D.cs,s:D.s,v:D.v,tr:D.tr,usa:D.usa,uq:D.uq,us:D.us,d:D.d,vl:D.vl,ur:D.ur},
       tc:TC,sick50:SICK_50,sick0:SICK_0,params:PARAMS,mode:MODE,region:REGION,prize_mode:PRIZE_MODE,season_period:SEASON_PERIOD,
       seas:SEAS,seas_cfg:SEAS_CFG,seas_targets:SEAS_TARGETS,sas_matrix:SAS_MATRIX,
-      demolt_matrix_store:DEMOLT_MATRIX_STORE,demolt_matrix_fc:DEMOLT_MATRIX_FC,
+      demolt_matrix_store:DEMOLT_MATRIX_STORE,demolt_matrix_dept:DEMOLT_MATRIX_DEPT,demolt_matrix_fc:DEMOLT_MATRIX_FC,
       demolt_result_store:DEMOLT_RESULT_STORE,demolt_result_fc:DEMOLT_RESULT_FC,demolt_check:DEMOLT_CHECK,
       agg:AGG,vl:VL,usa_p:USA_P,store_flags:STORE_FLAGS,
       cfg_month:CFG_MONTH,cfg_year:CFG_YEAR,cfg_pdf_path:CFG_PDF_PATH,cfg_season:CFG_SEASON,
@@ -2123,8 +2137,8 @@ function loadSession(input){
       if(state.demolt_matrix_store.grid)DEMOLT_MATRIX_STORE.grid=state.demolt_matrix_store.grid;
       if(state.demolt_matrix_store.bpA)DEMOLT_MATRIX_STORE.bpA=state.demolt_matrix_store.bpA;
       if(state.demolt_matrix_store.bpB)DEMOLT_MATRIX_STORE.bpB=state.demolt_matrix_store.bpB;
-      if(state.demolt_matrix_store.bpBDept)DEMOLT_MATRIX_STORE.bpBDept=state.demolt_matrix_store.bpBDept;
     }
+    demoltLoadDept(state.demolt_matrix_store,state.demolt_matrix_dept);
     if(state.demolt_matrix_fc){
       if(state.demolt_matrix_fc.grid)DEMOLT_MATRIX_FC.grid=state.demolt_matrix_fc.grid;
       if(state.demolt_matrix_fc.bpA)DEMOLT_MATRIX_FC.bpA=state.demolt_matrix_fc.bpA;
@@ -2171,7 +2185,7 @@ var _origTC=JSON.stringify(TC),_origS50=SICK_50,_origS0=SICK_0,_origP=JSON.strin
 function markDirty(){var dirty=JSON.stringify(TC)!==_origTC||SICK_50!==_origS50||SICK_0!==_origS0||JSON.stringify(PARAMS)!==_origP||JSON.stringify(USA_P)!==_origUSA||CFG_MONTH!==_origMonth||CFG_YEAR!==_origYear||CFG_PDF_PATH!==_origPdfPath||CFG_SEASON!==_origSeason||JSON.stringify(STORE_FLAGS)!==_origSF||JSON.stringify(ENTE_CU)!==_origCU||(_origRC!==null&&JSON.stringify(_ruleCfgGet())!==_origRC)||JSON.stringify(SEAS_CFG)!==_origSeasCfg||JSON.stringify(SAS_MATRIX)!==_origSasMatrix||JSON.stringify(DEMOLT_MATRIX_STORE)!==_origDemoltMatrixStore||JSON.stringify(DEMOLT_MATRIX_FC)!==_origDemoltMatrixFc||PRIZE_MODE!==_origPrizeMode||SEASON_PERIOD!==_origSeasonPeriod;document.getElementById("saveBar").className="save-bar"+(dirty?" show":"");var cnt=document.querySelector(".cnt");if(cnt)cnt.style.paddingBottom=dirty?"60px":""}
 function saveConfig(){
   _flushDigMobInputs();
-  var cfg={tc:TC,sick50:SICK_50,sick0:SICK_0,params:PARAMS,mode:MODE,region:REGION,prize_mode:PRIZE_MODE,season_period:SEASON_PERIOD,seas_cfg:SEAS_CFG,sas_matrix:SAS_MATRIX,demolt_matrix_store:DEMOLT_MATRIX_STORE,demolt_matrix_fc:DEMOLT_MATRIX_FC,usa_p:USA_P,store_flags:STORE_FLAGS,fcvm_params:FCVM_PARAMS,ente_cu:ENTE_CU,rule_cfg:_ruleCfgGet(),cfg_month:CFG_MONTH,cfg_year:CFG_YEAR,cfg_pdf_path:CFG_PDF_PATH,cfg_season:CFG_SEASON,saved:new Date().toISOString()};
+  var cfg={tc:TC,sick50:SICK_50,sick0:SICK_0,params:PARAMS,mode:MODE,region:REGION,prize_mode:PRIZE_MODE,season_period:SEASON_PERIOD,seas_cfg:SEAS_CFG,sas_matrix:SAS_MATRIX,demolt_matrix_store:DEMOLT_MATRIX_STORE,demolt_matrix_dept:DEMOLT_MATRIX_DEPT,demolt_matrix_fc:DEMOLT_MATRIX_FC,usa_p:USA_P,store_flags:STORE_FLAGS,fcvm_params:FCVM_PARAMS,ente_cu:ENTE_CU,rule_cfg:_ruleCfgGet(),cfg_month:CFG_MONTH,cfg_year:CFG_YEAR,cfg_pdf_path:CFG_PDF_PATH,cfg_season:CFG_SEASON,saved:new Date().toISOString()};
   var blob=new Blob([JSON.stringify(cfg,null,2)],{type:"application/json"});var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="boggi_config_"+_sessionFileTag()+".json";a.click();
   _origTC=JSON.stringify(TC);_origS50=SICK_50;_origS0=SICK_0;_origP=JSON.stringify(PARAMS);_origUSA=JSON.stringify(USA_P);_origMonth=CFG_MONTH;_origYear=CFG_YEAR;_origPdfPath=CFG_PDF_PATH;_origSeason=CFG_SEASON;_origSF=JSON.stringify(STORE_FLAGS);_origCU=JSON.stringify(ENTE_CU);_origRC=JSON.stringify(_ruleCfgGet());_origSeasCfg=JSON.stringify(SEAS_CFG);_origPrizeMode=PRIZE_MODE;_origSeasonPeriod=SEASON_PERIOD;_origSasMatrix=JSON.stringify(SAS_MATRIX);_origDemoltMatrixStore=JSON.stringify(DEMOLT_MATRIX_STORE);_origDemoltMatrixFc=JSON.stringify(DEMOLT_MATRIX_FC);document.getElementById("saveBar").className="save-bar";autoSave()}
 function discardChanges(){TC=JSON.parse(_origTC);SICK_50=_origS50;SICK_0=_origS0;PARAMS=JSON.parse(_origP);USA_P=JSON.parse(_origUSA);CFG_MONTH=_origMonth;CFG_YEAR=_origYear;CFG_PDF_PATH=_origPdfPath;CFG_SEASON=_origSeason;STORE_FLAGS=JSON.parse(_origSF);ENTE_CU=JSON.parse(_origCU);if(_origRC)_applyRuleCfg(JSON.parse(_origRC));SEAS_CFG=JSON.parse(_origSeasCfg);SAS_MATRIX=JSON.parse(_origSasMatrix);DEMOLT_MATRIX_STORE=JSON.parse(_origDemoltMatrixStore);DEMOLT_MATRIX_FC=JSON.parse(_origDemoltMatrixFc);PRIZE_MODE=_origPrizeMode;SEASON_PERIOD=_origSeasonPeriod;document.getElementById("saveBar").className="save-bar";setPrizeMode(PRIZE_MODE);setSeasonPeriod(SEASON_PERIOD);rT();rC()}
@@ -2200,8 +2214,8 @@ function loadConfig(evt){var f=evt.target.files[0];if(!f)return;var reader=new F
       if(cfg.demolt_matrix_store.grid)DEMOLT_MATRIX_STORE.grid=cfg.demolt_matrix_store.grid;
       if(cfg.demolt_matrix_store.bpA)DEMOLT_MATRIX_STORE.bpA=cfg.demolt_matrix_store.bpA;
       if(cfg.demolt_matrix_store.bpB)DEMOLT_MATRIX_STORE.bpB=cfg.demolt_matrix_store.bpB;
-      if(cfg.demolt_matrix_store.bpBDept)DEMOLT_MATRIX_STORE.bpBDept=cfg.demolt_matrix_store.bpBDept;
     }
+    demoltLoadDept(cfg.demolt_matrix_store,cfg.demolt_matrix_dept);
     if(cfg.demolt_matrix_fc){
       if(cfg.demolt_matrix_fc.grid)DEMOLT_MATRIX_FC.grid=cfg.demolt_matrix_fc.grid;
       if(cfg.demolt_matrix_fc.bpA)DEMOLT_MATRIX_FC.bpA=cfg.demolt_matrix_fc.bpA;
@@ -6721,10 +6735,26 @@ function rT(){try{
   h+='</div>';
   h+='<div style="font-size:10px;color:#8a8680;margin:2px 0">Soglie fasce <b>accuracy</b> (%, bassa\u2192alta)</div><div style="display:flex;gap:6px;margin-bottom:8px">';
   for(var _dsi2=0;_dsi2<2;_dsi2++)h+='<input class="cfg-input dem-st-bandB" type="number" data-i="'+_dsi2+'" value="'+Math.round(_dsbb[_dsi2]*100)+'" step="1" min="0" max="100" style="width:56px;text-align:center">';
+  h+='</div></div>';
+  // Coefficiente Inventari — Dept stores (SM/VSM): matrice propria, indipendente da quella dei negozi normali
+  h+='<div class="wg" style="margin-bottom:20px"><div class="wg-title">&#128203; Coefficiente Inventari &mdash; Dept stores</div>';
+  h+='<div style="font-size:10px;color:#a07d2c;background:#fff8ee;border:1px solid #f0e2c4;border-radius:5px;padding:6px 10px;margin-bottom:8px">Matrice a parte per gli SM/VSM dei <b>Dept stores</b>: i negozi normali usano quella del riquadro sopra. Vale dal mese '+MONTH_NAMES.IT[DEMOLT_DEPT_MONTH]+' '+DEMOLT_DEPT_YEAR+(demoltDeptActive()?' (attivo)':' (non ancora attivo: fino ad allora i Dept restano a premio pieno)')+' &mdash; modificabile in &laquo;Date di attivazione&raquo;. Valori di partenza: stesse fasce completamento e stessa griglia del negozio, accuracy &minus;3 punti per fascia.</div>';
+  var _ddab=DEMOLT_MATRIX_DEPT.bpA,_ddbb=DEMOLT_MATRIX_DEPT.bpB;
+  h+='<div style="font-size:10px;font-weight:700;color:#6b6560;text-align:center;margin:6px 0 2px">ACCURACY (asse orizzontale) \u2192</div>';
+  h+='<table style="width:100%;border-collapse:collapse;table-layout:fixed;margin:0 0 8px"><thead><tr><th style="width:130px;font-size:9px;font-weight:700;color:#6b6560;padding:3px 8px;text-align:right;white-space:nowrap;vertical-align:bottom">% COMPLETAMENTO<br>(asse verticale) \u2193</th>';
+  for(var _ddc=0;_ddc<3;_ddc++)h+='<th style="font-size:9px;font-weight:700;color:#8a8680;padding:3px 8px;text-align:center">'+demoltBandLbl(_ddbb,_ddc)+'</th>';
+  h+='</tr></thead><tbody>';
+  [2,1,0].forEach(function(_ddai){
+    h+='<tr><td style="font-size:9px;color:#6b6560;font-weight:700;padding:3px 8px;text-align:right;white-space:nowrap">'+demoltBandLbl(_ddab,_ddai)+'</td>';
+    for(var _ddc2=0;_ddc2<3;_ddc2++)h+='<td style="padding:2px;text-align:center"><input class="cfg-input dem-dp-cell" type="number" data-demr="'+_ddai+'" data-demc="'+_ddc2+'" value="'+Math.round(DEMOLT_MATRIX_DEPT.grid[_ddai][_ddc2]*100)+'" step="1" min="0" max="100" style="width:62px;text-align:center"></td>';
+    h+='</tr>';
+  });
+  h+='</tbody></table>';
+  h+='<div style="font-size:10px;color:#8a8680;margin:2px 0">Soglie fasce <b>completamento</b> (%, bassa\u2192alta)</div><div style="display:flex;gap:6px;margin-bottom:6px">';
+  for(var _ddi=0;_ddi<2;_ddi++)h+='<input class="cfg-input dem-dp-bandA" type="number" data-i="'+_ddi+'" value="'+Math.round(_ddab[_ddi]*100)+'" step="1" min="0" max="100" style="width:56px;text-align:center">';
   h+='</div>';
-  var _dsbd=DEMOLT_MATRIX_STORE.bpBDept||[0.92,0.95];
-  h+='<div style="font-size:10px;color:#8a8680;margin:2px 0">Soglie fasce <b>accuracy</b> &mdash; <b>Dept stores</b> (%, bassa\u2192alta). Stessa griglia e stesse fasce completamento del negozio; vale dal mese di attivazione Dept (sezione Date di attivazione).</div><div style="display:flex;gap:6px;margin-bottom:8px">';
-  for(var _dsi3=0;_dsi3<2;_dsi3++)h+='<input class="cfg-input dem-st-bandBDept" type="number" data-i="'+_dsi3+'" value="'+Math.round(_dsbd[_dsi3]*100)+'" step="1" min="0" max="100" style="width:56px;text-align:center">';
+  h+='<div style="font-size:10px;color:#8a8680;margin:2px 0">Soglie fasce <b>accuracy</b> (%, bassa\u2192alta)</div><div style="display:flex;gap:6px;margin-bottom:8px">';
+  for(var _ddi2=0;_ddi2<2;_ddi2++)h+='<input class="cfg-input dem-dp-bandB" type="number" data-i="'+_ddi2+'" value="'+Math.round(_ddbb[_ddi2]*100)+'" step="1" min="0" max="100" style="width:56px;text-align:center">';
   h+='</div></div>';
   h+='<div class="wg" style="margin-bottom:20px">';
   h+='<div style="font-size:11px;font-weight:700;color:#cf5b5b;margin:12px 0 6px;text-transform:uppercase;letter-spacing:1px">DCC</div>';
@@ -6859,10 +6889,16 @@ function rT(){try{
   document.querySelectorAll(".dem-st-bandB").forEach(function(inp){inp.onchange=function(){
     var i=parseInt(inp.getAttribute("data-i")),v=parseFloat(inp.value);
     if(isNaN(v))return;DEMOLT_MATRIX_STORE.bpB[i]=v/100;markDirty();rT();}});
-  document.querySelectorAll(".dem-st-bandBDept").forEach(function(inp){inp.onchange=function(){
+  // Coefficiente Inventari — Dept stores: matrice propria (ricalcola subito le % dei Dept già importati)
+  document.querySelectorAll(".dem-dp-cell").forEach(function(inp){inp.onchange=function(){
+    var r=parseInt(inp.getAttribute("data-demr")),c=parseInt(inp.getAttribute("data-demc")),v=parseFloat(inp.value);
+    if(isNaN(v))return;DEMOLT_MATRIX_DEPT.grid[r][c]=Math.max(0,Math.min(1,v/100));demoltRepriceStores();markDirty();rT();}});
+  document.querySelectorAll(".dem-dp-bandA").forEach(function(inp){inp.onchange=function(){
     var i=parseInt(inp.getAttribute("data-i")),v=parseFloat(inp.value);
-    if(isNaN(v))return;if(!DEMOLT_MATRIX_STORE.bpBDept)DEMOLT_MATRIX_STORE.bpBDept=[0.92,0.95];
-    DEMOLT_MATRIX_STORE.bpBDept[i]=v/100;demoltRepriceStores();markDirty();rT();}});
+    if(isNaN(v))return;DEMOLT_MATRIX_DEPT.bpA[i]=v/100;demoltRepriceStores();markDirty();rT();}});
+  document.querySelectorAll(".dem-dp-bandB").forEach(function(inp){inp.onchange=function(){
+    var i=parseInt(inp.getAttribute("data-i")),v=parseFloat(inp.value);
+    if(isNaN(v))return;DEMOLT_MATRIX_DEPT.bpB[i]=v/100;demoltRepriceStores();markDirty();rT();}});
   var artEnabledCb=document.getElementById("artEnabled");if(artEnabledCb)artEnabledCb.onchange=function(){PARAMS.artEnabled=this.checked;var wrap=document.getElementById("artEnabledWrap");if(wrap)wrap.style.display=this.checked?"":"none";markDirty();rC();};
   document.querySelectorAll(".tb").forEach(function(b){
     if(b.getAttribute("data-r")){b.onclick=function(){var r=b.getAttribute("data-r"),k=b.getAttribute("data-k");if(!TC[r]){TC[r]={};KP.forEach(function(kk){TC[r][kk]=false})}TC[r][k]=!TC[r][k];markDirty();rC();rT()}}

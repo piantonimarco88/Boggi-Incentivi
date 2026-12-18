@@ -488,10 +488,26 @@ function rT(){try{
   h+='</div>';
   h+='<div style="font-size:10px;color:#8a8680;margin:2px 0">Soglie fasce <b>accuracy</b> (%, bassa\u2192alta)</div><div style="display:flex;gap:6px;margin-bottom:8px">';
   for(var _dsi2=0;_dsi2<2;_dsi2++)h+='<input class="cfg-input dem-st-bandB" type="number" data-i="'+_dsi2+'" value="'+Math.round(_dsbb[_dsi2]*100)+'" step="1" min="0" max="100" style="width:56px;text-align:center">';
+  h+='</div></div>';
+  // Coefficiente Inventari — Dept stores (SM/VSM): matrice propria, indipendente da quella dei negozi normali
+  h+='<div class="wg" style="margin-bottom:20px"><div class="wg-title">&#128203; Coefficiente Inventari &mdash; Dept stores</div>';
+  h+='<div style="font-size:10px;color:#a07d2c;background:#fff8ee;border:1px solid #f0e2c4;border-radius:5px;padding:6px 10px;margin-bottom:8px">Matrice a parte per gli SM/VSM dei <b>Dept stores</b>: i negozi normali usano quella del riquadro sopra. Vale dal mese '+MONTH_NAMES.IT[DEMOLT_DEPT_MONTH]+' '+DEMOLT_DEPT_YEAR+(demoltDeptActive()?' (attivo)':' (non ancora attivo: fino ad allora i Dept restano a premio pieno)')+' &mdash; modificabile in &laquo;Date di attivazione&raquo;. Valori di partenza: stesse fasce completamento e stessa griglia del negozio, accuracy &minus;3 punti per fascia.</div>';
+  var _ddab=DEMOLT_MATRIX_DEPT.bpA,_ddbb=DEMOLT_MATRIX_DEPT.bpB;
+  h+='<div style="font-size:10px;font-weight:700;color:#6b6560;text-align:center;margin:6px 0 2px">ACCURACY (asse orizzontale) \u2192</div>';
+  h+='<table style="width:100%;border-collapse:collapse;table-layout:fixed;margin:0 0 8px"><thead><tr><th style="width:130px;font-size:9px;font-weight:700;color:#6b6560;padding:3px 8px;text-align:right;white-space:nowrap;vertical-align:bottom">% COMPLETAMENTO<br>(asse verticale) \u2193</th>';
+  for(var _ddc=0;_ddc<3;_ddc++)h+='<th style="font-size:9px;font-weight:700;color:#8a8680;padding:3px 8px;text-align:center">'+demoltBandLbl(_ddbb,_ddc)+'</th>';
+  h+='</tr></thead><tbody>';
+  [2,1,0].forEach(function(_ddai){
+    h+='<tr><td style="font-size:9px;color:#6b6560;font-weight:700;padding:3px 8px;text-align:right;white-space:nowrap">'+demoltBandLbl(_ddab,_ddai)+'</td>';
+    for(var _ddc2=0;_ddc2<3;_ddc2++)h+='<td style="padding:2px;text-align:center"><input class="cfg-input dem-dp-cell" type="number" data-demr="'+_ddai+'" data-demc="'+_ddc2+'" value="'+Math.round(DEMOLT_MATRIX_DEPT.grid[_ddai][_ddc2]*100)+'" step="1" min="0" max="100" style="width:62px;text-align:center"></td>';
+    h+='</tr>';
+  });
+  h+='</tbody></table>';
+  h+='<div style="font-size:10px;color:#8a8680;margin:2px 0">Soglie fasce <b>completamento</b> (%, bassa\u2192alta)</div><div style="display:flex;gap:6px;margin-bottom:6px">';
+  for(var _ddi=0;_ddi<2;_ddi++)h+='<input class="cfg-input dem-dp-bandA" type="number" data-i="'+_ddi+'" value="'+Math.round(_ddab[_ddi]*100)+'" step="1" min="0" max="100" style="width:56px;text-align:center">';
   h+='</div>';
-  var _dsbd=DEMOLT_MATRIX_STORE.bpBDept||[0.92,0.95];
-  h+='<div style="font-size:10px;color:#8a8680;margin:2px 0">Soglie fasce <b>accuracy</b> &mdash; <b>Dept stores</b> (%, bassa\u2192alta). Stessa griglia e stesse fasce completamento del negozio; vale dal mese di attivazione Dept (sezione Date di attivazione).</div><div style="display:flex;gap:6px;margin-bottom:8px">';
-  for(var _dsi3=0;_dsi3<2;_dsi3++)h+='<input class="cfg-input dem-st-bandBDept" type="number" data-i="'+_dsi3+'" value="'+Math.round(_dsbd[_dsi3]*100)+'" step="1" min="0" max="100" style="width:56px;text-align:center">';
+  h+='<div style="font-size:10px;color:#8a8680;margin:2px 0">Soglie fasce <b>accuracy</b> (%, bassa\u2192alta)</div><div style="display:flex;gap:6px;margin-bottom:8px">';
+  for(var _ddi2=0;_ddi2<2;_ddi2++)h+='<input class="cfg-input dem-dp-bandB" type="number" data-i="'+_ddi2+'" value="'+Math.round(_ddbb[_ddi2]*100)+'" step="1" min="0" max="100" style="width:56px;text-align:center">';
   h+='</div></div>';
   h+='<div class="wg" style="margin-bottom:20px">';
   h+='<div style="font-size:11px;font-weight:700;color:#cf5b5b;margin:12px 0 6px;text-transform:uppercase;letter-spacing:1px">DCC</div>';
@@ -626,10 +642,16 @@ function rT(){try{
   document.querySelectorAll(".dem-st-bandB").forEach(function(inp){inp.onchange=function(){
     var i=parseInt(inp.getAttribute("data-i")),v=parseFloat(inp.value);
     if(isNaN(v))return;DEMOLT_MATRIX_STORE.bpB[i]=v/100;markDirty();rT();}});
-  document.querySelectorAll(".dem-st-bandBDept").forEach(function(inp){inp.onchange=function(){
+  // Coefficiente Inventari — Dept stores: matrice propria (ricalcola subito le % dei Dept già importati)
+  document.querySelectorAll(".dem-dp-cell").forEach(function(inp){inp.onchange=function(){
+    var r=parseInt(inp.getAttribute("data-demr")),c=parseInt(inp.getAttribute("data-demc")),v=parseFloat(inp.value);
+    if(isNaN(v))return;DEMOLT_MATRIX_DEPT.grid[r][c]=Math.max(0,Math.min(1,v/100));demoltRepriceStores();markDirty();rT();}});
+  document.querySelectorAll(".dem-dp-bandA").forEach(function(inp){inp.onchange=function(){
     var i=parseInt(inp.getAttribute("data-i")),v=parseFloat(inp.value);
-    if(isNaN(v))return;if(!DEMOLT_MATRIX_STORE.bpBDept)DEMOLT_MATRIX_STORE.bpBDept=[0.92,0.95];
-    DEMOLT_MATRIX_STORE.bpBDept[i]=v/100;demoltRepriceStores();markDirty();rT();}});
+    if(isNaN(v))return;DEMOLT_MATRIX_DEPT.bpA[i]=v/100;demoltRepriceStores();markDirty();rT();}});
+  document.querySelectorAll(".dem-dp-bandB").forEach(function(inp){inp.onchange=function(){
+    var i=parseInt(inp.getAttribute("data-i")),v=parseFloat(inp.value);
+    if(isNaN(v))return;DEMOLT_MATRIX_DEPT.bpB[i]=v/100;demoltRepriceStores();markDirty();rT();}});
   var artEnabledCb=document.getElementById("artEnabled");if(artEnabledCb)artEnabledCb.onchange=function(){PARAMS.artEnabled=this.checked;var wrap=document.getElementById("artEnabledWrap");if(wrap)wrap.style.display=this.checked?"":"none";markDirty();rC();};
   document.querySelectorAll(".tb").forEach(function(b){
     if(b.getAttribute("data-r")){b.onclick=function(){var r=b.getAttribute("data-r"),k=b.getAttribute("data-k");if(!TC[r]){TC[r]={};KP.forEach(function(kk){TC[r][kk]=false})}TC[r][k]=!TC[r][k];markDirty();rC();rT()}}

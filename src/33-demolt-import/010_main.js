@@ -6,10 +6,11 @@
 // MONTH in poi (preventivo ottobre 2026) — stesso pattern del blocco
 // SAS (SAS_MATRIX/sasNewActive in 50-params/010_main.js).
 // ============================================================
-// bpBDept: fasce ACCURACY dei Dept stores (decisione 18/12/2026: −3 punti per fascia rispetto ai negozi normali,
-// quindi <92 / 92-95 / ≥95). Fasce «% DCC eseguiti» (bpA) e griglia restano quelle del negozio: stessa matrice.
-// Vive dentro DEMOLT_MATRIX_STORE così si salva/ripristina con la configurazione e con la sessione.
-var DEMOLT_MATRIX_STORE={bpA:[0.70,0.90],bpB:[0.95,0.98],bpBDept:[0.92,0.95],grid:[[0.50,0.65,0.80],[0.60,0.75,0.90],[0.70,0.85,1.00]]};
+var DEMOLT_MATRIX_STORE={bpA:[0.70,0.90],bpB:[0.95,0.98],grid:[[0.50,0.65,0.80],[0.60,0.75,0.90],[0.70,0.85,1.00]]};
+// Matrice DEDICATA ai Dept stores (SM/VSM), configurabile a parte in Configurazione. Default (decisione 18/12/2026):
+// stesse fasce «% DCC eseguiti» e stessa griglia del negozio, accuracy −3 punti per fascia (<92 / 92-95 / ≥95).
+// Si applica dal mese rule_cfg.demoltDept (default dicembre 2026), vedi demoltAppliesStore.
+var DEMOLT_MATRIX_DEPT={bpA:[0.70,0.90],bpB:[0.92,0.95],grid:[[0.50,0.65,0.80],[0.60,0.75,0.90],[0.70,0.85,1.00]]};
 var DEMOLT_MATRIX_FC={bpA:[0.80,0.95],bpB:[0.80,0.95],grid:[[0.50,0.65,0.80],[0.60,0.75,0.90],[0.70,0.85,1.00]]};
 var DEMOLT_CUTOFF_YEAR=2026,DEMOLT_CUTOFF_MONTH=10;
 function demoltActive(){return (CFG_YEAR>DEMOLT_CUTOFF_YEAR)||(CFG_YEAR===DEMOLT_CUTOFF_YEAR&&CFG_MONTH>=DEMOLT_CUTOFF_MONTH);}
@@ -37,14 +38,27 @@ function demoltMatrixFc(){
   if(!demoltFcAligned())return DEMOLT_MATRIX_FC;
   return {bpA:DEMOLT_MATRIX_FC.bpA,bpB:DEMOLT_MATRIX_STORE.bpA.slice(),grid:DEMOLT_MATRIX_FC.grid};
 }
-// Matrice negozio per uno store: i Dept stores usano le fasce accuracy dedicate (bpBDept), tutto il resto è del negozio normale.
+// Matrice Inventari di uno store: i Dept stores hanno la loro (DEMOLT_MATRIX_DEPT), tutti gli altri quella del negozio.
 function demoltMatrixStoreFor(sid){
-  var M=DEMOLT_MATRIX_STORE;
-  if(typeof isD==="function"&&isD(sid)&&M.bpBDept)return {bpA:M.bpA,bpB:M.bpBDept,grid:M.grid};
-  return M;
+  if(typeof isD==="function"&&isD(sid))return DEMOLT_MATRIX_DEPT;
+  return DEMOLT_MATRIX_STORE;
+}
+// Ripristino matrice Dept da configurazione/sessione. Salvataggi precedenti (v9.166) non hanno demolt_matrix_dept:
+// in quel caso i Dept seguivano la griglia e le fasce DCC del negozio, con la sola accuracy dedicata (bpBDept).
+function demoltLoadDept(st,dp){
+  var cl=function(x){return JSON.parse(JSON.stringify(x));};
+  if(dp){
+    if(dp.grid)DEMOLT_MATRIX_DEPT.grid=dp.grid;
+    if(dp.bpA)DEMOLT_MATRIX_DEPT.bpA=dp.bpA;
+    if(dp.bpB)DEMOLT_MATRIX_DEPT.bpB=dp.bpB;
+  }else if(st){
+    DEMOLT_MATRIX_DEPT.grid=cl(DEMOLT_MATRIX_STORE.grid);
+    DEMOLT_MATRIX_DEPT.bpA=cl(DEMOLT_MATRIX_STORE.bpA);
+    DEMOLT_MATRIX_DEPT.bpB=st.bpBDept?cl(st.bpBDept):[0.92,0.95];
+  }
 }
 // Ricalcola la % riconosciuta dei soli Dept stores già importati (compl/acc sono salvati): serve quando si
-// modificano le fasce accuracy Dept in Configurazione. Non si usa al ripristino sessione: i risultati importati
+// modifica la matrice Dept in Configurazione. Non si usa al ripristino sessione: i risultati importati
 // restano congelati com'erano.
 function demoltRepriceStores(){
   Object.keys(DEMOLT_RESULT_STORE||{}).forEach(function(sid){

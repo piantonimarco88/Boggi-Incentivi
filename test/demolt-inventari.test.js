@@ -176,7 +176,7 @@ test("Dept stores: accuracy con fasce 92/95, negozio normale 95/98, stessa grigl
     isD: (sid) => ["2", "4", "5"].includes(String(sid)),
   });
   vm.runInContext(SRC, c);
-  assert.strictEqual(JSON.stringify(get(c, "DEMOLT_MATRIX_STORE").bpBDept), "[0.92,0.95]");
+  assert.strictEqual(JSON.stringify(get(c, "DEMOLT_MATRIX_DEPT").bpB), "[0.92,0.95]");
   // stessi dati per un negozio normale (1) e un Dept (2): compl 95% (≥90), accuracy 96%
   run(c, { negozi: neg([
     ["1", "Normale", "MARIO ROSSI", "DCC", 0.96, 15, 15, 15, 0.95],
